@@ -412,7 +412,7 @@ function restoreCustom(){try{let o=JSON.parse(localStorage.getItem('tabletap_cus
 /* Table Tap shared-room sync */
 const TT_SUPABASE_URL='https://qsynaycoohhsgithytnx.supabase.co';
 const TT_SUPABASE_KEY='sb_publishable_LQucZxpTbuyuzZjmjyTxuA_6HL8wLK-';
-let ttSupabase=null,ttRoomId=null,ttChannel=null,ttApplying=false,ttSyncTimer=null;
+let ttSupabase=null,ttRoomId=null,ttChannel=null,ttApplying=false,ttSyncTimer=null,ttUserId=null;
 async function ttConnect(){
  if(ttSupabase)return ttSupabase;
  if(!window.supabase?.createClient)throw new Error('Supabase client failed to load. Refresh and try again.');
@@ -438,7 +438,7 @@ function ttApply(payload,replayEffects=true){
  freshEffects.forEach(e=>ttSeenLifeEffects.add(e.id));
  ttApplying=true;
  try{
-  players=payload.players.map(p=>({...p,id:p.id||crypto.randomUUID(),feed:'remote'}));
+  players=payload.players.map(p=>({...p,id:p.id||crypto.randomUUID(),feed:p.ownerId&&p.ownerId===ttUserId?'local':'remote'}));
   active=Math.min(payload.active||0,Math.max(0,players.length-1));
   if(Array.isArray(payload.cards))cards=payload.cards;
   if(Array.isArray(payload.contracts)&&typeof contracts!=='undefined')contracts=payload.contracts;
