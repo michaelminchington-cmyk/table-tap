@@ -180,6 +180,15 @@ textarea.field{resize:vertical}.player.commander-white{border:4px solid #fff0bd}
 #preview{width:250px!important;max-width:min(250px,45vw)!important;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important}
 #preview img{display:block;width:100%;height:auto;max-height:min(365px,70vh);object-fit:contain;border-radius:10px;box-shadow:0 12px 35px #000c}
 #preview .preview-loading{background:#111b29;border:1px solid #60749a;border-radius:10px;padding:14px;color:#dce7f6;font-size:12px}
+/* Make full card previews easier to read while keeping them beside the cursor. */
+#preview{width:300px!important;max-width:min(300px,48vw)!important}
+#preview img{max-height:min(440px,78vh)!important}
+/* Slightly strengthen commander identity borders. */
+.player.commander-white,.player.commander-blue,.player.commander-black,.player.commander-red,.player.commander-green{border-width:5px!important}
+.player.commander-multicolor{border-width:4px!important}
+/* Lift the camera feed visually above the commander-art backdrop. */
+.player .feed{box-shadow:0 7px 18px #0009,0 2px 5px #000b;border:1px solid #526782}
+.player .feed video{object-fit:contain;background:#0b1420}
 </style></head>
 <body>
 <div class="app">
@@ -289,7 +298,7 @@ document.addEventListener('keydown',e=>{if(e.code!=='Space'||e.repeat||e.ctrlKey
 
 $('manualAdd').onclick=()=>{let name=prompt('Card name to identify:');if(!name)return;let c={id:Date.now(),name,type:'Card · manually identified',text:'Card details can be retrieved from the card library.',owner:players[active]?.name||'You',counters:{}};cards.push(c);renderCards();toast('Card mapped. Search the library for full details.')};
 document.querySelectorAll('[data-layout]').forEach(b=>b.onclick=()=>{layout=b.dataset.layout;document.querySelectorAll('[data-layout]').forEach(x=>x.classList.toggle('selected',x===b));$('playerGrid').style.gridTemplateColumns=layout==='compact'?'repeat(3,1fr)':layout==='focus'?'1fr':'repeat(3,1fr)';toast(layout+' layout selected')});
-async function cameraFor(i){try{if(!navigator.mediaDevices?.getUserMedia)throw new Error('Camera access requires HTTPS or localhost.');localStream=await navigator.mediaDevices.getUserMedia({video:true,audio:true});players[i].feed='local';renderPlayers();toast('Camera and microphone connected on this device')}catch(e){toast(e.message||'Could not access camera')}}
+async function cameraFor(i){try{if(!navigator.mediaDevices?.getUserMedia)throw new Error('Camera access requires HTTPS or localhost.');localStream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30,max:60}},audio:true});players[i].feed='local';let track=localStream.getVideoTracks()[0],settings=track?.getSettings?.()||{};renderPlayers();toast('Camera connected · '+(settings.width||'Auto')+'×'+(settings.height||'Auto')+' feed')}catch(e){toast(e.message||'Could not access camera')}}
 let cardSearchState={q:'',page:1,hasMore:false},cardSearchTimer=null,lastScryfallRequestAt=0,scryfallQueue=Promise.resolve();
 function scryfallFetch(url){const task=scryfallQueue.then(async()=>{let wait=Math.max(0,550-(Date.now()-lastScryfallRequestAt));if(wait)await new Promise(resolve=>setTimeout(resolve,wait));lastScryfallRequestAt=Date.now();let requestUrl=(location.protocol==='http:'||location.protocol==='https:')?'/api/scryfall?url='+encodeURIComponent(url):url;let response=await fetch(requestUrl,{headers:{'Accept':'application/json;q=0.9,*/*;q=0.8'}});let body=await response.json().catch(()=>({}));if(response.status===429)throw new Error('Scryfall is rate-limiting requests. Please wait a moment and try again.');if(!response.ok)throw new Error(body.details||(response.status===404?'No matching cards found':`Scryfall returned HTTP ${response.status}`));return body});scryfallQueue=task.catch(()=>{});return task}
 function cardImage(c,size='normal'){return c.image_uris?.[size]||c.card_faces?.[0]?.image_uris?.[size]||c.card_faces?.[1]?.image_uris?.[size]||''}
