@@ -160,7 +160,7 @@ textarea.field{resize:vertical}.player.commander-white{border:4px solid #fff0bd}
 .side-tool{padding-right:0}
 .side-tool:hover>.side-popover,.side-tool:focus-within>.side-popover{display:block}
 /* Keep +1/+1 and -1/-1 battlefield counter labels neatly inside their circles. */
-.feed-token[data-name='+1/+1'],.feed-token[data-name='−1/−1']{box-sizing:border-box;padding:3px;overflow:hidden}
+.feed-token[data-name='+1/+1'],.feed-token[data-name='−1/−1']{box-sizing:border-box;padding:3px;overflow:visible}
 .feed-token[data-name='+1/+1'] .token-symbol,.feed-token[data-name='−1/−1'] .token-symbol{font-size:13px!important;line-height:1!important;letter-spacing:-.55px;white-space:nowrap;max-width:100%;text-align:center;flex:0 0 auto}
 .feed-token[data-name='+1/+1'] strong,.feed-token[data-name='−1/−1'] strong{font-size:9px;line-height:1}
 /* Slightly slimmer multicolour frame with crisp, distinct identity colour bands. */
@@ -169,6 +169,10 @@ textarea.field{resize:vertical}.player.commander-white{border:4px solid #fff0bd}
 .feed-token:hover .token-adjust,.feed-token.controls-visible .token-adjust{display:inline-flex!important;align-items:center;justify-content:center;position:absolute;z-index:12;width:20px;height:20px;min-width:20px;padding:0!important;font-size:13px;line-height:1;border:1px solid #91acd0;box-shadow:0 1px 5px #000b}
 .feed-token .token-add{right:-5px;top:-5px}
 .feed-token .token-remove{left:-5px;top:-5px}
+/* Let the +/- controls sit beyond the token edge without clipping the counter label. */
+.feed-token[data-name='+1/+1'],.feed-token[data-name='−1/−1']{overflow:visible!important}
+.feed-token[data-name='+1/+1'] .token-symbol,.feed-token[data-name='−1/−1'] .token-symbol{overflow:hidden;max-width:100%}
+.feed-token[data-name='+1/+1'] .token-adjust,.feed-token[data-name='−1/−1'] .token-adjust{z-index:30;pointer-events:auto}
 </style></head>
 <body>
 <div class="app">
