@@ -1,0 +1,7 @@
+{
+  "functions": {
+    "api/scryfall.js": {
+      "maxDuration": 10
+    }
+  }
+}
