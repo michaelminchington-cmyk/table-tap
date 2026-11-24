@@ -46,6 +46,45 @@ textarea.field{resize:vertical}.player.commander-white{border:4px solid #fff0bd}
 
 /* Keep the active-turn gold outline visible above every commander border style. */
 .player.active-turn{outline:3px solid #ffd34e!important;outline-offset:2px!important;box-shadow:0 0 0 3px #ffd34e55,0 0 24px #ffd34eaa!important;z-index:2}
+
+/* Four-player battlefield: square panels with the camera taking the available space. */
+.players.four-player{
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  grid-template-rows:repeat(2,minmax(0,1fr));
+  gap:16px;
+  align-items:stretch;
+}
+.players.four-player>.player{
+  aspect-ratio:1 / 1;
+  min-height:0;
+  display:flex;
+  flex-direction:column;
+  padding:12px;
+}
+.players.four-player .playerhead{flex:0 0 auto}
+.players.four-player .feed{
+  flex:1 1 auto;
+  height:auto;
+  min-height:0;
+  margin:9px 0;
+}
+.players.four-player>.player>.actions{
+  flex:0 0 auto;
+  gap:6px;
+}
+.players.four-player .life{font-size:30px}
+@media(max-width:560px){
+  .players.four-player{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .players.four-player>.player{padding:7px}
+  .players.four-player .playerhead{align-items:flex-start;flex-direction:column;gap:5px}
+  .players.four-player .player-name-area>strong{font-size:12px}
+  .players.four-player .commander-name-field{min-width:0;width:100%;font-size:9px;padding:4px}
+  .players.four-player .pill{font-size:9px;padding:3px 5px}
+  .players.four-player>.player>.actions{gap:3px}
+  .players.four-player>.player>.actions button{font-size:9px;padding:4px}
+  .players.four-player .life{font-size:22px}
+}
+
 </style></head>
 <body>
 <div class="app">
