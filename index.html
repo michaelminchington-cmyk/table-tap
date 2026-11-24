@@ -255,6 +255,7 @@ textarea.field{resize:vertical}.player.commander-white{border:4px solid #fff0bd}
 </section>
 </main></div>
 <div id="preview" class="preview hidden"></div><div id="toast" class="toast hidden"></div><div id="dealModal" class="deal-modal hidden"><div class="deal-modal-card"><span class="pill">SIGNED DEAL</span><h2 id="dealModalTitle">Deal agreed</h2><p id="dealModalText"></p><div id="dealModalMeta" class="muted small"></div><button class="primary" style="margin-top:16px" onclick="closeDealModal()">Close</button></div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const $=id=>document.getElementById(id);let code='MT-4821',players=[],active=0,phase='Main phase',history=[],layout='grid',localStream=null;
 const sampleCards=[
@@ -375,6 +376,74 @@ $('customTab').onclick=()=>{$('customLeague').classList.remove('hidden');$('pres
 $('saveCustomLeague').onclick=()=>{let name=$('customLeagueName').value.trim()||'My Custom League';let obj={name,first:+$('customFirst').value,second:+$('customSecond').value,third:+$('customThird').value,best:+$('customBest').value,minimum:+$('customMinimum').value,notes:$('customNotes').value};localStorage.setItem('tabletap_custom_league',JSON.stringify(obj));$('customSaved').innerHTML=`<b>${esc(name)}</b> saved in this browser.<br>Scoring: 1st ${obj.first}, 2nd ${obj.second}, 3rd ${obj.third}. Best ${obj.best||'all'} results; minimum ${obj.minimum} games.${obj.notes?'<br>'+esc(obj.notes):''}`;toast('Custom league settings saved')};
 $('resetCustom').onclick=()=>{['customLeagueName','customNotes'].forEach(id=>$(id).value='');$('customFirst').value=3;$('customSecond').value=1;$('customThird').value=0;$('customBest').value=10;$('customMinimum').value=0};
 function restoreCustom(){try{let o=JSON.parse(localStorage.getItem('tabletap_custom_league'));if(!o)return;$('customLeagueName').value=o.name;$('customFirst').value=o.first;$('customSecond').value=o.second;$('customThird').value=o.third;$('customBest').value=o.best;$('customMinimum').value=o.minimum;$('customNotes').value=o.notes||'';$('customSaved').textContent='Saved custom league: '+o.name}catch(e){}}
+
+
+/* Table Tap shared-room sync */
+const TT_SUPABASE_URL='https://qsynaycoohhsgithytnx.supabase.co';
+const TT_SUPABASE_KEY='sb_publishable_LQucZxpTbuyuzZjmjyTxuA_6HL8wLK-';
+let ttSupabase=null,ttRoomId=null,ttChannel=null,ttApplying=false,ttSyncTimer=null;
+async function ttConnect(){
+ if(ttSupabase)return ttSupabase;
+ if(!window.supabase?.createClient)throw new Error('Supabase client failed to load. Refresh and try again.');
+ ttSupabase=window.supabase.createClient(TT_SUPABASE_URL,TT_SUPABASE_KEY);
+ const {data,error}=await ttSupabase.auth.getSession();if(error)throw error;
+ if(!data.session){const signed=await ttSupabase.auth.signInAnonymously();if(signed.error)throw signed.error;}
+ return ttSupabase;
+}
+function ttSnapshot(){return {players:players.map(p=>({...p,feed:'remote'})),active,cards,contracts:typeof contracts!=='undefined'?contracts:[],phase,layout};}
+async function ttPublish(){
+ if(!ttRoomId||ttApplying||!ttSupabase)return;
+ clearTimeout(ttSyncTimer);
+ ttSyncTimer=setTimeout(async()=>{
+  try{await ttSupabase.rpc('append_table_tap_event',{target_room:ttRoomId,event_key:crypto.randomUUID(),kind:'game.snapshot',event_payload:ttSnapshot()})}
+  catch(e){console.error('Table Tap sync:',e);toast('Could not sync game change: '+(e.message||'connection error'))}
+ },70);
+}
+function ttApply(payload){
+ if(!payload||!Array.isArray(payload.players))return;
+ ttApplying=true;
+ try{
+  players=payload.players.map(p=>({...p,feed:'remote'}));
+  active=Math.min(payload.active||0,Math.max(0,players.length-1));
+  if(Array.isArray(payload.cards))cards=payload.cards;
+  if(Array.isArray(payload.contracts)&&typeof contracts!=='undefined')contracts=payload.contracts;
+  if(payload.phase)phase=payload.phase;
+  renderPlayers();renderTurn();if(typeof renderCards==='function')renderCards();
+  if(typeof renderContracts==='function')renderContracts();
+ }finally{ttApplying=false}
+}
+async function ttSubscribe(roomId){
+ if(ttChannel)await ttSupabase.removeChannel(ttChannel);
+ ttRoomId=roomId;
+ const {data,error}=await ttSupabase.from('room_events').select('id,event_type,payload,actor_id').eq('room_id',roomId).order('id',{ascending:false}).limit(1);
+ if(error)throw error;
+ if(data?.[0]?.event_type==='game.snapshot')ttApply(data[0].payload);
+ ttChannel=ttSupabase.channel('table-tap-room-'+roomId)
+  .on('postgres_changes',{event:'INSERT',schema:'public',table:'room_events',filter:'room_id=eq.'+roomId},evt=>{
+   if(evt.new?.event_type==='game.snapshot')ttApply(evt.new.payload);
+  }).subscribe(status=>{if(status==='SUBSCRIBED')toast('Live multiplayer connected')});
+}
+async function ttCreateRoom(roomCode,hostName){
+ const sb=await ttConnect();
+ const {data:roomId,error}=await sb.rpc('create_table_tap_room',{room_code:roomCode});if(error)throw error;
+ code=roomCode;$('roomCode').textContent=code;makePlayers([hostName]);players[0].feed='local';
+ await ttSubscribe(roomId);page('room');await ttPublish();
+}
+async function ttJoinRoom(roomCode,displayName){
+ const sb=await ttConnect();
+ const {data:roomId,error}=await sb.rpc('join_table_tap_room',{room_code:roomCode});if(error)throw error;
+ code=roomCode;$('roomCode').textContent=code;
+ await ttSubscribe(roomId);
+ if(!players.length)makePlayers([displayName||'Guest']);
+ page('room');await ttPublish();
+}
+function ttWatchRender(fn){return function(...args){const out=fn.apply(this,args);ttPublish();return out}}
+renderPlayers=ttWatchRender(renderPlayers);
+renderCards=ttWatchRender(renderCards);
+renderTurn=ttWatchRender(renderTurn);
+renderContracts=ttWatchRender(renderContracts);
+$('createRoom').onclick=async()=>{const roomCode='MT-'+Math.floor(1000+Math.random()*9000);try{await ttCreateRoom(roomCode,$('hostName').value||'Host')}catch(e){toast('Could not create online room: '+(e.message||e))}};
+$('joinRoom').onclick=async()=>{const roomCode=$('joinCode').value.trim().toUpperCase();if(!roomCode){toast('Enter a room code first');return}try{await ttJoinRoom(roomCode,$('joinName').value||'Guest')}catch(e){toast('Could not join room: '+(e.message||e))}};
 
 makePlayers(['Mike','Chloe','Matt']);renderCards();renderTurn();renderContractOptions();renderContracts();restoreCustom();
 </script></body></html>
