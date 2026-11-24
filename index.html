@@ -232,7 +232,7 @@ textarea.field{resize:vertical}.player.commander-white{border:4px solid #fff0bd}
 <div class="section grid cols3"><div class="panel"><div class="eyebrow">Your games</div><div class="stat">—</div><div class="muted small">No saved games yet</div></div><div class="panel"><div class="eyebrow">Tournament points</div><div class="stat">—</div><div class="muted small">Connect a league to track results</div></div><div class="panel"><div class="eyebrow">Card database</div><div class="stat">Scryfall</div><div class="muted small">Search millions of card printings</div></div></div>
 </section>
 <section id="room" class="page hidden">
-<div class="top"><div><div class="eyebrow">Commander room · <span id="roomCode">MT-4821</span></div><div class="h1">Live battlefield</div><div class="muted">Physical cards · live camera tiles · shared game controls</div></div><div class="actions"><button id="copyCode">Copy invite code</button><button class="ghost" id="leaveRoom">Leave room</button></div></div>
+<div class="top"><div><div class="eyebrow">Commander room · <span id="roomCode">MT-4821</span></div><div class="h1">Live battlefield</div><div class="muted">Physical cards · live camera tiles · shared game controls</div></div><div class="actions"><button id="copyCode">Copy invite link</button><button class="ghost" id="leaveRoom">Leave room</button></div></div>
 <div class="toolbar"><div><span class="pill" id="roomStatus">DEMO ROOM</span> <span class="muted small">4 player example</span></div><div class="actions layoutbuttons"><button class="selected" data-layout="grid">Grid</button><button data-layout="focus">Focus</button><button data-layout="compact">Compact</button></div></div>
 <div id="playerGrid" class="players"></div>
 <div class="turn-reminder" id="turnReminder"></div>
@@ -443,7 +443,11 @@ renderCards=ttWatchRender(renderCards);
 renderTurn=ttWatchRender(renderTurn);
 renderContracts=ttWatchRender(renderContracts);
 $('createRoom').onclick=async()=>{const roomCode='MT-'+Math.floor(1000+Math.random()*9000);try{await ttCreateRoom(roomCode,$('hostName').value||'Host')}catch(e){toast('Could not create online room: '+(e.message||e))}};
+function ttInviteUrl(roomCode){return location.origin+location.pathname+'?join='+encodeURIComponent(roomCode)}
+$('copyCode').onclick=async()=>{const url=ttInviteUrl(code);try{await navigator.clipboard.writeText(url);toast('Invite link copied — send it to your players')}catch(e){toast('Invite link: '+url)}};
 $('joinRoom').onclick=async()=>{const roomCode=$('joinCode').value.trim().toUpperCase();if(!roomCode){toast('Enter a room code first');return}try{await ttJoinRoom(roomCode,$('joinName').value||'Guest')}catch(e){toast('Could not join room: '+(e.message||e))}};
 
 makePlayers(['Mike','Chloe','Matt']);renderCards();renderTurn();renderContractOptions();renderContracts();restoreCustom();
+const ttInviteCode=new URLSearchParams(location.search).get('join');
+if(ttInviteCode){$('joinCode').value=ttInviteCode.toUpperCase();const inviteName=prompt('Enter your display name')||'Guest';$('joinName').value=inviteName;ttJoinRoom(ttInviteCode.toUpperCase(),inviteName).catch(e=>toast('Could not join invite: '+(e.message||e)));}
 </script></body></html>
