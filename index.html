@@ -510,6 +510,80 @@ textarea.field{resize:vertical}.player.commander-white{border:4px solid #fff0bd}
  #playerGrid.players.seats-4>.player{height:360px!important;min-height:360px!important}
  #playerGrid.players.seats-4>.player:nth-child(n){grid-area:auto!important}
 }
+
+/* Four-seat layout: use the reference for proportions only; retain Table Tap's existing palette. */
+#playerGrid.players.seats-4{
+  display:grid!important;
+  width:100%!important;
+  height:calc(100vh - 164px)!important;
+  min-height:600px!important;
+  max-height:none!important;
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  grid-template-rows:repeat(2,minmax(0,1fr))!important;
+  grid-auto-rows:minmax(0,1fr)!important;
+  gap:10px!important;
+  align-items:stretch!important;
+}
+#playerGrid.players.seats-4>.player{
+  box-sizing:border-box!important;
+  width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;
+  aspect-ratio:auto!important;padding:10px 12px!important;
+  border-radius:12px!important;display:grid!important;
+  grid-template-rows:34px minmax(0,1fr) 42px 38px!important;
+  gap:5px!important;overflow:hidden!important;align-self:stretch!important;
+  background:#1b2a3a!important;border:3px solid #52657d!important;
+}
+#playerGrid.players.seats-4>.player:nth-child(1){grid-area:1/1}
+#playerGrid.players.seats-4>.player:nth-child(2){grid-area:1/2}
+#playerGrid.players.seats-4>.player:nth-child(3){grid-area:2/2}
+#playerGrid.players.seats-4>.player:nth-child(4){grid-area:2/1}
+#playerGrid.players.seats-4>.player>.playerhead:first-of-type{
+  grid-row:1!important;min-height:0!important;margin:0!important;align-items:center!important;
+}
+#playerGrid.players.seats-4>.player>.feed,
+#playerGrid.players.seats-4>.player>.empty-seat-feed{
+  grid-row:2!important;width:90%!important;height:100%!important;min-width:0!important;
+  min-height:0!important;max-height:none!important;aspect-ratio:auto!important;
+  justify-self:center!important;align-self:stretch!important;margin:0!important;
+  box-sizing:border-box!important;border:1px solid var(--line)!important;
+  border-radius:10px!important;background:repeating-linear-gradient(135deg,#172434,#172434 12px,#1c2b3d 12px,#1c2b3d 24px)!important;
+}
+#playerGrid.players.seats-4>.player>.feed video,
+#playerGrid.players.seats-4>.player>.feed .feed-video{
+  position:absolute!important;inset:0!important;width:100%!important;height:100%!important;
+  object-fit:cover!important;border-radius:inherit!important;
+}
+#playerGrid.players.seats-4>.player>.playerhead:has(.life){
+  grid-row:3!important;min-height:0!important;margin:0!important;justify-content:center!important;
+}
+#playerGrid.players.seats-4>.player>.player-panel-tools{
+  grid-row:4!important;min-height:0!important;margin:0!important;align-items:center!important;
+  flex-wrap:nowrap!important;overflow:visible!important;
+}
+#playerGrid.players.seats-4>.player.empty-seat{
+  background:#1b2a3a!important;border:3px solid #52657d!important;
+}
+#playerGrid.players.seats-4>.player.empty-seat>.playerhead{grid-row:1!important}
+#playerGrid.players.seats-4>.player.empty-seat>.empty-seat-feed{
+  display:flex!important;align-items:center!important;justify-content:center!important;
+}
+#playerGrid.players.seats-4 .empty-seat-content{
+  position:relative!important;z-index:2!important;display:flex!important;flex-direction:column!important;
+  align-items:center!important;justify-content:center!important;gap:7px!important;text-align:center!important;
+  padding:12px!important;color:var(--text)!important;
+}
+#playerGrid.players.seats-4 .empty-seat-content h3,
+#playerGrid.players.seats-4 .empty-seat-content p{margin:0!important}
+#playerGrid.players.seats-4 .empty-seat-icon{font-size:22px!important;color:var(--muted)!important}
+#playerGrid.players.seats-4>.player.empty-seat>.empty-seat-footer{
+  grid-row:3/5!important;min-height:0!important;display:flex!important;align-items:center!important;
+  justify-content:center!important;
+}
+@media(max-width:760px){
+ #playerGrid.players.seats-4{height:auto!important;min-height:0!important;grid-template-columns:1fr!important;grid-template-rows:none!important;grid-auto-rows:minmax(360px,auto)!important}
+ #playerGrid.players.seats-4>.player{height:360px!important;min-height:360px!important}
+ #playerGrid.players.seats-4>.player:nth-child(n){grid-area:auto!important}
+}
 </style></head>
 <body>
 <div class="app">
