@@ -541,6 +541,9 @@ async function ttJoinRoom(roomCode,displayName){
  const sb=await ttConnect();
  const {data:roomId,error}=await sb.rpc('join_table_tap_room',{room_code:roomCode});if(error)throw error;
  code=roomCode;$('roomCode').textContent=code;
+ // Do not let the offline demo seats (Mike, Chloe and Matt) leak into a newly joined room
+ // when that room has no saved snapshot yet.
+ players=[];
  await ttSubscribe(roomId);
  const {data:{user},error:userError}=await sb.auth.getUser();if(userError)throw userError;
  const joiningName=(displayName||'Guest').trim()||'Guest';
