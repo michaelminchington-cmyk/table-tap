@@ -584,6 +584,35 @@ textarea.field{resize:vertical}.player.commander-white{border:4px solid #fff0bd}
  #playerGrid.players.seats-4>.player{height:360px!important;min-height:360px!important}
  #playerGrid.players.seats-4>.player:nth-child(n){grid-area:auto!important}
 }
+
+/* Keep Table Tap's established palette; the reference image defines geometry only. */
+#playerGrid.players.seats-4>.player{
+  background:#1b2a3a!important;
+  border:3px solid #52657d!important;
+  border-radius:12px!important;
+}
+#playerGrid.players.seats-4>.player.active-turn{
+  background:linear-gradient(145deg,#3b3321,#1b2a3a)!important;
+  border-color:#52657d!important;
+  outline:3px solid #ffd34e!important;
+  outline-offset:2px!important;
+  box-shadow:0 0 0 3px #ffd34e55,0 0 24px #ffd34eaa!important;
+}
+#playerGrid.players.seats-4>.player>.feed{
+  border:1px solid #29384a!important;
+  border-radius:9px!important;
+  background:repeating-linear-gradient(135deg,#172434,#172434 12px,#1c2b3d 12px,#1c2b3d 24px)!important;
+}
+#playerGrid.players.seats-4>.player.empty-seat{
+  background:#1b2a3a!important;
+  border:3px solid #52657d!important;
+  box-shadow:none!important;
+}
+#playerGrid.players.seats-4>.player.empty-seat>.empty-seat-feed{
+  background:repeating-linear-gradient(135deg,#172434,#172434 12px,#1c2b3d 12px,#1c2b3d 24px)!important;
+  border:1px solid #29384a!important;
+  border-radius:9px!important;
+}
 </style></head>
 <body>
 <div class="app">
