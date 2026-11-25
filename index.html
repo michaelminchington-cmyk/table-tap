@@ -655,6 +655,46 @@ textarea.field{resize:vertical}.player.commander-white{border:4px solid #fff0bd}
   min-width:34px;
   text-align:center!important;
 }
+
+/* Four-player seat internals: full-width camera row, full-width centred life row. */
+#playerGrid.players.seats-4>.player:not(.empty-seat)>.feed{
+  grid-column:1 / -1!important;
+  grid-row:2!important;
+  width:100%!important;
+  max-width:none!important;
+  min-width:0!important;
+  height:100%!important;
+  min-height:0!important;
+  max-height:none!important;
+  justify-self:stretch!important;
+  align-self:stretch!important;
+  margin:0!important;
+}
+#playerGrid.players.seats-4>.player:not(.empty-seat)>.playerhead:has(.life){
+  grid-column:1 / -1!important;
+  grid-row:3!important;
+  width:100%!important;
+  min-width:0!important;
+  height:34px!important;
+  min-height:34px!important;
+  display:flex!important;
+  flex-direction:row!important;
+  align-items:center!important;
+  justify-content:center!important;
+  gap:8px!important;
+  margin:0!important;
+  padding:0!important;
+}
+#playerGrid.players.seats-4>.player:not(.empty-seat)>.player-panel-tools{
+  grid-column:1 / -1!important;
+  grid-row:4!important;
+  width:100%!important;
+  min-width:0!important;
+  justify-self:stretch!important;
+}
+#playerGrid.players.seats-4>.player:not(.empty-seat)>.feed video.feed-video{
+  object-fit:contain!important;
+}
 </style></head>
 <body>
 <div class="app">
