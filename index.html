@@ -522,16 +522,24 @@ function ttApply(payload,replayEffects=true){
  freshEffects.forEach(e=>playLifeAnimation(e.playerId,e.delta));
 }
 async function ttSubscribe(roomId){
- if(ttChannel)await ttSupabase.removeChannel(ttChannel);
+ if(ttChannel){await ttSupabase.removeChannel(ttChannel);ttChannel=null}
  ttRoomId=roomId;
  const {data,error}=await ttSupabase.from('room_events').select('id,event_type,payload,actor_id').eq('room_id',roomId).order('id',{ascending:false}).limit(1);
  if(error)throw error;
  if(data?.[0]?.event_type==='game.snapshot')ttApply(data[0].payload,false);
- ttChannel=ttSupabase.channel('table-tap-room-'+roomId)
-  .on('postgres_changes',{event:'INSERT',schema:'public',table:'room_events',filter:'room_id=eq.'+roomId},evt=>{
-   if(evt.new?.event_type==='game.snapshot')ttApply(evt.new.payload);else if(evt.new?.event_type==='rtc.signal')ttHandleRtc(evt.new.payload);
-  })
-  .subscribe(status=>{if(status==='SUBSCRIBED'){toast('Live multiplayer connected');ttSendRtc('*',{type:'hello'});if(localStream)ttSendRtc('*',{type:'camera-ready'})}});
+ await new Promise((resolve,reject)=>{
+  let settled=false;
+  const finish=err=>{if(settled)return;settled=true;clearTimeout(timer);if(err){ttSupabase.removeChannel(ttChannel);ttChannel=null;ttRoomId=null;reject(err)}else resolve()};
+  const timer=setTimeout(()=>finish(new Error('Live connection timed out. Please try again.')),12000);
+  ttChannel=ttSupabase.channel('table-tap-room-'+roomId)
+   .on('postgres_changes',{event:'INSERT',schema:'public',table:'room_events',filter:'room_id=eq.'+roomId},evt=>{
+    if(evt.new?.event_type==='game.snapshot')ttApply(evt.new.payload);else if(evt.new?.event_type==='rtc.signal')ttHandleRtc(evt.new.payload);
+   })
+   .subscribe(status=>{
+    if(status==='SUBSCRIBED'){toast('Live multiplayer connected');ttSendRtc('*',{type:'hello'});if(localStream)ttSendRtc('*',{type:'camera-ready'});finish()}
+    else if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(status))finish(new Error('Live table connection failed ('+status+'). Please try again.'));
+   });
+ });
 }
 async function ttCreateRoom(roomCode,hostName){
  const sb=await ttConnect();
@@ -539,7 +547,7 @@ async function ttCreateRoom(roomCode,hostName){
  code=roomCode;$('roomCode').textContent=code;makePlayers([hostName]);players[0].feed='local';
  const {data:{user},error:userError}=await sb.auth.getUser();if(userError)throw userError;players[0].ownerId=user.id;
  localStorage.setItem('tableTapRoomSession',JSON.stringify({code:roomCode,name:hostName}));
- await ttSubscribe(roomId);page('room');await ttPublish();
+ await ttSubscribe(roomId);const {error:publishError}=await sb.rpc('append_table_tap_event',{target_room:roomId,event_key:crypto.randomUUID(),kind:'game.snapshot',event_payload:ttSnapshot()});if(publishError)throw publishError;localStorage.setItem('tableTapRoomSession',JSON.stringify({code:roomCode,name:hostName}));renderPlayers();renderTurn();renderContractOptions();renderContracts();page('room');
 }
 async function ttJoinRoom(roomCode,displayName){
  const sb=await ttConnect();
