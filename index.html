@@ -563,7 +563,7 @@ async function ttSubscribe(roomId){
  });
 }
 async function ttCreateRoom(roomCode,hostName,seatCount=4,roomName='Untitled table'){
- const sb=await ttConnect();ttSeatCount=Math.max(2,Math.min(6,Number(seatCount)||4));
+ const sb=await ttConnect();ttSeatCount=Math.max(2,Math.min(6,Number(seatCount)||4));tableName=(roomName||'').trim()||'Untitled table';$('sidebarTableName').textContent=tableName;$('sidebarTableCode').textContent=roomCode;$('tableSidebar').classList.remove('hidden');
  const {data:roomId,error}=await sb.rpc('create_table_tap_room',{room_code:roomCode});if(error)throw error;
  code=roomCode;$('roomCode').textContent=code;makePlayers([hostName]);players[0].feed='local';
  const {data:{user},error:userError}=await sb.auth.getUser();if(userError)throw userError;players[0].ownerId=user.id;players[0].seatIndex=0;players[0].seatIndex=0;players=[players[0],...Array.from({length:ttSeatCount-1},(_,i)=>({emptySeat:true,name:'Open seat',seatIndex:i+1,life:40,poison:0,feedTokens:[],commander:{}}))];
