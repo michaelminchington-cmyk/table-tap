@@ -562,7 +562,7 @@ async function ttSubscribe(roomId){
    });
  });
 }
-async function ttCreateRoom(roomCode,hostName,seatCount=4){
+async function ttCreateRoom(roomCode,hostName,seatCount=4,roomName='Untitled table'){
  const sb=await ttConnect();ttSeatCount=Math.max(2,Math.min(6,Number(seatCount)||4));
  const {data:roomId,error}=await sb.rpc('create_table_tap_room',{room_code:roomCode});if(error)throw error;
  code=roomCode;$('roomCode').textContent=code;makePlayers([hostName]);players[0].feed='local';
