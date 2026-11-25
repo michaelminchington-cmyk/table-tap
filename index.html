@@ -536,7 +536,7 @@ function ttApply(payload,replayEffects=true){
   active=Math.min(payload.active||0,Math.max(0,players.filter(p=>p.ownerId).length-1));
   if(Array.isArray(payload.cards))cards=payload.cards;
   if(Array.isArray(payload.contracts)&&typeof contracts!=='undefined')contracts=payload.contracts;
-  if(payload.phase)phase=payload.phase;
+  if(payload.phase)phase=payload.phase;if(payload.tableName){tableName=payload.tableName;const tn=$('sidebarTableName');if(tn)tn.textContent=tableName}if(payload.seatCount)ttSeatCount=Math.max(2,Math.min(6,Number(payload.seatCount)||4));
   renderPlayers();renderTurn();if(typeof renderCards==='function')renderCards();
   if(typeof renderContracts==='function')renderContracts();
  }finally{ttApplying=false}
