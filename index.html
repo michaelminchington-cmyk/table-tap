@@ -598,7 +598,7 @@ renderCards=ttWatchRender(renderCards);
 renderTurn=ttWatchRender(renderTurn);
 renderContracts=ttWatchRender(renderContracts);
 $('emptyCreateTable').onclick=()=>{page('home');$('hostName').focus()};$('emptyJoinTable').onclick=()=>{page('home');$('joinCode').focus()};
-$('createRoom').onclick=async()=>{const roomCode='MT-'+Math.floor(1000+Math.random()*9000);try{await ttCreateRoom(roomCode,$('hostName').value||'Host',Number($('tablePlayerCount')?.value||4))}catch(e){toast('Could not create online room: '+(e.message||e))}};
+$('createRoom').onclick=async()=>{const roomCode='MT-'+Math.floor(1000+Math.random()*9000);try{await ttCreateRoom(roomCode,$('hostName').value||'Host',Number($('tablePlayerCount')?.value||4),$('tableNameInput')?.value||'')}catch(e){toast('Could not create online room: '+(e.message||e))}};
 function ttInviteUrl(roomCode){return location.origin+location.pathname+'?join='+encodeURIComponent(roomCode)}
 async function copySeatInvite(){const url=ttInviteUrl(code);try{await navigator.clipboard.writeText(url);toast('Invite link copied — send it to your player')}catch(e){toast('Invite link: '+url)}}
 $('copyCode').onclick=async()=>{const url=ttInviteUrl(code);try{await navigator.clipboard.writeText(url);toast('Invite link copied — send it to your players')}catch(e){toast('Invite link: '+url)}};
