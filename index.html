@@ -426,7 +426,7 @@ document.addEventListener('pointerup',e=>{let g=feedGesture;if(!g)return;feedGes
 function showTemporaryResult(i,text,shape){let p=players[i],token=(p.rollToken||0)+1;p.rollToken=token;p.rollResults=[{text,shape}];renderPlayers();setTimeout(()=>{if(players[i]?.rollToken===token){players[i].rollResults=[];renderPlayers()}},5000)}
 function rollFor(i,n){let v=1+Math.floor(Math.random()*n);showTemporaryResult(i,String(v),n===6?'d6':'d20');toast(players[i].name+' rolled '+v)}
 function flipFor(i){let v=Math.random()<.5?'H':'T';showTemporaryResult(i,v,'coin');toast(players[i].name+' flipped '+(v==='H'?'Heads':'Tails'))}
-$('createRoom').onclick=()=>{code='MT-'+Math.floor(1000+Math.random()*9000);$('roomCode').textContent=code;makePlayers([$('hostName').value||'Host']);players[0].feed='local';renderPlayers();page('room');toast('Room created. Invite code: '+code)};
+$('createRoom').onclick=()=>{code='MT-'+Math.floor(1000+Math.random()*9000);$('sidebarTableCode').textContent=code;$('tableSidebar').classList.remove('hidden');makePlayers([$('hostName').value||'Host']);players[0].feed='local';renderPlayers();page('room');toast('Room created. Invite code: '+code)};
 $('demoRoom').onclick=()=>{code='MT-4821';$('roomCode').textContent=code;makePlayers(['Mike','Chloe','Matt','Taylor']);
 const demoCommanders=[
 {name:'Ghalta, Primal Hunger',identity:'G',commanderClass:'commander-green'},
