@@ -490,7 +490,7 @@ async function ttConnect(){
  const {data:{user},error:userError}=await ttSupabase.auth.getUser();if(userError)throw userError;ttUserId=user.id;
  return ttSupabase;
 }
-function ttSnapshot(){return {players:players.map(p=>({...p,id:p.id||crypto.randomUUID(),feed:'remote'})),active,cards,contracts:typeof contracts!=='undefined'?contracts:[],phase,layout};}
+function ttSnapshot(){return {players:players.filter(p=>p&&p.ownerId).map(p=>({...p,id:p.id||crypto.randomUUID(),feed:'remote'})),active,cards,contracts:typeof contracts!=='undefined'?contracts:[],phase,layout};}
 const ttSeenLifeEffects=new Set();
 async function ttPublish(){
  if(!ttRoomId||ttApplying||!ttSupabase)return;
@@ -502,12 +502,15 @@ async function ttPublish(){
 }
 function ttApply(payload,replayEffects=true){
  if(!payload||!Array.isArray(payload.players))return;
- const freshEffects=replayEffects?payload.players.filter(p=>p.lifeEffect?.id&&!ttSeenLifeEffects.has(p.lifeEffect.id)).map(p=>({playerId:p.id,delta:p.lifeEffect.delta,id:p.lifeEffect.id})):[];
- if(!replayEffects)payload.players.forEach(p=>{if(p.lifeEffect?.id)ttSeenLifeEffects.add(p.lifeEffect.id)});
+ // Online room snapshots must contain only seats tied to a real authenticated player.
+ // This also strips legacy Mike/Chloe/Matt demo seats saved by older builds.
+ const roomPlayers=payload.players.filter(p=>p&&p.ownerId);
+ const freshEffects=replayEffects?roomPlayers.filter(p=>p.lifeEffect?.id&&!ttSeenLifeEffects.has(p.lifeEffect.id)).map(p=>({playerId:p.id,delta:p.lifeEffect.delta,id:p.lifeEffect.id})):[];
+ if(!replayEffects)roomPlayers.forEach(p=>{if(p.lifeEffect?.id)ttSeenLifeEffects.add(p.lifeEffect.id)});
  freshEffects.forEach(e=>ttSeenLifeEffects.add(e.id));
  ttApplying=true;
  try{
-  players=payload.players.map(p=>({...p,id:p.id||crypto.randomUUID(),feed:p.ownerId&&p.ownerId===ttUserId?'local':'remote'}));
+  players=roomPlayers.map(p=>({...p,id:p.id||crypto.randomUUID(),feed:p.ownerId===ttUserId?'local':'remote'}));
   active=Math.min(payload.active||0,Math.max(0,players.length-1));
   if(Array.isArray(payload.cards))cards=payload.cards;
   if(Array.isArray(payload.contracts)&&typeof contracts!=='undefined')contracts=payload.contracts;
