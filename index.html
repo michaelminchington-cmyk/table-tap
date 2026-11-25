@@ -577,6 +577,7 @@ async function ttJoinRoom(roomCode,displayName){
  // when that room has no saved snapshot yet.
  players=[];
  await ttSubscribe(roomId);
+ if(!players.length)players=Array.from({length:4},(_,i)=>({emptySeat:true,name:'Open seat',seatIndex:i,life:40,poison:0,feedTokens:[],commander:{}}));
  const {data:{user},error:userError}=await sb.auth.getUser();if(userError)throw userError;
  const joiningName=(displayName||'Guest').trim()||'Guest';
  const existingSeat=players.find(p=>p&&p.ownerId===user.id);
@@ -627,3 +628,11 @@ async function toggleCamera(){if(localStream){localStream.getTracks().forEach(t=
 function toggleMic(){if(!localStream)return;ttMicEnabled=!ttMicEnabled;localStream.getAudioTracks().forEach(t=>t.enabled=ttMicEnabled);renderPlayers();toast(ttMicEnabled?'Microphone enabled':'Microphone muted')}
 
 </script></body></html>
+/* Empty online seats remain visible and invite-ready until claimed. */
+#playerGrid.players.online-room>.player.empty-seat{aspect-ratio:auto!important;height:100%!important;min-height:0!important;align-self:stretch!important;display:flex;align-items:center;justify-content:center;border:1px dashed #526782;background:linear-gradient(145deg,#121d2a,#0e1722);box-shadow:inset 0 0 35px #0003}
+.empty-seat-content{text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px;color:#9fb0c4}
+.empty-seat-content h3{margin:0;color:#dce6f4;font-size:clamp(14px,1.2vw,20px)}
+.empty-seat-content p{margin:0;font-size:12px}
+.empty-seat-icon{width:44px;height:44px;border:1px solid #405a78;border-radius:50%;display:grid;place-items:center;font-size:28px;color:#8298b6;background:#1a2a3d}
+.empty-seat-content button{margin-top:5px}
+@media(max-width:560px){#playerGrid.players.online-room>.player.empty-seat{min-height:220px!important;height:220px!important}}
