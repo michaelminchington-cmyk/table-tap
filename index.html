@@ -763,6 +763,46 @@ textarea.field{resize:vertical}.player.commander-white{border:4px solid #fff0bd}
   align-items:center!important;
   min-width:0!important;
 }
+
+/* Keep commander identity/header fully above the expanded camera area. */
+#playerGrid.players.seats-4>.player:not(.empty-seat){
+  grid-template-rows:58px minmax(0,1fr) 66px!important;
+}
+#playerGrid.players.seats-4>.player:not(.empty-seat)>.playerhead:first-of-type{
+  grid-column:1!important;
+  grid-row:1!important;
+  position:relative!important;
+  z-index:8!important;
+  width:100%!important;
+  min-height:58px!important;
+  height:58px!important;
+  display:flex!important;
+  align-items:flex-start!important;
+  justify-content:space-between!important;
+  overflow:visible!important;
+  padding:0 0 3px!important;
+}
+#playerGrid.players.seats-4>.player:not(.empty-seat)>.playerhead:first-of-type .player-name-area{
+  position:relative!important;
+  z-index:9!important;
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:flex-start!important;
+  gap:5px!important;
+  min-width:0!important;
+}
+#playerGrid.players.seats-4>.player:not(.empty-seat)>.playerhead:first-of-type .commander-inputs,
+#playerGrid.players.seats-4>.player:not(.empty-seat)>.playerhead:first-of-type .commander-name-field{
+  position:relative!important;
+  z-index:10!important;
+}
+#playerGrid.players.seats-4>.player:not(.empty-seat)>.feed{
+  grid-column:1!important;
+  grid-row:2!important;
+  position:relative!important;
+  z-index:1!important;
+  margin-top:0!important;
+}
 </style></head>
 <body>
 <div class="app">
