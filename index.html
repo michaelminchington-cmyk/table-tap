@@ -512,7 +512,7 @@ async function ttConnect(){
  const {data:{user},error:userError}=await ttSupabase.auth.getUser();if(userError)throw userError;ttUserId=user.id;
  return ttSupabase;
 }
-function ttSnapshot(){return {seatCount:ttSeatCount||4,players:players.filter(p=>p&&p.ownerId).map((p,i)=>({...p,seatIndex:Number.isInteger(p.seatIndex)?p.seatIndex:i,id:p.id||crypto.randomUUID(),feed:'remote'})),active,cards,contracts:typeof contracts!=='undefined'?contracts:[],phase,layout};}
+function ttSnapshot(){return {tableName,seatCount:ttSeatCount||4,players:players.filter(p=>p&&p.ownerId).map((p,i)=>({...p,seatIndex:Number.isInteger(p.seatIndex)?p.seatIndex:i,id:p.id||crypto.randomUUID(),feed:'remote'})),active,cards,contracts:typeof contracts!=='undefined'?contracts:[],phase,layout};}
 const ttSeenLifeEffects=new Set();
 async function ttPublish(){
  if(!ttRoomId||ttApplying||!ttSupabase)return;
