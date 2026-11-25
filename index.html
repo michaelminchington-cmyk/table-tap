@@ -356,6 +356,17 @@ textarea.field{resize:vertical}.player.commander-white{border:4px solid #fff0bd}
   height:100%!important;
   align-self:stretch!important;
 }
+
+/* Online seat grid: every seat, occupied or empty, shares identical row sizing. */
+#playerGrid.players.online-room{display:grid!important;width:100%;height:calc(100vh - 164px);min-height:560px;max-height:860px;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:10px;align-items:stretch}
+#playerGrid.players.online-room.seats-2{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr)}
+#playerGrid.players.online-room.seats-3,#playerGrid.players.online-room.seats-4{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}
+#playerGrid.players.online-room.seats-3>.player:nth-child(3){grid-column:1/-1;width:50%;justify-self:center}
+#playerGrid.players.online-room.seats-5,#playerGrid.players.online-room.seats-6{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}
+#playerGrid.players.online-room>.player{width:100%;height:100%!important;min-height:0!important;aspect-ratio:auto!important;align-self:stretch!important;display:flex;flex-direction:column}
+#playerGrid.players.online-room>.player.empty-seat{height:100%!important;min-height:0!important;aspect-ratio:auto!important;align-self:stretch!important;display:flex;align-items:center;justify-content:center;border:1px dashed #526782;background:linear-gradient(145deg,#121d2a,#0e1722);box-shadow:inset 0 0 35px #0003}
+@media(max-width:760px){#playerGrid.players.online-room{height:calc(100vh - 190px);min-height:500px;gap:6px}}
+@media(max-width:560px){#playerGrid.players.online-room{height:auto;min-height:0;grid-template-columns:1fr;grid-template-rows:none;grid-auto-rows:320px}#playerGrid.players.online-room>.player{height:320px!important;min-height:320px!important}#playerGrid.players.online-room.seats-3>.player:nth-child(3){grid-column:auto;width:100%}}
 </style></head>
 <body>
 <div class="app">
