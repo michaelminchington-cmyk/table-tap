@@ -427,7 +427,7 @@ function showTemporaryResult(i,text,shape){let p=players[i],token=(p.rollToken||
 function rollFor(i,n){let v=1+Math.floor(Math.random()*n);showTemporaryResult(i,String(v),n===6?'d6':'d20');toast(players[i].name+' rolled '+v)}
 function flipFor(i){let v=Math.random()<.5?'H':'T';showTemporaryResult(i,v,'coin');toast(players[i].name+' flipped '+(v==='H'?'Heads':'Tails'))}
 $('createRoom').onclick=()=>{code='MT-'+Math.floor(1000+Math.random()*9000);$('sidebarTableCode').textContent=code;$('tableSidebar').classList.remove('hidden');makePlayers([$('hostName').value||'Host']);players[0].feed='local';renderPlayers();page('room');toast('Room created. Invite code: '+code)};
-$('demoRoom').onclick=()=>{code='MT-4821';$('roomCode').textContent=code;makePlayers(['Mike','Chloe','Matt','Taylor']);
+$('demoRoom').onclick=()=>{code='MT-4821';$('sidebarTableCode').textContent=code;makePlayers(['Mike','Chloe','Matt','Taylor']);
 const demoCommanders=[
 {name:'Ghalta, Primal Hunger',identity:'G',commanderClass:'commander-green'},
 {name:'Nelly Borca, Impulsive Accuser',identity:'RW',commanderClass:'commander-multicolor'},
@@ -437,7 +437,7 @@ const demoCommanders=[
 players.forEach((p,i)=>{p.commanders=[demoCommanders[i].name,''];p.commanderSlots=[{...demoCommanders[i],image:'',text:''},null];p.commander=p.commanderSlots[0];p.commanderIdentity=demoCommanders[i].identity;p.commanderClass=demoCommanders[i].commanderClass});
 renderPlayers();cards=[...sampleCards];renderCards();renderContractOptions();renderContracts();page('room');
 demoCommanders.forEach(async(c,i)=>{try{let d=await scryfallFetch('https://api.scryfall.com/cards/named?exact='+encodeURIComponent(c.name));players[i].commanderSlots[0]={name:d.name,image:d.image_uris?.art_crop||d.image_uris?.normal||d.card_faces?.[0]?.image_uris?.art_crop||'',identity:(d.color_identity||[]).join(''),text:d.oracle_text||'',type:d.type_line||''};updateCommanderIdentity(i);renderPlayers()}catch(e){}});};
-$('joinRoom').onclick=()=>{let c=$('joinCode').value.trim();if(!c){toast('Enter a room code first');return}code=c;$('roomCode').textContent=code;makePlayers([$('joinName').value||'Guest']);renderContractOptions();renderContracts();page('room');toast('Local preview joined. Multi-device rooms need hosted services.')};
+$('joinRoom').onclick=()=>{let c=$('joinCode').value.trim();if(!c){toast('Enter a room code first');return}code=c;$('sidebarTableCode').textContent=code;makePlayers([$('joinName').value||'Guest']);renderContractOptions();renderContracts();page('room');toast('Local preview joined. Multi-device rooms need hosted services.')};
 $('copyCode').onclick=()=>{navigator.clipboard?.writeText(code).then(()=>toast('Room code copied')).catch(()=>toast('Room code: '+code))};
 $('leaveRoom').onclick=()=>{localStorage.removeItem('tableTapRoomSession');if(ttChannel){ttSupabase.removeChannel(ttChannel);ttChannel=null}ttRoomId=null;page('home')};
 document.addEventListener('keydown',e=>{if(e.code!=='Space'||e.repeat||e.ctrlKey||e.altKey||e.metaKey)return;const t=e.target;if(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))return;if(!document.getElementById('room')?.classList.contains('hidden')){e.preventDefault();advanceTurn()}});
@@ -565,7 +565,7 @@ async function ttSubscribe(roomId){
 async function ttCreateRoom(roomCode,hostName,seatCount=4,roomName='Untitled table'){
  const sb=await ttConnect();ttSeatCount=Math.max(2,Math.min(6,Number(seatCount)||4));tableName=(roomName||'').trim()||'Untitled table';$('sidebarTableName').textContent=tableName;$('sidebarTableCode').textContent=roomCode;$('tableSidebar').classList.remove('hidden');
  const {data:roomId,error}=await sb.rpc('create_table_tap_room',{room_code:roomCode});if(error)throw error;
- code=roomCode;$('roomCode').textContent=code;makePlayers([hostName]);players[0].feed='local';
+ code=roomCode;$('sidebarTableCode').textContent=code;makePlayers([hostName]);players[0].feed='local';
  const {data:{user},error:userError}=await sb.auth.getUser();if(userError)throw userError;players[0].ownerId=user.id;players[0].seatIndex=0;players[0].seatIndex=0;players=[players[0],...Array.from({length:ttSeatCount-1},(_,i)=>({emptySeat:true,name:'Open seat',seatIndex:i+1,life:40,poison:0,feedTokens:[],commander:{}}))];
  localStorage.setItem('tableTapRoomSession',JSON.stringify({code:roomCode,name:hostName}));
  await ttSubscribe(roomId);const {error:publishError}=await sb.rpc('append_table_tap_event',{target_room:roomId,event_key:crypto.randomUUID(),kind:'game.snapshot',event_payload:ttSnapshot()});if(publishError)throw publishError;localStorage.setItem('tableTapRoomSession',JSON.stringify({code:roomCode,name:hostName}));renderPlayers();renderTurn();renderContractOptions();renderContracts();page('room');
@@ -573,7 +573,7 @@ async function ttCreateRoom(roomCode,hostName,seatCount=4,roomName='Untitled tab
 async function ttJoinRoom(roomCode,displayName){
  const sb=await ttConnect();
  const {data:roomId,error}=await sb.rpc('join_table_tap_room',{room_code:roomCode});if(error)throw error;
- code=roomCode;$('roomCode').textContent=code;
+ code=roomCode;$('sidebarTableCode').textContent=code;
  // Do not let the offline demo seats (Mike, Chloe and Matt) leak into a newly joined room
  // when that room has no saved snapshot yet.
  players=[];
