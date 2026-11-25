@@ -303,6 +303,14 @@ textarea.field{resize:vertical}.player.commander-white{border:4px solid #fff0bd}
 .table-options{display:grid;gap:8px;margin-top:18px;padding:12px;background:#111b29;border:1px solid var(--line);border-radius:11px}
 .table-options .side-tool-trigger{width:100%;text-align:left}
 @media(hover:none){.poison-adjust{opacity:1;pointer-events:auto;position:static;transform:none;margin-left:5px}}
+
+/* Match each camera window to the actual aspect ratio reported by its video source. */
+#playerGrid.players.online-room>.player,
+#playerGrid.players.four-player>.player{aspect-ratio:auto!important;height:auto!important;align-self:start}
+#playerGrid.players.online-room .feed,
+#playerGrid.players.four-player .feed{flex:0 0 auto!important;width:100%;height:auto!important;min-height:0!important;aspect-ratio:var(--camera-ratio,16 / 9);background:#080e17}
+#playerGrid .feed[data-native-ratio]{aspect-ratio:var(--camera-ratio,16 / 9)}
+#playerGrid .feed video.feed-video{object-fit:contain!important;background:#080e17}
 </style></head>
 <body>
 <div class="app">
@@ -572,7 +580,7 @@ if(ttInviteCode){
 const TT_RTC_CONFIG={iceServers:[{urls:'stun:stun.l.google.com:19302'}]};
 function ttPlayerForOwner(id){return players.findIndex(p=>p.ownerId===id)}
 function ttSendRtc(to,signal){if(!ttSupabase||!ttRoomId||!ttUserId)return;ttSupabase.rpc('append_table_tap_event',{target_room:ttRoomId,event_key:crypto.randomUUID(),kind:'rtc.signal',event_payload:{from:ttUserId,to:to,signal:signal}}).then(({error})=>{if(error){console.error('RTC signalling write failed',error);toast('Video signalling failed: '+error.message)}})}
-function ttAttachMedia(){players.forEach((p,i)=>{const feed=document.getElementById('feed'+i),video=feed&&feed.querySelector('.feed-video'),stream=p.ownerId===ttUserId?localStream:ttRemoteStreams[p.ownerId];if(video&&stream){video.muted=true;video.playsInline=true;if(video.srcObject!==stream){video.srcObject=stream}if(video.paused)video.play().catch(err=>console.warn('Video playback blocked',err))}})}
+function ttAttachMedia(){players.forEach((p,i)=>{const feed=document.getElementById('feed'+i),video=feed&&feed.querySelector('.feed-video'),stream=p.ownerId===ttUserId?localStream:ttRemoteStreams[p.ownerId];if(video&&stream){video.muted=true;video.playsInline=true;const applyNativeRatio=()=>{if(video.videoWidth&&video.videoHeight){feed.style.aspectRatio=video.videoWidth+'/'+video.videoHeight;feed.dataset.nativeRatio=video.videoWidth+'/'+video.videoHeight}};video.onloadedmetadata=applyNativeRatio;if(video.srcObject!==stream){video.srcObject=stream}if(video.readyState>=1)applyNativeRatio();if(video.paused)video.play().catch(err=>console.warn('Video playback blocked',err))}else if(feed){feed.style.aspectRatio='16 / 9';delete feed.dataset.nativeRatio}})}
 function ttAddLocalTracks(pc){if(localStream)localStream.getTracks().forEach(t=>{if(!pc.getSenders().some(x=>x.track===t))pc.addTrack(t,localStream)})}
 function ttPeer(id){if(ttPeers[id])return ttPeers[id];const pc=new RTCPeerConnection(TT_RTC_CONFIG);ttPeers[id]=pc;ttPendingIce[id]=[];ttAddLocalTracks(pc);pc.onicecandidate=e=>{if(e.candidate)ttSendRtc(id,{type:'ice',candidate:e.candidate})};pc.ontrack=e=>{ttRemoteStreams[id]=e.streams&&e.streams[0]?e.streams[0]:new MediaStream([e.track]);if(ttPlayerForOwner(id)>=0){renderPlayers();ttAttachMedia()}};pc.onconnectionstatechange=()=>{if(pc.connectionState==='failed'||pc.connectionState==='closed'){delete ttPeers[id];delete ttRemoteStreams[id]}};return pc}
 async function ttMakeOffer(id){const pc=ttPeer(id);ttAddLocalTracks(pc);const offer=await pc.createOffer();await pc.setLocalDescription(offer);ttSendRtc(id,{type:'offer',description:pc.localDescription})}
