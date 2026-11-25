@@ -375,7 +375,7 @@ textarea.field{resize:vertical}.player.commander-white{border:4px solid #fff0bd}
 <div id="preview" class="preview hidden"></div><div id="toast" class="toast hidden"></div><div id="dealModal" class="deal-modal hidden"><div class="deal-modal-card"><span class="pill">SIGNED DEAL</span><h2 id="dealModalTitle">Deal agreed</h2><p id="dealModalText"></p><div id="dealModalMeta" class="muted small"></div><button class="primary" style="margin-top:16px" onclick="closeDealModal()">Close</button></div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-const $=id=>document.getElementById(id);let code='MT-4821',players=[],active=0,phase='Main phase',history=[],layout='grid',localStream=null;
+const $=id=>document.getElementById(id);let code='MT-4821',tableName='Your table',players=[],active=0,phase='Main phase',history=[],layout='grid',localStream=null;
 let ttPeers={},ttRemoteStreams={},ttPendingIce={},ttHelloSeen=new Set(),ttMicEnabled=false;
 const sampleCards=[
  {id:1,name:'Sol Ring',type:'Artifact',text:'{T}: Add {C}{C}.',owner:'Mike',counters:{}},
