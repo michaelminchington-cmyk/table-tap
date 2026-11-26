@@ -1925,21 +1925,12 @@ async function scanCardFeed(i){
      if(orientation.rotate)oc.rotate(Math.PI);
      if(orientation.mirror)oc.scale(-1,1);
      oc.drawImage(item.cardCanvas,-420,-588,840,1176);oc.restore();
-     for(const mode of ['6','11']){
-      await worker.setParameters({tessedit_pageseg_mode:mode,preserve_interword_spaces:'1'});
-      const result=await worker.recognize(oriented);
-      const txt=String(result.data&&result.data.text||'').replace(/\s+/g,' ').trim();
-      reads.push({text:txt||'(no text returned)',confidence:Number(result.data&&result.data.confidence)||0,mode,orientation:orientation.name});
-     }
      const title=document.createElement('canvas');title.width=1440;title.height=180;
      const tc=title.getContext('2d');tc.imageSmoothingEnabled=true;tc.imageSmoothingQuality='high';
-     // Isolate the name bar: exclude the mana-cost area on the right and all artwork/rules text below.
      tc.drawImage(oriented,24,34,650,82,0,0,1440,180);
-     for(const titleMode of ['7','13']){
-      await worker.setParameters({tessedit_pageseg_mode:titleMode,preserve_interword_spaces:'1',tessedit_char_whitelist:'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz ,\'-'});
-      const tr=await worker.recognize(title),tt=String(tr.data&&tr.data.text||'').replace(/\s+/g,' ').trim();
-      reads.push({text:tt||'(no text returned)',confidence:Number(tr.data&&tr.data.confidence)||0,mode:'title',orientation:orientation.name,titleMode,canvas:title,orientedCanvas:oriented});
-     }
+     await worker.setParameters({tessedit_pageseg_mode:'7',preserve_interword_spaces:'1',tessedit_char_whitelist:"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz ,'-"});
+     const tr=await worker.recognize(title),tt=String(tr.data&&tr.data.text||'').replace(/\\s+/g,' ').trim();
+     reads.push({text:tt||'(no text returned)',confidence:Number(tr.data&&tr.data.confidence)||0,mode:'title',orientation:orientation.name,titleMode:'7',canvas:title,orientedCanvas:oriented});
     }
     const orientationRanks=orientations.map(o=>{
      const titleRead=reads.filter(r=>r.mode==='title'&&r.orientation===o.name).sort((a,b)=>(b.confidence+(normaliseCardText(b.text).split(' ').filter(w=>w.length>=3).length*8))-(a.confidence+(normaliseCardText(a.text).split(' ').filter(w=>w.length>=3).length*8)))[0]||{text:'',confidence:0};
@@ -1949,6 +1940,11 @@ async function scanCardFeed(i){
      return {...o,titleRead,score};
     }).sort((a,b)=>b.score-a.score);
     const chosen=orientationRanks[0]||orientations[0],bestRead=chosen.titleRead;
+    // Full-card OCR is a fallback only: run two modes once, on the strongest orientation.
+    const fallbackCanvas=document.createElement('canvas');fallbackCanvas.width=840;fallbackCanvas.height=1176;
+    const fc=fallbackCanvas.getContext('2d');fc.drawImage(item.cardCanvas,0,0,840,1176);
+    const fallbackWorker=await loadCardOcrWorker();
+    for(const mode of ['6','11']){await fallbackWorker.setParameters({tessedit_pageseg_mode:mode,preserve_interword_spaces:'1'});const fr=await fallbackWorker.recognize(fallbackCanvas);const ft=String(fr.data&&fr.data.text||'').replace(/\\s+/g,' ').trim();reads.push({text:ft||'(no text returned)',confidence:Number(fr.data&&fr.data.confidence)||0,mode,orientation:chosen.name})}
     const combined=reads.filter(x=>x.text!=='(no text returned)').map(x=>x.text).join(' ');
     if(combined.trim())lines.push({text:combined,confidence:bestRead?.confidence||0,orientation:chosen.name,reads});
     let thumb='',cardThumb='';
