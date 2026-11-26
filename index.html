@@ -955,6 +955,31 @@ textarea.field{resize:vertical}.player.commander-white{border:4px solid #fff0bd}
   justify-content:flex-end!important;
   gap:5px!important;
 }
+
+/* Centre life total and pass-turn action along the bottom of each player panel. */
+#playerGrid.players.online-room .player-bottom-right,
+#playerGrid.players.seats-4 .player-bottom-right{
+  position:relative!important;
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)!important;
+  grid-template-rows:auto auto!important;
+  align-items:center!important;
+  justify-content:stretch!important;
+  gap:5px 8px!important;
+}
+#playerGrid.players.online-room .player-life-actions,
+#playerGrid.players.seats-4 .player-life-actions{
+  grid-column:2!important;
+  grid-row:1!important;
+  justify-content:center!important;
+  width:auto!important;
+}
+#playerGrid.players.online-room .player-panel-tools,
+#playerGrid.players.seats-4 .player-panel-tools{
+  grid-column:1 / -1!important;
+  grid-row:2!important;
+  justify-content:flex-end!important;
+}
 #playerGrid.players.online-room .player-life-actions,
 #playerGrid.players.seats-4 .player-life-actions{
   display:flex!important;
