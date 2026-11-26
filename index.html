@@ -1941,10 +1941,13 @@ async function scanCardFeed(i){
     }).sort((a,b)=>b.score-a.score);
     const chosen=orientationRanks[0]||orientations[0],bestRead=chosen.titleRead;
     // Full-card OCR is a fallback only: run two modes once, on the strongest orientation.
-    const fallbackCanvas=document.createElement('canvas');fallbackCanvas.width=840;fallbackCanvas.height=1176;
-    const fc=fallbackCanvas.getContext('2d');fc.drawImage(item.cardCanvas,0,0,840,1176);
-    const fallbackWorker=await loadCardOcrWorker();
-    for(const mode of ['6','11']){await fallbackWorker.setParameters({tessedit_pageseg_mode:mode,preserve_interword_spaces:'1'});const fr=await fallbackWorker.recognize(fallbackCanvas);const ft=String(fr.data&&fr.data.text||'').replace(/\\s+/g,' ').trim();reads.push({text:ft||'(no text returned)',confidence:Number(fr.data&&fr.data.confidence)||0,mode,orientation:chosen.name})}
+    const titleLooksWeak=(bestRead?.confidence||0)<48||normaliseCardText(bestRead?.text||'').split(' ').filter(w=>w.length>2).length<2;
+    if(titleLooksWeak){
+     const fallbackCanvas=document.createElement('canvas');fallbackCanvas.width=840;fallbackCanvas.height=1176;
+     const fc=fallbackCanvas.getContext('2d');fc.drawImage(item.cardCanvas,0,0,840,1176);
+     const fallbackWorker=await loadCardOcrWorker();
+     for(const mode of ['6','11']){await fallbackWorker.setParameters({tessedit_pageseg_mode:mode,preserve_interword_spaces:'1'});const fr=await fallbackWorker.recognize(fallbackCanvas);const ft=String(fr.data&&fr.data.text||'').replace(/\\s+/g,' ').trim();reads.push({text:ft||'(no text returned)',confidence:Number(fr.data&&fr.data.confidence)||0,mode,orientation:chosen.name})}
+    }
     const combined=reads.filter(x=>x.text!=='(no text returned)').map(x=>x.text).join(' ');
     if(combined.trim())lines.push({text:combined,confidence:bestRead?.confidence||0,orientation:chosen.name,reads});
     let thumb='',cardThumb='';
@@ -1976,7 +1979,7 @@ async function scanCardFeed(i){
    const bodyReads=line.reads.filter(x=>(x.mode==='6'||x.mode==='11')&&x.text&&x.text!=='(no text returned)');
    const bodyCorpus=bodyReads.map(x=>x.text).join(' ');
    const ignoredNameWords=new Set('creature legendary planeswalker instant sorcery artifact enchantment battle land token when this that with from your have each target until other each opponent player card flying trample deathtouch'.split(' '));
-   const bodyNameWords=[...new Set(normaliseCardText(bodyCorpus).split(' ').filter(w=>w.length>=5&&/^[a-z]+$/.test(w)&&!ignoredNameWords.has(w)))].sort((a,b)=>b.length-a.length).slice(0,6);
+   const bodyNameWords=[...new Set(normaliseCardText(bodyCorpus).split(' ').filter(w=>w.length>=5&&/^[a-z]+$/.test(w)&&!ignoredNameWords.has(w)))].sort((a,b)=>b.length-a.length).slice(0,2);
    for(const word of bodyNameWords){
     try{const data=await scryfallFetch('https://api.scryfall.com/cards/search?q='+encodeURIComponent('name:'+word)+'&unique=cards&order=relevance');(data.data||[]).slice(0,35).forEach(c=>candidateMap.set(c.id,c));matchDiagnostics.push({source:'full-card fallback word',ocr:word,matched:(data.data||[]).length+' candidates'})}catch(e){matchDiagnostics.push({source:'full-card fallback word',ocr:word,error:e.message||'No candidates'})}
    }
