@@ -1928,6 +1928,7 @@ async function scanCardFeed(i){
     try{thumb=item.canvas.toDataURL('image/jpeg',.86);cardThumb=item.cardCanvas.toDataURL('image/jpeg',.82)}catch(e){}
     debugRows.push({index:ci+1,thumb,cardThumb,reads,box:item.box,rectangularity:item.rectangularity});
    }
+  }
   let best=null,matchDiagnostics=[];
   const candidateMap=new Map(),ocrCorpus=lines.map(x=>x.text).join(' ');
   const tokens=[...new Set(normaliseCardText(ocrCorpus).split(' ').filter(w=>w.length>=4&&!['this','that','with','from','your','when','then','they','have','each','target','creature','instant','sorcery','artifact','enchantment','legendary','battlefield','graveyard','player','opponent','permanent','card','mana','cost','until','whenever','return','draw','life','flying','trample','first','strike','tapped','untap','search','library','cast','spell','damage','control','choose'].includes(w)))];
