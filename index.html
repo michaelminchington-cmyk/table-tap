@@ -1972,11 +1972,11 @@ async function scanCardFeed(i){
   setCardScanOverlay(i,'<div class="card-scan-overlay" onpointerdown="event.stopPropagation()" onmousedown="event.stopPropagation()" onclick="event.stopPropagation()" id="cardScanOverlay'+i+'"><div class="card-scan-copy"><strong>Recognition issue</strong><small>'+esc(e.message||'Card detection failed')+'</small></div></div>');
  }finally{
   cardScanBusy[i]=false;cardOcrBusyGlobal=false;
-  if(cardScanEnabled[i]&&!cardScanInspectOpen[i])cardScanTimers[i]=setTimeout(()=>{cardScanTimers[i]=null;scanCardFeed(i)},12000);
+  if(cardScanEnabled[i]&&!cardScanInspectOpen[i]&&!cardScanCandidates[i])cardScanTimers[i]=setTimeout(()=>{cardScanTimers[i]=null;scanCardFeed(i)},12000);
  }
 }
-function confirmScannedCard(i){const c=cardScanCandidates[i];if(!c||!players[i])return;const owner=players[i].name;if(!cards.some(x=>x.owner===owner&&x.name===c.name)){cards.push({id:'scan-'+crypto.randomUUID(),name:c.name,type:c.type,text:c.text,owner,counters:{},image_uris:{small:c.image,normal:c.image},recognition:'camera-ocr'});renderCards();ttPublish();toast('Confirmed '+c.name+' for '+owner)}else toast(c.name+' is already listed for '+owner);const queue=cardScanQueues[i]||[];queue.shift();if(queue.length){cardScanQueues[i]=queue;cardScanCandidates[i]=queue[0]}else{delete cardScanQueues[i];delete cardScanCandidates[i];delete cardScanLastSeen[i]}setCardScanOverlay(i,cardScanOverlayMarkup(i))}
-function dismissScannedCard(i){delete cardScanCandidates[i];delete cardScanLastSeen[i];setCardScanOverlay(i,cardScanOverlayMarkup(i))}
+function confirmScannedCard(i){const c=cardScanCandidates[i];if(!c||!players[i])return;const owner=players[i].name;if(!cards.some(x=>x.owner===owner&&x.name===c.name)){cards.push({id:'scan-'+crypto.randomUUID(),name:c.name,type:c.type,text:c.text,owner,counters:{},image_uris:{small:c.image,normal:c.image},recognition:'camera-ocr'});renderCards();ttPublish();toast('Confirmed '+c.name+' for '+owner)}else toast(c.name+' is already listed for '+owner);const queue=cardScanQueues[i]||[];queue.shift();if(queue.length){cardScanQueues[i]=queue;cardScanCandidates[i]=queue[0]}else{delete cardScanQueues[i];delete cardScanCandidates[i];delete cardScanLastSeen[i]}setCardScanOverlay(i,cardScanOverlayMarkup(i));if(!cardScanCandidates[i]&&cardScanEnabled[i]&&!cardScanTimers[i])cardScanTimers[i]=setTimeout(()=>{cardScanTimers[i]=null;scanCardFeed(i)},700)}
+function dismissScannedCard(i){delete cardScanQueues[i];delete cardScanCandidates[i];delete cardScanLastSeen[i];setCardScanOverlay(i,cardScanOverlayMarkup(i));if(cardScanEnabled[i]&&!cardScanTimers[i])cardScanTimers[i]=setTimeout(()=>{cardScanTimers[i]=null;scanCardFeed(i)},700)}
 
 
 </script>
