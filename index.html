@@ -1990,7 +1990,8 @@ async function scanCardFeed(i,clickPoint){
     const item=focusedCrops[ci],reads=[],orientations=[
      {name:'normal',rotate:0,mirror:false},
      {name:'upside down',rotate:180,mirror:false},
-     {name:'mirrored',rotate:0,mirror:true}
+     {name:'mirrored',rotate:0,mirror:true},
+     {name:'mirrored upside down',rotate:180,mirror:true}
     ];
     // Test all three orientations and two image enhancements. Do not stop on a
     // single accidental dictionary word: OCR often turns fragments into real words.
@@ -2028,7 +2029,8 @@ async function scanCardFeed(i,clickPoint){
      const titleRead=reads.filter(r=>r.mode==='title'&&r.orientation===o.name).sort((a,b)=>(b.confidence+(normaliseCardText(b.text).split(' ').filter(w=>w.length>=3).length*8))-(a.confidence+(normaliseCardText(a.text).split(' ').filter(w=>w.length>=3).length*8)))[0]||{text:'',confidence:0};
      const raw=String(titleRead.text||'').toLowerCase(),alpha=(raw.match(/[a-z]{2,}/g)||[]),letters=(raw.match(/[a-z]/g)||[]).length;
      const ptLike=/^\\s*\\d+\\s*[\/|]\\s*\\d+\\s*$/.test(raw)||/\\b[0-9]{1,2}\\s*[\/|]\\s*[0-9]{1,2}\\b/.test(raw);
-     const words=normaliseCardText(titleRead.text).split(' ').filter(w=>w.length>=3),dictionaryWords=words.filter(w=>englishWords.has(w)),dictionaryChars=dictionaryWords.reduce((n,w)=>n+w.length,0),gibberish=words.filter(w=>!englishWords.has(w)).length;\n     const score=titleRead.confidence*.35+dictionaryWords.length*24+dictionaryChars*2+letters*.15-gibberish*13-(ptLike?35:0);
+     const words=normaliseCardText(titleRead.text).split(' ').filter(w=>w.length>=3),dictionaryWords=words.filter(w=>englishWords.has(w)),dictionaryChars=dictionaryWords.reduce((n,w)=>n+w.length,0),gibberish=words.filter(w=>!englishWords.has(w)).length;
+     const score=titleRead.confidence*.35+dictionaryWords.length*24+dictionaryChars*2+letters*.15-gibberish*13-(ptLike?35:0);
      return {...o,titleRead,score};
     }).sort((a,b)=>b.score-a.score);
     const chosen=orientationRanks[0]||orientations[0],bestRead=chosen.titleRead;
