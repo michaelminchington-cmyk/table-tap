@@ -1377,6 +1377,36 @@ textarea.field{resize:vertical}.player.commander-white{border:4px solid #fff0bd}
 .tt-scan-step{display:grid;grid-template-columns:minmax(120px,auto) 1fr auto;gap:8px;align-items:start;padding:6px 7px;border:1px solid #34465c;border-radius:6px;background:#101d2c}
 .tt-scan-step b{font-size:10px;color:#f3d27a}.tt-scan-step small{font-size:10px;white-space:normal;overflow-wrap:anywhere;color:#d5dfec}.tt-scan-step em{font-size:9px;color:#8fa3bb;font-style:normal;white-space:nowrap}
 @media(max-width:700px){.tt-scan-step{grid-template-columns:1fr auto}.tt-scan-step small{grid-column:1/-1}}
+</style><style id="tt-remove-player-blue-strip">
+#playerGrid.players.online-room .player-bottom-bar,
+#playerGrid.players.online-room .player-bottom-right,
+#playerGrid.players.online-room .player-life-actions,
+#playerGrid.players.online-room .player-panel-tools,
+#playerGrid.players.online-room .player-panel-tools.actions,
+#playerGrid.players.online-room .player-media-controls,
+#playerGrid.players.seats-4 .player-bottom-bar,
+#playerGrid.players.seats-4 .player-bottom-right,
+#playerGrid.players.seats-4 .player-life-actions,
+#playerGrid.players.seats-4 .player-panel-tools,
+#playerGrid.players.seats-4 .player-panel-tools.actions,
+#playerGrid.players.seats-4 .player-media-controls{
+ background:transparent!important;
+ background-color:transparent!important;
+ border-color:transparent!important;
+ box-shadow:none!important;
+}
+#playerGrid.players.online-room .player-bottom-right:before,
+#playerGrid.players.online-room .player-bottom-right:after,
+#playerGrid.players.online-room .player-life-actions:before,
+#playerGrid.players.online-room .player-life-actions:after,
+#playerGrid.players.online-room .player-panel-tools:before,
+#playerGrid.players.online-room .player-panel-tools:after,
+#playerGrid.players.seats-4 .player-bottom-right:before,
+#playerGrid.players.seats-4 .player-bottom-right:after,
+#playerGrid.players.seats-4 .player-life-actions:before,
+#playerGrid.players.seats-4 .player-life-actions:after,
+#playerGrid.players.seats-4 .player-panel-tools:before,
+#playerGrid.players.seats-4 .player-panel-tools:after{content:none!important;display:none!important}
 </style></head>
 <body>
 <div class="app">
@@ -1844,47 +1874,46 @@ function cardQuadOrder(points){
 function detectCardTitleCrops(video,cv){
  const maxW=1920,scale=Math.min(1,maxW/video.videoWidth),w=Math.round(video.videoWidth*scale),h=Math.round(video.videoHeight*scale),source=document.createElement('canvas');
  source.width=w;source.height=h;source.getContext('2d',{willReadFrequently:true}).drawImage(video,0,0,w,h);
- const src=cv.imread(source),gray=new cv.Mat(),blur=new cv.Mat(),edges=new cv.Mat(),closed=new cv.Mat(),hierarchy=new cv.Mat(),contours=new cv.MatVector(),kernel=cv.getStructuringElement(cv.MORPH_RECT,new cv.Size(5,5));
+ const src=cv.imread(source),gray=new cv.Mat(),blur=new cv.Mat(),edges=new cv.Mat(),closed=new cv.Mat(),hierarchy=new cv.Mat(),contours=new cv.MatVector(),kernel=cv.getStructuringElement(cv.MORPH_RECT,new cv.Size(3,3));
  const crops=[],rawCandidates=[];
  try{
   cv.cvtColor(src,gray,cv.COLOR_RGBA2GRAY);
   cv.GaussianBlur(gray,blur,new cv.Size(5,5),0);
-  cv.Canny(blur,edges,32,112);
+  cv.Canny(blur,edges,22,92);
   cv.morphologyEx(edges,closed,cv.MORPH_CLOSE,kernel);
   cv.findContours(closed,contours,hierarchy,cv.RETR_LIST,cv.CHAIN_APPROX_SIMPLE);
   for(let k=0;k<contours.size();k++){
-   const contour=contours.get(k);let approx=null;
+   const contour=contours.get(k);
    try{
-    const contourArea=Math.abs(cv.contourArea(contour)),perimeter=cv.arcLength(contour,true);
-    if(contourArea<Math.max(2200,w*h*.001)||!perimeter)continue;
-    approx=new cv.Mat();
-    cv.approxPolyDP(contour,approx,.022*perimeter,true);
-    // A real card boundary must be a convex four-corner polygon. This rejects
-    // merged contours spanning two adjacent cards and irregular tabletop edges.
-    if(approx.rows!==4||!cv.isContourConvex(approx))continue;
-    const ptsRaw=[];
-    for(let n=0;n<4;n++){const q=approx.intPtr(n,0);ptsRaw.push({x:Number(q[0]),y:Number(q[1])})}
-    const sums=ptsRaw.map(p=>p.x+p.y),diffs=ptsRaw.map(p=>p.x-p.y);
-    const tl=ptsRaw[sums.indexOf(Math.min(...sums))],br=ptsRaw[sums.indexOf(Math.max(...sums))],tr=ptsRaw[diffs.indexOf(Math.max(...diffs))],bl=ptsRaw[diffs.indexOf(Math.min(...diffs))];
-    const pts=[tl,tr,br,bl];
-    if(new Set(pts).size!==4)continue;
-    const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-    const cardW=(dist(tl,tr)+dist(bl,br))/2,cardH=(dist(tl,bl)+dist(tr,br))/2;
-    if(!cardW||!cardH)continue;
+    const contourArea=Math.abs(cv.contourArea(contour));
+    if(contourArea<Math.max(1500,w*h*.0007))continue;
+    const rr=cv.minAreaRect(contour),rw=Number(rr.size.width),rh=Number(rr.size.height);
+    if(!rw||!rh)continue;
+    let cardW=rw,cardH=rh,angle=Number(rr.angle)*Math.PI/180;
+    if(cardW>cardH){const swap=cardW;cardW=cardH;cardH=swap;angle+=Math.PI/2}
     const ratio=cardW/cardH,rectArea=cardW*cardH,rectangularity=contourArea/rectArea;
-    if(ratio<.62||ratio>.79||cardW<58||cardH<92||cardW>Math.min(w*.42,560)||cardH>Math.min(h*.82,820))continue;
-    if(rectArea<w*h*.0018||rectArea>w*h*.12||rectangularity<.12)continue;
+    // Card-sized portrait rectangles only: merged neighbouring cards are generally
+    // too wide, too tall, or too large to pass these bounds.
+    if(cardW<48||cardH<76||cardW>Math.min(w*.32,480)||cardH>Math.min(h*.72,720))continue;
+    if(ratio<.56||ratio>.86||rectangularity<.09||rectArea<w*h*.0014||rectArea>w*h*.105)continue;
+    const cx=Number(rr.center.x),cy=Number(rr.center.y),ux={x:Math.cos(angle),y:Math.sin(angle)},uy={x:-Math.sin(angle),y:Math.cos(angle)};
+    const pts=[
+     {x:cx-ux.x*cardW/2-uy.x*cardH/2,y:cy-ux.y*cardW/2-uy.y*cardH/2},
+     {x:cx+ux.x*cardW/2-uy.x*cardH/2,y:cy+ux.y*cardW/2-uy.y*cardH/2},
+     {x:cx+ux.x*cardW/2+uy.x*cardH/2,y:cy+ux.y*cardW/2+uy.y*cardH/2},
+     {x:cx-ux.x*cardW/2+uy.x*cardH/2,y:cy-ux.y*cardW/2+uy.y*cardH/2}
+    ];
     const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y),box={x:Math.max(0,Math.min(...xs)),y:Math.max(0,Math.min(...ys)),w:Math.min(w,Math.max(...xs))-Math.max(0,Math.min(...xs)),h:Math.min(h,Math.max(...ys))-Math.max(0,Math.min(...ys))};
-    if(box.w<45||box.h<70||box.x+box.w>w||box.y+box.h>h)continue;
-    rawCandidates.push({pts,rectArea,rectangularity,box,score:rectArea*Math.min(1,rectangularity)});
-   }catch(e){console.debug('Card quadrilateral skipped',e)}
-   finally{if(approx)approx.delete();contour.delete()}
+    if(box.w<40||box.h<65||box.x+box.w>w||box.y+box.h>h)continue;
+    rawCandidates.push({pts,cx,cy,cardW,cardH,rectArea,rectangularity,box,score:rectArea*Math.min(1,rectangularity)});
+   }catch(e){console.debug('Card contour skipped',e)}
+   finally{contour.delete()}
   }
   rawCandidates.sort((a,b)=>b.score-a.score);
   const selected=[];
   const overlap=(a,b)=>{const x1=Math.max(a.x,b.x),y1=Math.max(a.y,b.y),x2=Math.min(a.x+a.w,b.x+b.w),y2=Math.min(a.y+a.h,b.y+b.h),inter=Math.max(0,x2-x1)*Math.max(0,y2-y1),areaA=a.w*a.h,areaB=b.w*b.h;return {iou:inter/(areaA+areaB-inter||1),contained:inter/(Math.min(areaA,areaB)||1)}};
   for(const p of rawCandidates){
-   if(selected.some(q=>{const o=overlap(p.box,q.box);return o.iou>.28||o.contained>.72}))continue;
+   if(selected.some(q=>{const o=overlap(p.box,q.box);return o.iou>.25||o.contained>.72}))continue;
    selected.push(p);if(selected.length>=12)break;
   }
   for(const p of selected){
@@ -1903,10 +1932,8 @@ function detectCardTitleCrops(video,cv){
     crops.push({canvas:title,cardCanvas,area:p.rectArea,box:p.box,pts:p.pts,score:p.score,rectangularity:p.rectangularity});
    }finally{srcPts.delete();dstPts.delete();matrix.delete();warped.delete()}
   }
-  crops.detector={width:w,height:h,scale,rawCandidates:rawCandidates.length,uniqueCandidates:selected.length,detectionMode:'convex quadrilaterals'};
- }finally{
-  src.delete();gray.delete();blur.delete();edges.delete();closed.delete();hierarchy.delete();contours.delete();kernel.delete();
- }
+  crops.detector={width:w,height:h,scale,rawCandidates:rawCandidates.length,uniqueCandidates:selected.length,detectionMode:'adaptive rotated card rectangles'};
+ }finally{src.delete();gray.delete();blur.delete();edges.delete();closed.delete();hierarchy.delete();contours.delete();kernel.delete()}
  return crops;
 }
 var cardScanDiagState={};
