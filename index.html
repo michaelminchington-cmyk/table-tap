@@ -1964,6 +1964,11 @@ async function scanCardFeed(i){
    for(const item of validatedPhrases){
     try{const c=await scryfallFetch('https://api.scryfall.com/cards/named?fuzzy='+encodeURIComponent(item.phrase));candidateMap.set(c.id,c);matchDiagnostics.push({source:'validated phrase '+(li+1),ocr:item.phrase,matched:c.name})}catch(e){matchDiagnostics.push({source:'validated phrase '+(li+1),ocr:item.phrase,error:e.message||'No match'})}
    }
+   const stopWords=new Set('about above after again against all also another any are around because been before being between both card cards could creature creatures damage each first from have into its just more most other over player players target that their them there these they this those through until when where which while with your'.split(' '));
+   const singleWords=[...new Set(line.reads.filter(x=>x.mode==='title'||x.mode==='6'||x.mode==='11').flatMap(x=>normaliseCardText(x.text).split(' ')).filter(w=>w.length>=4&&/^[a-z]+$/.test(w)&&englishWords.has(w)&&!stopWords.has(w)))].slice(0,6);
+   for(const word of singleWords){
+    try{const data=await scryfallFetch('https://api.scryfall.com/cards/search?q='+encodeURIComponent('name:'+word)+'&unique=cards&order=relevance');(data.data||[]).slice(0,40).forEach(c=>candidateMap.set(c.id,c));matchDiagnostics.push({source:'single word '+(li+1),ocr:word,matched:(data.data||[]).length+' candidates'})}catch(e){matchDiagnostics.push({source:'single word '+(li+1),ocr:word,error:e.message||'No candidates'})}
+   }
    for(const c of candidateMap.values()){
     const match=cardTextMatch(ocrCorpus,c),nameScore=match.nameScore,evidenceScore=match.evidenceScore,score=nameScore*.62+evidenceScore*.38;
     matchDiagnostics.push({source:'ranked crop '+(li+1),ocr:'name '+Math.round(nameScore*100)+'% · text '+Math.round(evidenceScore*100)+'% · '+match.evidence,matched:c.name,score});
