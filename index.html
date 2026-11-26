@@ -1906,7 +1906,7 @@ async function scanCardFeed(i){
      const oc=oriented.getContext('2d');oc.save();oc.translate(420,588);
      if(orientation.rotate)oc.rotate(Math.PI);
      if(orientation.mirror)oc.scale(-1,1);
-     oc.drawImage(item.cardCanvas,-210,-294,420,588, -420,-588,840,1176);oc.restore();
+     oc.drawImage(item.cardCanvas,-420,-588,840,1176);oc.restore();
      for(const mode of ['6','11']){
       await worker.setParameters({tessedit_pageseg_mode:mode,preserve_interword_spaces:'1'});
       const result=await worker.recognize(oriented);
@@ -1918,14 +1918,14 @@ async function scanCardFeed(i){
      tc.drawImage(oriented,20,24,800,132,0,0,1260,210);
      await worker.setParameters({tessedit_pageseg_mode:'7',preserve_interword_spaces:'1'});
      const tr=await worker.recognize(title),tt=String(tr.data&&tr.data.text||'').replace(/\s+/g,' ').trim();
-     reads.push({text:tt||'(no text returned)',confidence:Number(tr.data&&tr.data.confidence)||0,mode:'title',orientation:orientation.name});
+     reads.push({text:tt||'(no text returned)',confidence:Number(tr.data&&tr.data.confidence)||0,mode:'title',orientation:orientation.name,canvas:title,orientedCanvas:oriented});
     }
     reads.sort((a,b)=>b.confidence-a.confidence);
     const bestRead=reads.find(x=>x.text!=='(no text returned)'&&x.text.length>=3);
     const combined=reads.filter(x=>x.text!=='(no text returned)').map(x=>x.text).join(' ');
     if(combined.trim())lines.push({text:combined,confidence:bestRead?.confidence||0,orientation:bestRead?.orientation||'unknown',reads});
     let thumb='',cardThumb='';
-    try{thumb=item.canvas.toDataURL('image/jpeg',.86);cardThumb=item.cardCanvas.toDataURL('image/jpeg',.82)}catch(e){}
+    try{thumb=bestRead?.canvas?.toDataURL('image/jpeg',.86)||item.canvas.toDataURL('image/jpeg',.86);cardThumb=bestRead?.orientedCanvas?.toDataURL('image/jpeg',.82)||item.cardCanvas.toDataURL('image/jpeg',.82)}catch(e){}
     debugRows.push({index:ci+1,thumb,cardThumb,reads,box:item.box,rectangularity:item.rectangularity});
    }
   }
