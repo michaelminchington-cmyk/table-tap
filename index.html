@@ -1929,24 +1929,25 @@ async function scanCardFeed(i){
     debugRows.push({index:ci+1,thumb,cardThumb,reads,box:item.box,rectangularity:item.rectangularity});
    }
   }
-  let best=null,matchDiagnostics=[];
-  const candidateMap=new Map(),ocrCorpus=lines.map(x=>x.text).join(' ');
-  const tokens=[...new Set(normaliseCardText(ocrCorpus).split(' ').filter(w=>w.length>=4&&!['this','that','with','from','your','when','then','they','have','each','target','creature','instant','sorcery','artifact','enchantment','legendary','battlefield','graveyard','player','opponent','permanent','card','mana','cost','until','whenever','return','draw','life','flying','trample','first','strike','tapped','untap','search','library','cast','spell','damage','control','choose'].includes(w)))];
-  for(const line of lines){
+  let best=null,matchDiagnostics=[],bestScore=0;
+  const candidateMap=new Map();
+  for(let li=0;li<lines.length;li++){
+   const line=lines[li],ocrCorpus=line.text;
+   const tokens=[...new Set(normaliseCardText(ocrCorpus).split(' ').filter(w=>w.length>=4&&!['this','that','with','from','your','when','then','they','have','each','target','creature','instant','sorcery','artifact','enchantment','legendary','battlefield','graveyard','player','opponent','permanent','card','mana','cost','until','whenever','return','draw','life','flying','trample','first','strike','tapped','untap','search','library','cast','spell','damage','control','choose'].includes(w)))];
    for(const phrase of line.reads.filter(x=>x.mode==='title'||x.mode==='6').map(x=>x.text).filter(x=>x&&x!=='(no text returned)'&&x.length>=4).slice(0,5)){
-    try{const c=await scryfallFetch('https://api.scryfall.com/cards/named?fuzzy='+encodeURIComponent(phrase));candidateMap.set(c.id,c);matchDiagnostics.push({source:'fuzzy',ocr:phrase,matched:c.name})}catch(e){matchDiagnostics.push({source:'fuzzy',ocr:phrase,error:e.message||'No match'})}
+    try{const c=await scryfallFetch('https://api.scryfall.com/cards/named?fuzzy='+encodeURIComponent(phrase));candidateMap.set(c.id,c)}catch(e){matchDiagnostics.push({source:'fuzzy',ocr:phrase,error:e.message||'No match'})}
    }
-  }
-  for(const chunk of [tokens.slice(0,5),tokens.slice(5,10)]){
-   if(chunk.length<2)continue;
-   try{const data=await scryfallFetch('https://api.scryfall.com/cards/search?q='+encodeURIComponent(chunk.join(' '))+'&unique=cards&order=relevance');(data.data||[]).slice(0,30).forEach(c=>candidateMap.set(c.id,c));matchDiagnostics.push({source:'text search',ocr:chunk.join(' '),matched:(data.data||[]).length+' candidates'})}catch(e){matchDiagnostics.push({source:'text search',ocr:chunk.join(' '),error:e.message||'No candidates'})}
-  }
-  let bestScore=0;
-  for(const c of candidateMap.values()){
-   const match=cardTextMatch(ocrCorpus,c),nameScore=match.nameScore,evidenceScore=match.evidenceScore;
-   const score=nameScore*.62+evidenceScore*.38;
-   matchDiagnostics.push({source:'ranked',ocr:'name '+Math.round(nameScore*100)+'% · text '+Math.round(evidenceScore*100)+'% · '+match.evidence,matched:c.name,score});
-   if(score>bestScore&&score>=.22){bestScore=score;best={name:c.name,type:c.type_line||'Card',text:c.oracle_text||c.card_faces?.map(f=>f.oracle_text||'').join(' // ')||'',image:cardImage(c,'normal')||cardImage(c,'small'),score,evidence:'Name '+Math.round(nameScore*100)+'% · card text '+Math.round(evidenceScore*100)+'% · '+match.evidence,owner:players[i]?.name||'Unknown',scryfallId:c.id,sim:nameScore}}
+   for(const chunk of [tokens.slice(0,5),tokens.slice(5,10)]){
+    if(chunk.length<2)continue;
+    try{const data=await scryfallFetch('https://api.scryfall.com/cards/search?q='+encodeURIComponent(chunk.join(' '))+'&unique=cards&order=relevance');(data.data||[]).slice(0,30).forEach(c=>candidateMap.set(c.id,c));matchDiagnostics.push({source:'text search',ocr:chunk.join(' '),matched:(data.data||[]).length+' candidates'})}catch(e){matchDiagnostics.push({source:'text search',ocr:chunk.join(' '),error:e.message||'No candidates'})}
+   }
+   for(const c of candidateMap.values()){
+    const match=cardTextMatch(ocrCorpus,c),nameScore=match.nameScore,evidenceScore=match.evidenceScore;
+    const score=nameScore*.62+evidenceScore*.38;
+    matchDiagnostics.push({source:'ranked crop '+(li+1),ocr:'name '+Math.round(nameScore*100)+'% · text '+Math.round(evidenceScore*100)+'% · '+match.evidence,matched:c.name,score});
+    if(score>bestScore&&score>=.22){bestScore=score;best={name:c.name,type:c.type_line||'Card',text:c.oracle_text||c.card_faces?.map(f=>f.oracle_text||'').join(' // ')||'',image:cardImage(c,'normal')||cardImage(c,'small'),score,evidence:'Name '+Math.round(nameScore*100)+'% · card text '+Math.round(evidenceScore*100)+'% · '+match.evidence,owner:players[i]?.name||'Unknown',scryfallId:c.id,sim:nameScore}}
+   }
+   candidateMap.clear();
   }
   if(best){
    const key=i+':'+best.scryfallId;
