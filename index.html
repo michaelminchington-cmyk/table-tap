@@ -1965,7 +1965,7 @@ async function scanCardFeed(i){
    const titleEvidence=[];
    const titlePhraseMap=new Map(),titleWordMap=new Map();
    for(const read of titleReads){
-    const validWords=normaliseCardText(read.text).split(' ').filter(w=>/^[a-z]{3,}$/.test(w)&&englishWords.has(w));
+    const validWords=normaliseCardText(read.text).split(' ').filter(w=>/^[a-z]{5,}$/.test(w)&&englishWords.has(w));
     const phrases=cardValidatedSearchPhrases([read],englishWords);
     titleEvidence.push({orientation:read.orientation,mode:read.titleMode,text:read.text,words:validWords,phrases:phrases.map(p=>p.phrase),confidence:read.confidence});
     phrases.forEach(p=>{if(!titlePhraseMap.has(p.phrase))titlePhraseMap.set(p.phrase,{...p,orientation:read.orientation})});
@@ -1973,7 +1973,7 @@ async function scanCardFeed(i){
    }
    const titlePhrases=[...titlePhraseMap.values()].sort((a,b)=>b.confidence-a.confidence||b.phrase.length-a.phrase.length).slice(0,2);
    for(const item of titlePhrases){try{const c=await scryfallFetch('https://api.scryfall.com/cards/named?fuzzy='+encodeURIComponent(item.phrase));candidateMap.set(c.id,c);matchDiagnostics.push({source:'title '+item.orientation+' phrase',ocr:item.phrase,matched:c.name})}catch(e){matchDiagnostics.push({source:'title '+item.orientation+' phrase',ocr:item.phrase,error:e.message||'No match'})}}
-   const titleWords=[...titleWordMap.values()].sort((a,b)=>b.confidence-a.confidence).slice(0,1);
+   const titleWords=[...titleWordMap.values()].filter(x=>x.word.length>=5).sort((a,b)=>b.confidence-a.confidence).slice(0,1);
    for(const item of titleWords){try{const data=await scryfallFetch('https://api.scryfall.com/cards/search?q='+encodeURIComponent('name:'+item.word)+'&unique=cards&order=relevance');(data.data||[]).slice(0,30).forEach(c=>candidateMap.set(c.id,c));matchDiagnostics.push({source:'title '+item.orientation+' word',ocr:item.word,matched:(data.data||[]).length+' candidates'})}catch(e){matchDiagnostics.push({source:'title '+item.orientation+' word',ocr:item.word,error:e.message||'No candidates'})}}
    // Fallback: if the narrow title strip is unreadable, use isolated words from full-card OCR to retrieve candidates.
    const bodyReads=line.reads.filter(x=>(x.mode==='6'||x.mode==='11')&&x.text&&x.text!=='(no text returned)');
