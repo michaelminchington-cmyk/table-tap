@@ -1247,6 +1247,27 @@ textarea.field{resize:vertical}.player.commander-white{border:4px solid #fff0bd}
   #playerGrid.players.online-room.big-picture>.player.empty-seat{height:calc(100vh - 190px)!important;min-height:0!important}
 }
 </style>
+
+<style id="big-picture-reference-height">
+/* Match the red reference outline: one player panel fills nearly the full usable viewport. */
+#playerGrid.players.online-room.big-picture{
+  height:calc(100vh - 80px)!important;
+  min-height:0!important;
+  max-height:none!important;
+  grid-auto-rows:calc(100vh - 80px)!important;
+}
+#playerGrid.players.online-room.big-picture>.player,
+#playerGrid.players.online-room.big-picture>.player.empty-seat{
+  height:calc(100vh - 80px)!important;
+  min-height:0!important;
+  max-height:none!important;
+}
+@media(max-width:760px){
+  #playerGrid.players.online-room.big-picture{height:calc(100vh - 100px)!important;grid-auto-rows:calc(100vh - 100px)!important}
+  #playerGrid.players.online-room.big-picture>.player,
+  #playerGrid.players.online-room.big-picture>.player.empty-seat{height:calc(100vh - 100px)!important}
+}
+</style>
 </head>
 <body>
 <div class="app">
