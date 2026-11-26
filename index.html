@@ -1872,7 +1872,7 @@ function cardQuadOrder(points){
  return [points.reduce((a,p)=>sum(p)<sum(a)?p:a),points.reduce((a,p)=>diff(p)>diff(a)?p:a),points.reduce((a,p)=>sum(p)>sum(a)?p:a),points.reduce((a,p)=>diff(p)<diff(a)?p:a)];
 }
 function detectCardTitleCrops(video,cv){
- const maxW=1920,scale=Math.min(1,maxW/video.videoWidth),w=Math.round(video.videoWidth*scale),h=Math.round(video.videoHeight*scale),source=document.createElement('canvas');
+ const maxW=video.videoWidth,scale=Math.min(1,maxW/video.videoWidth),w=Math.round(video.videoWidth*scale),h=Math.round(video.videoHeight*scale),source=document.createElement('canvas');
  source.width=w;source.height=h;source.getContext('2d',{willReadFrequently:true}).drawImage(video,0,0,w,h);
  const src=cv.imread(source),gray=new cv.Mat(),blur=new cv.Mat(),edges=new cv.Mat(),closed=new cv.Mat(),hierarchy=new cv.Mat(),contours=new cv.MatVector(),kernel=cv.getStructuringElement(cv.MORPH_RECT,new cv.Size(3,3));
  const crops=[],rawCandidates=[];
@@ -1894,7 +1894,7 @@ function detectCardTitleCrops(video,cv){
     const ratio=cardW/cardH,rectArea=cardW*cardH,rectangularity=contourArea/rectArea;
     // Card-sized portrait rectangles only: merged neighbouring cards are generally
     // too wide, too tall, or too large to pass these bounds.
-    if(cardW<48||cardH<76||cardW>Math.min(w*.32,480)||cardH>Math.min(h*.72,720))continue;
+    if(cardW<48||cardH<76||cardW>Math.min(w*.32,960)||cardH>Math.min(h*.72,1440))continue;
     if(ratio<.56||ratio>.86||rectangularity<.09||rectArea<w*h*.0014||rectArea>w*h*.105)continue;
     const cx=Number(rr.center.x),cy=Number(rr.center.y),ux={x:Math.cos(angle),y:Math.sin(angle)},uy={x:-Math.sin(angle),y:Math.cos(angle)};
     const pts=[
@@ -1918,14 +1918,14 @@ function detectCardTitleCrops(video,cv){
   }
   for(const p of selected){
    const srcPts=cv.matFromArray(4,1,cv.CV_32FC2,p.pts.flatMap(q=>[q.x,q.y]));
-   const dstPts=cv.matFromArray(4,1,cv.CV_32FC2,[0,0,420,0,420,588,0,588]);
+   const dstPts=cv.matFromArray(4,1,cv.CV_32FC2,[0,0,840,0,840,1176,0,1176]);
    const matrix=cv.getPerspectiveTransform(srcPts,dstPts),warped=new cv.Mat();
    try{
-    cv.warpPerspective(src,warped,matrix,new cv.Size(420,588),cv.INTER_CUBIC,cv.BORDER_REPLICATE);
-    const cardCanvas=document.createElement('canvas');cardCanvas.width=420;cardCanvas.height=588;cv.imshow(cardCanvas,warped);
+    cv.warpPerspective(src,warped,matrix,new cv.Size(840,1176),cv.INTER_CUBIC,cv.BORDER_REPLICATE);
+    const cardCanvas=document.createElement('canvas');cardCanvas.width=840;cardCanvas.height=1176;cv.imshow(cardCanvas,warped);
     const title=document.createElement('canvas');title.width=1260;title.height=210;
     const tc=title.getContext('2d');tc.imageSmoothingEnabled=true;tc.imageSmoothingQuality='high';
-    tc.drawImage(cardCanvas,10,12,400,66,0,0,1260,210);
+    tc.drawImage(cardCanvas,20,24,800,132,0,0,1680,224);
     const im=tc.getImageData(0,0,title.width,title.height),d=im.data;
     for(let n=0;n<d.length;n+=4){const g=d[n]*.299+d[n+1]*.587+d[n+2]*.114,v=Math.max(0,Math.min(255,(g-116)*1.65+138));d[n]=d[n+1]=d[n+2]=v}
     tc.putImageData(im,0,0);
@@ -1985,7 +1985,7 @@ async function scanCardFeed(i,clickPoint){
   if(focusedCrops.length){
    cardScanDiag(i,'8 · Loading OCR','Loading Tesseract OCR worker…');
    const worker=await loadCardOcrWorker();
-   cardScanDiag(i,'9 · OCR ready','Tesseract worker ready · processing title strip');
+   cardScanDiag(i,'9 · OCR ready','Tesseract worker ready · native camera '+video.videoWidth+'×'+video.videoHeight+' · card warp 840×1176');
    for(let ci=0;ci<focusedCrops.length;ci++){
     const item=focusedCrops[ci],reads=[],orientations=[
      {name:'normal',rotate:0,mirror:false},
@@ -2014,10 +2014,10 @@ async function scanCardFeed(i,clickPoint){
      oc.drawImage(item.cardCanvas,-420,-588,840,1176);oc.restore();
      const titleBase=document.createElement('canvas');titleBase.width=1680;titleBase.height=224;
      const tbc=titleBase.getContext('2d');tbc.imageSmoothingEnabled=true;tbc.imageSmoothingQuality='high';
-     tbc.drawImage(oriented,0,0,840,112,0,0,1680,224);
+     tbc.drawImage(oriented,0,0,840,224,0,0,1680,224);
      const variants=[{name:'enhanced',canvas:enhanceOcr(titleBase,false)},{name:'threshold',canvas:enhanceOcr(titleBase,true)}];
      for(const variant of variants){
-      await worker.setParameters({tessedit_pageseg_mode:'7',preserve_interword_spaces:'1',tessedit_char_whitelist:"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz ,'-"});
+      await worker.setParameters({tessedit_pageseg_mode:'7',user_defined_dpi:'300',preserve_interword_spaces:'1',tessedit_char_whitelist:"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz ,'-"});
       const tr=await worker.recognize(variant.canvas),tt=String(tr.data&&tr.data.text||'').replace(/\\s+/g,' ').trim();
       const read={text:tt||'(no text returned)',confidence:Number(tr.data&&tr.data.confidence)||0,mode:'title',orientation:orientation.name,titleMode:'7',variant:variant.name,canvas:variant.canvas,orientedCanvas:oriented};
       reads.push(read);
@@ -2028,7 +2028,7 @@ async function scanCardFeed(i,clickPoint){
      const titleRead=reads.filter(r=>r.mode==='title'&&r.orientation===o.name).sort((a,b)=>(b.confidence+(normaliseCardText(b.text).split(' ').filter(w=>w.length>=3).length*8))-(a.confidence+(normaliseCardText(a.text).split(' ').filter(w=>w.length>=3).length*8)))[0]||{text:'',confidence:0};
      const raw=String(titleRead.text||'').toLowerCase(),alpha=(raw.match(/[a-z]{2,}/g)||[]),letters=(raw.match(/[a-z]/g)||[]).length;
      const ptLike=/^\\s*\\d+\\s*[\/|]\\s*\\d+\\s*$/.test(raw)||/\\b[0-9]{1,2}\\s*[\/|]\\s*[0-9]{1,2}\\b/.test(raw);
-     const score=titleRead.confidence*.45+letters*2+alpha.length*9-(ptLike?90:0);
+     const words=normaliseCardText(titleRead.text).split(' ').filter(w=>w.length>=3),dictionaryWords=words.filter(w=>englishWords.has(w)),dictionaryChars=dictionaryWords.reduce((n,w)=>n+w.length,0),gibberish=words.filter(w=>!englishWords.has(w)).length;\n     const score=titleRead.confidence*.35+dictionaryWords.length*24+dictionaryChars*2+letters*.15-gibberish*13-(ptLike?35:0);
      return {...o,titleRead,score};
     }).sort((a,b)=>b.score-a.score);
     const chosen=orientationRanks[0]||orientations[0],bestRead=chosen.titleRead;
@@ -2041,7 +2041,7 @@ async function scanCardFeed(i,clickPoint){
     const bodyVariants=[{name:'enhanced',canvas:enhanceOcr(bodyBase,false)},{name:'threshold',canvas:enhanceOcr(bodyBase,true)}];
     for(const variant of bodyVariants){
      for(const mode of ['6','11']){
-      await worker.setParameters({tessedit_pageseg_mode:mode,preserve_interword_spaces:'1'});
+      await worker.setParameters({tessedit_pageseg_mode:mode,user_defined_dpi:'300',preserve_interword_spaces:'1'});
       const br=await worker.recognize(variant.canvas),bt=String(br.data&&br.data.text||'').replace(/\\s+/g,' ').trim();
       reads.push({text:bt||'(no text returned)',confidence:Number(br.data&&br.data.confidence)||0,mode,orientation:chosen.name,region:'rules text',variant:variant.name});
       cardScanDiag(i,'11 · Rules text OCR · '+variant.name+' · PSM '+mode,'Confidence '+Math.round(Number(br.data&&br.data.confidence)||0)+'% · '+(bt||'(empty)'));
