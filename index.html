@@ -1782,6 +1782,24 @@ function cardScanSetInspect(i,isOpen){cardScanInspectOpen[i]=!!isOpen;if(isOpen)
 function setCardScanOverlay(i,html){const el=document.getElementById('cardScanOverlay'+i);if(!el)return;if(cardScanInspectOpen[i]&&el.querySelector('details[open]'))return;el.outerHTML=html}
 function ensureCardScanner(i){if(!players[i]||players[i].emptySeat)return;cardScanEnabled[i]=true;if(!document.getElementById('cardScanOverlay'+i)){const feed=document.getElementById('feed'+i);if(feed)feed.insertAdjacentHTML('beforeend',cardScanOverlayMarkup(i))}if(!cardScanBusy[i]&&!cardScanTimers[i])cardScanTimers[i]=setTimeout(()=>{cardScanTimers[i]=null;scanCardFeed(i)},700)}
 function loadCardOcrWorker(){if(cardOcrWorkerPromise)return cardOcrWorkerPromise;cardOcrWorkerPromise=new Promise((resolve,reject)=>{const start=()=>{if(!window.Tesseract){reject(new Error('OCR engine did not load'));return}Tesseract.createWorker('eng').then(async worker=>{try{await worker.setParameters({tessedit_pageseg_mode:'11',preserve_interword_spaces:'1'});resolve(worker)}catch(e){reject(e)}}).catch(reject)};if(window.Tesseract){start();return}if(!cardOcrScriptPromise){cardOcrScriptPromise=new Promise((ok,bad)=>{const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';script.onload=ok;script.onerror=()=>bad(new Error('Could not load the OCR engine from the CDN'));document.head.appendChild(script)})}cardOcrScriptPromise.then(start,reject)});return cardOcrWorkerPromise}
+let cardEnglishWordsPromise=null;
+function loadCardEnglishWords(){
+ if(cardEnglishWordsPromise)return cardEnglishWordsPromise;
+ cardEnglishWordsPromise=fetch('https://cdn.jsdelivr.net/gh/dwyl/english-words@master/words_alpha.txt').then(r=>{if(!r.ok)throw new Error('English word list unavailable');return r.text()}).then(t=>new Set(t.toLowerCase().split(/\\s+/).filter(w=>w.length>=2))).catch(e=>{cardEnglishWordsPromise=null;throw e});
+ return cardEnglishWordsPromise;
+}
+function cardValidatedSearchPhrases(reads,wordSet){
+ const phrases=[],seen=new Set();
+ for(const read of reads){
+  const raw=normaliseCardText(read.text).split(' ');
+  const valid=raw.map(w=>/^[a-z]{2,}$/.test(w)&&wordSet.has(w)?w:null);
+  let run=[];
+  const flush=()=>{for(let size=Math.min(4,run.length);size>=2;size--){for(let start=0;start+size<=run.length;start++){const p=run.slice(start,start+size).join(' ');if(p.length>=7&&!seen.has(p)){seen.add(p);phrases.push({phrase:p,source:read.mode,confidence:read.confidence||0})}}}run=[]};
+  for(const w of valid){if(w)run.push(w);else flush()}flush();
+ }
+ phrases.sort((a,b)=>(b.confidence-a.confidence)||b.phrase.length-a.phrase.length);
+ return phrases.slice(0,8);
+}
 function normaliseCardText(t){return String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9+\/-]+/g,' ').replace(/\s+/g,' ').trim()}
 function cardWordNear(a,b){if(a===b)return true;if(Math.abs(a.length-b.length)>1||Math.min(a.length,b.length)<4)return false;let i=0,j=0,d=0;while(i<a.length&&j<b.length){if(a[i]===b[j]){i++;j++}else{d++;if(d>1)return false;if(a.length>=b.length)i++;else j++}}return d+(i<a.length||j<b.length?1:0)<=1}
 function cardNameLineScore(line,name){const a=normaliseCardText(line).split(' ').filter(w=>w.length>2),b=normaliseCardText(name).split(' ').filter(w=>w.length>2);if(!a.length||!b.length)return 0;const hits=b.filter(w=>a.some(x=>cardWordNear(x,w))).length;return hits/b.length}
@@ -1940,27 +1958,11 @@ async function scanCardFeed(i){
    let cropBest=null,cropBestScore=0;
    const line=lines[li],ocrCorpus=line.text;
    const tokens=[...new Set(normaliseCardText(ocrCorpus).split(' ').filter(w=>w.length>=4&&!['this','that','with','from','your','when','then','they','have','each','target','creature','instant','sorcery','artifact','enchantment','legendary','battlefield','graveyard','player','opponent','permanent','card','mana','cost','until','whenever','return','draw','life','flying','trample','first','strike','tapped','untap','search','library','cast','spell','damage','control','choose'].includes(w)))];
-   const candidateMap=new Map();
-   const namePhrases=[];
-   for(const read of line.reads.filter(x=>x.mode==='title'||x.mode==='6'||x.mode==='11')){
-    const raw=normaliseCardText(read.text).split(' ').filter(w=>w.length>=2);
-    if(!raw.length)continue;
-    if(read.mode==='title'&&raw.length<=7)namePhrases.push(raw.join(' '));
-    const head=raw.slice(0,11);
-    for(const size of [4,3,2]){
-     for(let start=0;start+size<=head.length;start++){
-      const phrase=head.slice(start,start+size).join(' ');
-      if(phrase.length>=7)namePhrases.push(phrase);
-     }
-    }
-   }
-   const uniquePhrases=[...new Set(namePhrases)].slice(0,12);
-   for(const phrase of uniquePhrases){
-    try{const c=await scryfallFetch('https://api.scryfall.com/cards/named?fuzzy='+encodeURIComponent(phrase));candidateMap.set(c.id,c);matchDiagnostics.push({source:'name phrase crop '+(li+1),ocr:phrase,matched:c.name})}catch(e){matchDiagnostics.push({source:'name phrase crop '+(li+1),ocr:phrase,error:e.message||'No match'})}
-   }
-   for(const chunk of [tokens.slice(0,5),tokens.slice(5,10)]){
-    if(chunk.length<2)continue;
-    try{const data=await scryfallFetch('https://api.scryfall.com/cards/search?q='+encodeURIComponent(chunk.join(' '))+'&unique=cards&order=relevance');(data.data||[]).slice(0,30).forEach(c=>candidateMap.set(c.id,c));matchDiagnostics.push({source:'text search crop '+(li+1),ocr:chunk.join(' '),matched:(data.data||[]).length+' candidates'})}catch(e){matchDiagnostics.push({source:'text search crop '+(li+1),ocr:chunk.join(' '),error:e.message||'No candidates'})}
+   const candidateMap=new Map(),englishWords=await loadCardEnglishWords();
+   const validatedPhrases=cardValidatedSearchPhrases(line.reads.filter(x=>x.mode==='title'||x.mode==='6'||x.mode==='11'),englishWords);
+   matchDiagnostics.push({source:'word checkpoint crop '+(li+1),ocr:validatedPhrases.map(x=>x.phrase).join(' · ')||'No recognised English word sequences',matched:validatedPhrases.length+' validated phrases'});
+   for(const item of validatedPhrases){
+    try{const c=await scryfallFetch('https://api.scryfall.com/cards/named?fuzzy='+encodeURIComponent(item.phrase));candidateMap.set(c.id,c);matchDiagnostics.push({source:'validated phrase '+(li+1),ocr:item.phrase,matched:c.name})}catch(e){matchDiagnostics.push({source:'validated phrase '+(li+1),ocr:item.phrase,error:e.message||'No match'})}
    }
    for(const c of candidateMap.values()){
     const match=cardTextMatch(ocrCorpus,c),nameScore=match.nameScore,evidenceScore=match.evidenceScore,score=nameScore*.62+evidenceScore*.38;
