@@ -1154,8 +1154,8 @@ async function ttSubscribe(roomId){
  if(ttChannel){await ttSupabase.removeChannel(ttChannel);ttChannel=null}
  ttStopRoomHeartbeat();ttRoomId=roomId;ttStartRoomHeartbeat(roomId);ttLastEventId=0;
  const {data,error}=await ttSupabase.from('room_events').select('id,event_type,payload,actor_id').eq('room_id',roomId).eq('event_type','game.snapshot').order('id',{ascending:false}).limit(1);
- if(error)throw error;
- if(data?.[0]){ttLastEventId=Number(data[0].id)||0;ttApply(data[0].payload,false)}
+ if(error){console.warn('Initial room snapshot read failed; using backup sync:',error.message||error);ttStartRoomPolling(roomId)}
+ else if(data?.[0]){ttLastEventId=Number(data[0].id)||0;ttApply(data[0].payload,false)}
  await new Promise(resolve=>{
   let settled=false;
   const finish=()=>{if(settled)return;settled=true;clearTimeout(timer);resolve()};
