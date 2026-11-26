@@ -1818,45 +1818,68 @@ function cardQuadOrder(points){
  return [points.reduce((a,p)=>sum(p)<sum(a)?p:a),points.reduce((a,p)=>diff(p)>diff(a)?p:a),points.reduce((a,p)=>sum(p)>sum(a)?p:a),points.reduce((a,p)=>diff(p)<diff(a)?p:a)];
 }
 function detectCardTitleCrops(video,cv){
- const maxW=1100,scale=Math.min(1,maxW/video.videoWidth),w=Math.round(video.videoWidth*scale),h=Math.round(video.videoHeight*scale),source=document.createElement('canvas');
- source.width=w;source.height=h;source.getContext('2d').drawImage(video,0,0,w,h);
- let src=cv.imread(source),gray=new cv.Mat(),blur=new cv.Mat(),edges=new cv.Mat(),closed=new cv.Mat(),hierarchy=new cv.Mat(),contours=new cv.MatVector(),kernel=cv.getStructuringElement(cv.MORPH_RECT,new cv.Size(5,5));
- const crops=[];
+ const maxW=1920,scale=Math.min(1,maxW/video.videoWidth),w=Math.round(video.videoWidth*scale),h=Math.round(video.videoHeight*scale),source=document.createElement('canvas');
+ source.width=w;source.height=h;source.getContext('2d',{willReadFrequently:true}).drawImage(video,0,0,w,h);
+ const src=cv.imread(source),gray=new cv.Mat(),blur=new cv.Mat(),edges=new cv.Mat(),closed=new cv.Mat(),hierarchy=new cv.Mat(),contours=new cv.MatVector(),kernel=cv.getStructuringElement(cv.MORPH_RECT,new cv.Size(9,9));
+ const crops=[],rawCandidates=[];
  try{
-  cv.cvtColor(src,gray,cv.COLOR_RGBA2GRAY);cv.GaussianBlur(gray,blur,new cv.Size(5,5),0);cv.Canny(blur,edges,35,115);cv.morphologyEx(edges,closed,cv.MORPH_CLOSE,kernel);
+  cv.cvtColor(src,gray,cv.COLOR_RGBA2GRAY);
+  cv.GaussianBlur(gray,blur,new cv.Size(5,5),0);
+  cv.Canny(blur,edges,28,105);
+  cv.morphologyEx(edges,closed,cv.MORPH_CLOSE,kernel);
   cv.findContours(closed,contours,hierarchy,cv.RETR_LIST,cv.CHAIN_APPROX_SIMPLE);
-  const proposals=[];
   for(let k=0;k<contours.size();k++){
-   const contour=contours.get(k),perimeter=cv.arcLength(contour,true),area=Math.abs(cv.contourArea(contour));
-   if(area<w*h*.006||area>w*h*.42||perimeter<80){contour.delete();continue;}
-   const approx=new cv.Mat();cv.approxPolyDP(contour,approx,.025*perimeter,true);
-   if(approx.rows===4&&cv.isContourConvex(approx)){
-    const pts=[];for(let n=0;n<4;n++)pts.push({x:approx.intAt(n,0),y:approx.intAt(n,1)});
-    const ordered=cardQuadOrder(pts),width=(Math.hypot(ordered[1].x-ordered[0].x,ordered[1].y-ordered[0].y)+Math.hypot(ordered[2].x-ordered[3].x,ordered[2].y-ordered[3].y))/2;
-    const height=(Math.hypot(ordered[3].x-ordered[0].x,ordered[3].y-ordered[0].y)+Math.hypot(ordered[2].x-ordered[1].x,ordered[2].y-ordered[1].y))/2;
-    const ratio=width/height;
-    if(width>45&&height>70&&ratio>.53&&ratio<.84)proposals.push({pts:ordered,area,width,height,cx:pts.reduce((v,p)=>v+p.x,0)/4,cy:pts.reduce((v,p)=>v+p.y,0)/4});
-   }
-   approx.delete();contour.delete();
+   const contour=contours.get(k);
+   try{
+    const contourArea=Math.abs(cv.contourArea(contour));
+    if(contourArea<Math.max(2500,w*h*.0012))continue;
+    const rr=cv.minAreaRect(contour),rw=Number(rr.size.width),rh=Number(rr.size.height);
+    if(!rw||!rh)continue;
+    let cardW=rw,cardH=rh,angle=Number(rr.angle)*Math.PI/180;
+    if(cardW>cardH){const swap=cardW;cardW=cardH;cardH=swap;angle+=Math.PI/2}
+    const ratio=cardW/cardH,rectArea=cardW*cardH,rectangularity=contourArea/rectArea;
+    if(cardW<58||cardH<92||cardW>Math.min(w*.45,520)||cardH>Math.min(h*.85,760))continue;
+    if(ratio<.57||ratio>.84||rectangularity<.18||rectArea<w*h*.0022||rectArea>w*h*.16)continue;
+    const cx=Number(rr.center.x),cy=Number(rr.center.y),ux={x:Math.cos(angle),y:Math.sin(angle)},uy={x:-Math.sin(angle),y:Math.cos(angle)};
+    const pts=[
+     {x:cx-ux.x*cardW/2-uy.x*cardH/2,y:cy-ux.y*cardW/2-uy.y*cardH/2},
+     {x:cx+ux.x*cardW/2-uy.x*cardH/2,y:cy+ux.y*cardW/2-uy.y*cardH/2},
+     {x:cx+ux.x*cardW/2+uy.x*cardH/2,y:cy+ux.y*cardW/2+uy.y*cardH/2},
+     {x:cx-ux.x*cardW/2+uy.x*cardH/2,y:cy-ux.y*cardW/2+uy.y*cardH/2}
+    ];
+    const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y),box={x:Math.max(0,Math.min(...xs)),y:Math.max(0,Math.min(...ys)),w:Math.min(w,Math.max(...xs))-Math.max(0,Math.min(...xs)),h:Math.min(h,Math.max(...ys))-Math.max(0,Math.min(...ys))};
+    if(box.w<45||box.h<70||box.x+box.w>w||box.y+box.h>h)continue;
+    rawCandidates.push({pts,cx,cy,cardW,cardH,rectArea,rectangularity,box,score:rectArea*Math.min(1,rectangularity)});
+   }catch(e){console.debug('Card contour skipped',e)}
+   finally{contour.delete()}
   }
-  proposals.sort((a,b)=>b.area-a.area);
+  rawCandidates.sort((a,b)=>b.score-a.score);
   const selected=[];
-  for(const p of proposals){
-   if(selected.some(q=>Math.hypot(p.cx-q.cx,p.cy-q.cy)<Math.min(p.width,p.height)*.28))continue;
-   selected.push(p);if(selected.length>=8)break;
+  const iou=(a,b)=>{const x1=Math.max(a.x,b.x),y1=Math.max(a.y,b.y),x2=Math.min(a.x+a.w,b.x+b.w),y2=Math.min(a.y+a.h,b.y+b.h),inter=Math.max(0,x2-x1)*Math.max(0,y2-y1);return inter/(a.w*a.h+b.w*b.h-inter||1)};
+  for(const p of rawCandidates){
+   if(selected.some(q=>iou(p.box,q.box)>.42))continue;
+   selected.push(p);if(selected.length>=12)break;
   }
   for(const p of selected){
-   const dstPts=cv.matFromArray(4,1,cv.CV_32FC2,p.pts.flatMap(q=>[q.x,q.y])),target=cv.matFromArray(4,1,cv.CV_32FC2,[0,0,420,0,420,588,0,588]),matrix=cv.getPerspectiveTransform(dstPts,target),warped=new cv.Mat();
-   cv.warpPerspective(src,warped,matrix,new cv.Size(420,588),cv.INTER_CUBIC,cv.BORDER_REPLICATE);
-   const cardCanvas=document.createElement('canvas');cardCanvas.width=420;cardCanvas.height=588;cv.imshow(cardCanvas,warped);
-   const title=document.createElement('canvas');title.width=1260;title.height=156;
-   const tc=title.getContext('2d');tc.imageSmoothingEnabled=true;tc.imageSmoothingQuality='high';tc.drawImage(cardCanvas,18,24,384,48,0,0,1260,156);
-   const im=tc.getImageData(0,0,title.width,title.height),d=im.data;
-   for(let n=0;n<d.length;n+=4){const g=d[n]*.299+d[n+1]*.587+d[n+2]*.114,v=Math.max(0,Math.min(255,(g-118)*2.0+145));d[n]=d[n+1]=d[n+2]=v}
-   tc.putImageData(im,0,0);crops.push({canvas:title,cardCanvas,area:p.area});
-   dstPts.delete();target.delete();matrix.delete();warped.delete();
+   const srcPts=cv.matFromArray(4,1,cv.CV_32FC2,p.pts.flatMap(q=>[q.x,q.y]));
+   const dstPts=cv.matFromArray(4,1,cv.CV_32FC2,[0,0,420,0,420,588,0,588]);
+   const matrix=cv.getPerspectiveTransform(srcPts,dstPts),warped=new cv.Mat();
+   try{
+    cv.warpPerspective(src,warped,matrix,new cv.Size(420,588),cv.INTER_CUBIC,cv.BORDER_REPLICATE);
+    const cardCanvas=document.createElement('canvas');cardCanvas.width=420;cardCanvas.height=588;cv.imshow(cardCanvas,warped);
+    const title=document.createElement('canvas');title.width=1260;title.height=210;
+    const tc=title.getContext('2d');tc.imageSmoothingEnabled=true;tc.imageSmoothingQuality='high';
+    tc.drawImage(cardCanvas,10,12,400,66,0,0,1260,210);
+    const im=tc.getImageData(0,0,title.width,title.height),d=im.data;
+    for(let n=0;n<d.length;n+=4){const g=d[n]*.299+d[n+1]*.587+d[n+2]*.114,v=Math.max(0,Math.min(255,(g-116)*1.65+138));d[n]=d[n+1]=d[n+2]=v}
+    tc.putImageData(im,0,0);
+    crops.push({canvas:title,cardCanvas,area:p.rectArea,box:p.box,score:p.score,rectangularity:p.rectangularity});
+   }finally{srcPts.delete();dstPts.delete();matrix.delete();warped.delete()}
   }
- }finally{src.delete();gray.delete();blur.delete();edges.delete();closed.delete();hierarchy.delete();contours.delete();kernel.delete()}
+  crops.detector={width:w,height:h,scale,rawCandidates:rawCandidates.length,uniqueCandidates:selected.length};
+ }finally{
+  src.delete();gray.delete();blur.delete();edges.delete();closed.delete();hierarchy.delete();contours.delete();kernel.delete();
+ }
  return crops;
 }
 async function scanCardFeed(i){
