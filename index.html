@@ -1902,40 +1902,50 @@ async function scanCardFeed(i){
      {name:'upside down + mirrored',rotate:180,mirror:true}
     ];
     for(const orientation of orientations){
-     const oriented=document.createElement('canvas');oriented.width=420;oriented.height=588;
-     const oc=oriented.getContext('2d');oc.save();oc.translate(210,294);
+     const oriented=document.createElement('canvas');oriented.width=840;oriented.height=1176;
+     const oc=oriented.getContext('2d');oc.save();oc.translate(420,588);
      if(orientation.rotate)oc.rotate(Math.PI);
      if(orientation.mirror)oc.scale(-1,1);
-     oc.drawImage(item.cardCanvas,-210,-294,420,588);oc.restore();
+     oc.drawImage(item.cardCanvas,-210,-294,420,588, -420,-588,840,1176);oc.restore();
+     for(const mode of ['6','11']){
+      await worker.setParameters({tessedit_pageseg_mode:mode,preserve_interword_spaces:'1'});
+      const result=await worker.recognize(oriented);
+      const txt=String(result.data&&result.data.text||'').replace(/\s+/g,' ').trim();
+      reads.push({text:txt||'(no text returned)',confidence:Number(result.data&&result.data.confidence)||0,mode,orientation:orientation.name});
+     }
      const title=document.createElement('canvas');title.width=1260;title.height=210;
      const tc=title.getContext('2d');tc.imageSmoothingEnabled=true;tc.imageSmoothingQuality='high';
-     tc.drawImage(oriented,10,12,400,66,0,0,1260,210);
-     const pixels=tc.getImageData(0,0,title.width,title.height),pd=pixels.data;
-     for(let n=0;n<pd.length;n+=4){const g=pd[n]*.299+pd[n+1]*.587+pd[n+2]*.114,v=Math.max(0,Math.min(255,(g-116)*1.65+138));pd[n]=pd[n+1]=pd[n+2]=v}
-     tc.putImageData(pixels,0,0);
+     tc.drawImage(oriented,20,24,800,132,0,0,1260,210);
      await worker.setParameters({tessedit_pageseg_mode:'7',preserve_interword_spaces:'1'});
-     const result=await worker.recognize(title);
-     const txt=String(result.data&&result.data.text||'').replace(/\s+/g,' ').trim();
-     reads.push({text:txt||'(no text returned)',confidence:Number(result.data&&result.data.confidence)||0,mode:'7',orientation:orientation.name,canvas:title});
+     const tr=await worker.recognize(title),tt=String(tr.data&&tr.data.text||'').replace(/\s+/g,' ').trim();
+     reads.push({text:tt||'(no text returned)',confidence:Number(tr.data&&tr.data.confidence)||0,mode:'title',orientation:orientation.name});
     }
     reads.sort((a,b)=>b.confidence-a.confidence);
     const bestRead=reads.find(x=>x.text!=='(no text returned)'&&x.text.length>=3);
-    if(bestRead)lines.push(bestRead);
+    const combined=reads.filter(x=>x.text!=='(no text returned)').map(x=>x.text).join(' ');
+    if(combined.trim())lines.push({text:combined,confidence:bestRead?.confidence||0,orientation:bestRead?.orientation||'unknown',reads});
     let thumb='',cardThumb='';
-    try{thumb=bestRead?.canvas.toDataURL('image/jpeg',.86)||'';cardThumb=item.cardCanvas.toDataURL('image/jpeg',.82)}catch(e){}
+    try{thumb=item.canvas.toDataURL('image/jpeg',.86);cardThumb=item.cardCanvas.toDataURL('image/jpeg',.82)}catch(e){}
     debugRows.push({index:ci+1,thumb,cardThumb,reads,box:item.box,rectangularity:item.rectangularity});
    }
-  }
   let best=null,matchDiagnostics=[];
+  const candidateMap=new Map(),ocrCorpus=lines.map(x=>x.text).join(' ');
+  const tokens=[...new Set(normaliseCardText(ocrCorpus).split(' ').filter(w=>w.length>=4&&!['this','that','with','from','your','when','then','they','have','each','target','creature','instant','sorcery','artifact','enchantment','legendary','battlefield','graveyard','player','opponent','permanent','card','mana','cost','until','whenever','return','draw','life','flying','trample','first','strike','tapped','untap','search','library','cast','spell','damage','control','choose'].includes(w)))];
   for(const line of lines){
-   try{
-    const c=await scryfallFetch('https://api.scryfall.com/cards/named?fuzzy='+encodeURIComponent(line.text));
-    const sim=cardEditSimilarity(line.text,c.name),score=cardNameLineScore(line.text,c.name);
-    matchDiagnostics.push({ocr:line.text,matched:c.name,similarity:sim,nameScore:score});
-    if(sim>=.58&&score>=.66&&(!best||sim+score>best.sim+best.score)){
-     best={name:c.name,type:c.type_line||'Card',text:c.oracle_text||c.card_faces?.map(f=>f.oracle_text||'').join(' // ')||'',image:cardImage(c,'normal')||cardImage(c,'small'),score:(sim+score)/2,evidence:'Detected title: '+line.text,owner:players[i]?.name||'Unknown',scryfallId:c.id,sim};
-    }
-   }catch(e){matchDiagnostics.push({ocr:line.text,error:e.message||'Scryfall lookup failed'})}
+   for(const phrase of line.reads.filter(x=>x.mode==='title'||x.mode==='6').map(x=>x.text).filter(x=>x&&x!=='(no text returned)'&&x.length>=4).slice(0,5)){
+    try{const c=await scryfallFetch('https://api.scryfall.com/cards/named?fuzzy='+encodeURIComponent(phrase));candidateMap.set(c.id,c);matchDiagnostics.push({source:'fuzzy',ocr:phrase,matched:c.name})}catch(e){matchDiagnostics.push({source:'fuzzy',ocr:phrase,error:e.message||'No match'})}
+   }
+  }
+  for(const chunk of [tokens.slice(0,5),tokens.slice(5,10)]){
+   if(chunk.length<2)continue;
+   try{const data=await scryfallFetch('https://api.scryfall.com/cards/search?q='+encodeURIComponent(chunk.join(' '))+'&unique=cards&order=relevance');(data.data||[]).slice(0,30).forEach(c=>candidateMap.set(c.id,c));matchDiagnostics.push({source:'text search',ocr:chunk.join(' '),matched:(data.data||[]).length+' candidates'})}catch(e){matchDiagnostics.push({source:'text search',ocr:chunk.join(' '),error:e.message||'No candidates'})}
+  }
+  let bestScore=0;
+  for(const c of candidateMap.values()){
+   const match=cardTextMatch(ocrCorpus,c),nameScore=match.nameScore,evidenceScore=match.evidenceScore;
+   const score=nameScore*.62+evidenceScore*.38;
+   matchDiagnostics.push({source:'ranked',ocr:'name '+Math.round(nameScore*100)+'% · text '+Math.round(evidenceScore*100)+'% · '+match.evidence,matched:c.name,score});
+   if(score>bestScore&&score>=.22){bestScore=score;best={name:c.name,type:c.type_line||'Card',text:c.oracle_text||c.card_faces?.map(f=>f.oracle_text||'').join(' // ')||'',image:cardImage(c,'normal')||cardImage(c,'small'),score,evidence:'Name '+Math.round(nameScore*100)+'% · card text '+Math.round(evidenceScore*100)+'% · '+match.evidence,owner:players[i]?.name||'Unknown',scryfallId:c.id,sim:nameScore}}
   }
   if(best){
    const key=i+':'+best.scryfallId;
