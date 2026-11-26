@@ -1873,9 +1873,9 @@ function detectCardTitleCrops(video,cv){
   }
   rawCandidates.sort((a,b)=>b.score-a.score);
   const selected=[];
-  const iou=(a,b)=>{const x1=Math.max(a.x,b.x),y1=Math.max(a.y,b.y),x2=Math.min(a.x+a.w,b.x+b.w),y2=Math.min(a.y+a.h,b.y+b.h),inter=Math.max(0,x2-x1)*Math.max(0,y2-y1);return inter/(a.w*a.h+b.w*b.h-inter||1)};
+  const overlap=(a,b)=>{const x1=Math.max(a.x,b.x),y1=Math.max(a.y,b.y),x2=Math.min(a.x+a.w,b.x+b.w),y2=Math.min(a.y+a.h,b.y+b.h),inter=Math.max(0,x2-x1)*Math.max(0,y2-y1),areaA=a.w*a.h,areaB=b.w*b.h;return {iou:inter/(areaA+areaB-inter||1),contained:inter/(Math.min(areaA,areaB)||1)}};
   for(const p of rawCandidates){
-   if(selected.some(q=>iou(p.box,q.box)>.42))continue;
+   if(selected.some(q=>{const o=overlap(p.box,q.box);return o.iou>.22||o.contained>.68}))continue;
    selected.push(p);if(selected.length>=12)break;
   }
   for(const p of selected){
