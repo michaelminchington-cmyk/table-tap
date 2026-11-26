@@ -1999,11 +1999,11 @@ async function scanCardFeed(i,clickPoint){
    const line=lines[li],ocrCorpus=line.text;
    const tokens=[...new Set(normaliseCardText(ocrCorpus).split(' ').filter(w=>w.length>=4&&!['this','that','with','from','your','when','then','they','have','each','target','creature','instant','sorcery','artifact','enchantment','legendary','battlefield','graveyard','player','opponent','permanent','card','mana','cost','until','whenever','return','draw','life','flying','trample','first','strike','tapped','untap','search','library','cast','spell','damage','control','choose'].includes(w)))];
    const candidateMap=new Map();
-   var titleReads=line.reads.filter(x=>x.mode==='title'&&x.text&&x.text!=='(no text returned)');
-   cardScanDiag(i,'12 · Building Scryfall candidates','Title OCR passes: '+titleReads.length+' · reads '+titleReads.map(r=>r.orientation+': '+r.text).join(' | '));
+   var titleOcrReads=line.reads.filter(x=>x.mode==='title'&&x.text&&x.text!=='(no text returned)');
+   cardScanDiag(i,'12 · Building Scryfall candidates','Title OCR passes: '+titleOcrReads.length+' · reads '+titleOcrReads.map(r=>r.orientation+': '+r.text).join(' | '));
    const titleEvidence=[];
    const titlePhraseMap=new Map(),titleWordMap=new Map();
-   for(const read of titleReads){
+   for(const read of titleOcrReads){
     const validWords=normaliseCardText(read.text).split(' ').filter(w=>/^[a-z]{5,}$/.test(w)&&englishWords.has(w));
     const phrases=cardValidatedSearchPhrases([read],englishWords);
     titleEvidence.push({orientation:read.orientation,mode:read.titleMode,text:read.text,words:validWords,phrases:phrases.map(p=>p.phrase),confidence:read.confidence});
@@ -2025,7 +2025,7 @@ async function scanCardFeed(i,clickPoint){
    const cropRanked=[];
    for(const c of candidateMap.values()){
     let titleScore=0,winningRead=null;
-    for(const read of titleReads){
+    for(const read of titleOcrReads){
      const score=Math.max(cardNameLineScore(read.text,c.name),cardEditSimilarity(read.text,c.name)*.85);
      if(score>titleScore){titleScore=score;winningRead=read}
     }
@@ -2059,8 +2059,10 @@ async function scanCardFeed(i,clickPoint){
    console.debug('Table Tap card diagnostics',{player:i,cameraWidth:video.videoWidth,cameraHeight:video.videoHeight,detector,cropCount:crops.length,ocr:rawSummary,matches:matchDiagnostics});
   }
  }catch(e){
-  cardScanDiag(i,'ERROR · Recognition stopped',(e&&e.stack)||((e&&e.message)||'Unknown error'));
+  const errText=(e&&e.stack)||((e&&e.message)||String(e)||'Unknown error');
+  cardScanDiag(i,'ERROR · Recognition stopped',errText);
   console.error('Table Tap card recognition failed:',e);
+  toast('Card recognition stopped: '+((e&&e.message)||String(e)||'Unknown error'));
  }finally{
   cardScanBusy[i]=false;cardOcrBusyGlobal=false;
   hideCardScanProgress(i);
