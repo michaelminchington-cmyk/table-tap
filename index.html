@@ -1414,12 +1414,7 @@ textarea.field{resize:vertical}.player.commander-white{border:4px solid #fff0bd}
 var feedZoomLevels={};
 const $=id=>document.getElementById(id);let code='MT-4821',tableName='Your table',players=[],active=0,phase='Main phase',history=[],layout='grid',localStream=null;
 let ttPeers={},ttRemoteStreams={},ttPendingIce={},ttHelloSeen=new Set(),ttPeerRetryTimers={},ttMicEnabled=false,ttSpectators=[],ttIsSpectator=false,ttOpenSeatAvailable=false;
-const sampleCards=[
- {id:1,name:'Sol Ring',type:'Artifact',text:'{T}: Add {C}{C}.',owner:'Mike',counters:{}},
- {id:2,name:'Cultivate',type:'Sorcery',text:'Search your library for up to two basic land cards, reveal them, put one onto the battlefield tapped and the other into your hand, then shuffle.',owner:'Chloe',counters:{}},
- {id:3,name:'Command Tower',type:'Land',text:'{T}: Add one mana of any colour in your commander’s colour identity.',owner:'Matt',counters:{}},
- {id:4,name:'Beast Within',type:'Instant',text:'Destroy target permanent. Its controller creates a 3/3 green Beast creature token.',owner:'Mike',counters:{}}
-];let cards=[...sampleCards];
+let cards=[];
 function toast(t){$('toast').textContent=t;$('toast').classList.remove('hidden');setTimeout(()=>$('toast').classList.add('hidden'),2300)}
 function page(p){document.querySelectorAll('.page').forEach(x=>x.classList.add('hidden'));$(p).classList.remove('hidden');document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===p));$('tableNameNav')?.classList.toggle('hidden',!ttRoomId);$('tableNameNav')?.classList.toggle('active',p==='room'&&!!ttRoomId);$('tableSidebar')?.classList.toggle('hidden',!(p==='room'&&!!ttRoomId));if(p==='room'){const hasTable=!!ttRoomId;$('liveTableEmpty').classList.toggle('hidden',hasTable);$('liveTableContent').classList.toggle('hidden',!hasTable)}}
 document.querySelectorAll('.nav button').forEach(b=>b.onclick=()=>page(b.dataset.page));
@@ -1480,7 +1475,7 @@ const demoCommanders=[
 {name:'Nethroi, Apex of Death',identity:'WBG',commanderClass:'commander-multicolor'}
 ];
 players.forEach((p,i)=>{p.commanders=[demoCommanders[i].name,''];p.commanderSlots=[{...demoCommanders[i],image:'',text:''},null];p.commander=p.commanderSlots[0];p.commanderIdentity=demoCommanders[i].identity;p.commanderClass=demoCommanders[i].commanderClass});
-renderPlayers();cards=[...sampleCards];renderCards();renderContractOptions();renderContracts();page('room');
+renderPlayers();cards=[];renderCards();renderContractOptions();renderContracts();page('room');
 demoCommanders.forEach(async(c,i)=>{try{let d=await scryfallFetch('https://api.scryfall.com/cards/named?exact='+encodeURIComponent(c.name));players[i].commanderSlots[0]={name:d.name,image:d.image_uris?.art_crop||d.image_uris?.normal||d.card_faces?.[0]?.image_uris?.art_crop||'',identity:(d.color_identity||[]).join(''),text:d.oracle_text||'',type:d.type_line||''};updateCommanderIdentity(i);renderPlayers()}catch(e){}});};
 $('joinRoom').onclick=()=>{let c=$('joinCode').value.trim();if(!c){toast('Enter a room code first');return}code=c;$('sidebarTableCode').textContent=code;makePlayers([$('joinName').value||'Guest']);renderContractOptions();renderContracts();page('room');toast('Local preview joined. Multi-device rooms need hosted services.')};
 $('copyCode').onclick=()=>{navigator.clipboard?.writeText(code).then(()=>toast('Room code copied')).catch(()=>toast('Room code: '+code))};
