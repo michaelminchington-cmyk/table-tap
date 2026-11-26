@@ -1336,17 +1336,29 @@ textarea.field{resize:vertical}.player.commander-white{border:4px solid #fff0bd}
 </style>
 <style id="custom-number-counter-styles">.countertoken.number-counter .counter-icon{font-size:17px;font-weight:900;letter-spacing:-1px}.feed-token.custom-number-token .token-symbol{font-size:24px;font-weight:900;cursor:pointer;min-width:24px;max-width:48px;overflow:hidden;text-overflow:ellipsis}</style>
 <style id="defeated-player-panel-red">
-/* Make eliminated player panels a little brighter and more unmistakably red. */
+/* Persistent version of the normal red life-loss flash, with commander art showing through. */
 .player.defeated,
 .player.defeated.active-turn,
 .player.commander-multicolor.defeated{
-  background:linear-gradient(0deg,rgba(125,24,37,.76),rgba(125,24,37,.76)),#7d1825!important;
+  background:transparent!important;
   border-color:#ff6874!important;
-  box-shadow:inset 0 0 48px #ff263a66,0 0 22px #ed293977!important;
+  box-shadow:0 0 22px #ed293977!important;
+}
+.player.defeated::after{
+  content:"";
+  position:absolute;
+  inset:0;
+  border-radius:inherit;
+  pointer-events:none;
+  z-index:8;
+  opacity:1!important;
+  background:rgba(255,64,90,.46);
+  box-shadow:inset 0 0 0 3px rgba(255,110,130,.95),inset 0 0 58px 20px rgba(255,64,90,.98);
+  animation:none!important;
 }
 .player.defeated .player-art-backdrop{display:block!important;opacity:1!important;filter:none!important}
 .player.defeated .feed{
-  background:rgba(90,24,34,.78)!important;
+  background:transparent!important;
   border-color:#e05260!important;
 }
 </style>
