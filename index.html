@@ -1105,6 +1105,8 @@ function renderSpectatorRoster(){
 }
 function ttApplyRoster(roster){
  if(!roster||!Array.isArray(roster.seats))return;
+ if(typeof roster.createdBy==='string')ttIsRoomCreator=roster.createdBy===ttUserId;
+ $('endRoom').hidden=!ttIsRoomCreator;
  const oldActiveOwner=players[active]?.ownerId;
  ttSeatCount=Math.max(2,Math.min(6,Number(roster.seatCount)||ttSeatCount||4));
  const current=new Map(players.filter(p=>p&&p.ownerId).map(p=>[p.ownerId,p]));
