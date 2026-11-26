@@ -1854,96 +1854,50 @@ function detectCardTitleCrops(video,cv){
  return crops;
 }
 async function scanCardFeed(i){
- if(!cardScanEnabled[i]||cardScanBusy[i])return;
+ if(!cardScanEnabled[i]||cardScanBusy[i]) return;
  const video=document.querySelector('#feed'+i+' video.feed-video');
- if(!video||video.readyState<2||!video.videoWidth){if(cardScanEnabled[i])cardScanTimers[i]=setTimeout(()=>{cardScanTimers[i]=null;scanCardFeed(i)},1800);return}
+ if(!video||video.readyState<2||!video.videoWidth){cardScanTimers[i]=setTimeout(()=>{cardScanTimers[i]=null;scanCardFeed(i)},1800);return}
  if(cardOcrBusyGlobal){cardScanTimers[i]=setTimeout(()=>{cardScanTimers[i]=null;scanCardFeed(i)},900);return}
  cardScanBusy[i]=true;cardOcrBusyGlobal=true;
  try{
-  const [worker,cv]=await Promise.all([loadCardOcrWorker(),loadCardCv()]);
-  const crops=detectCardTitleCrops(video,cv),found=[],allLines=[];
+  const worker=await loadCardOcrWorker();
+  const cv=await loadCardCv();
+  const crops=detectCardTitleCrops(video,cv);
+  const lines=[];
   for(const item of crops){
-   const readings=[];
+   const reads=[];
    for(const mode of ['7','13','11']){
     await worker.setParameters({tessedit_pageseg_mode:mode,preserve_interword_spaces:'1'});
-    const result=await worker.recognize(item.canvas),text=(result.data?.text||'').replace(/[^\p{L}\p{N}'’ -]/gu,' ').replace(/\s+/g,' ').trim();
-    const confidence=Number(result.data?.confidence)||0;
-    if(text.length>=4)readings.push({text,confidence});
+    const result=await worker.recognize(item.canvas);
+    const txt=String(result.data&&result.data.text||'').replace(/[^a-zA-Z0-9 '’-]/g,' ').replace(/\s+/g,' ').trim();
+    if(txt.length>=4) reads.push({text:txt,confidence:Number(result.data.confidence)||0});
    }
-   readings.sort((a,b)=>b.confidence-a.confidence);
-   if(readings[0]){allLines.push(...readings);found.push({text:readings[0].text,confidence:readings[0].confidence,area:item.area})}
+   reads.sort((a,b)=>b.confidence-a.confidence);
+   if(reads[0]) lines.push(reads[0]);
   }
   let best=null;
-  for(const line of found){
-   const clean=line.text.replace(/\s+/g,' ').trim();
+  for(const line of lines){
    try{
-    const c=await scryfallFetch('https://api.scryfall.com/cards/named?fuzzy='+encodeURIComponent(clean));
-    const sim=cardEditSimilarity(clean,c.name),lineScore=cardNameLineScore(clean,c.name);
-    const score=sim*.58+lineScore*.42;
-    if(sim>=.58&&lineScore>=.66&&score>=.68&&(!best||score>best.score)){
-     best={name:c.name,type:c.type_line||'Card',text:c.oracle_text||c.card_faces?.map(f=>f.oracle_text||'').join(' // ')||'',image:cardImage(c,'normal')||cardImage(c,'small'),score,evidence:'Title read from detected card crop: '+clean,owner:players[i]?.name||'Unknown',scryfallId:c.id};
+    const c=await scryfallFetch('https://api.scryfall.com/cards/named?fuzzy='+encodeURIComponent(line.text));
+    const sim=cardEditSimilarity(line.text,c.name);
+    const score=cardNameLineScore(line.text,c.name);
+    if(sim>=.58&&score>=.66&&(!best||sim+score>best.sim+best.score)){
+     best={name:c.name,type:c.type_line||'Card',text:c.oracle_text||c.card_faces?.map(f=>f.oracle_text||'').join(' // ')||'',image:cardImage(c,'normal')||cardImage(c,'small'),score:(sim+score)/2,evidence:'Detected title: '+line.text,owner:players[i]?.name||'Unknown',scryfallId:c.id,sim};
     }
    }catch(e){}
   }
   if(best){const key=i+':'+best.scryfallId;if(cardScanLastSeen[i]!==key){cardScanLastSeen[i]=key;cardScanCandidates[i]=best;setCardScanOverlay(i,cardScanOverlayMarkup(i))}}
   else if(!cardScanCandidates[i]){
-   const snippets=[...new Set(allLines.sort((a,b)=>b.confidence-a.confidence).slice(0,5).map(x=>x.text))].slice(0,3).join(' · ');
-   setCardScanOverlay(i,'<div class="card-scan-overlay" id="cardScanOverlay'+i+'"><div class="card-scan-copy"><strong>'+(crops.length?'Card detected · reading title…':'Looking for cards…')+'</strong><small>'+(snippets?'Title crop OCR: '+esc(snippets):crops.length?'Card outlines found, but title text is not clear. Try reducing glare and improving focus.':'No clear card outline found yet. Keep cards flat and visible to the camera.')+'</small></div></div>');
+   const snippet=lines.slice(0,3).map(x=>x.text).join(' · ');
+   setCardScanOverlay(i,'<div class="card-scan-overlay" id="cardScanOverlay'+i+'"><div class="card-scan-copy"><strong>'+(crops.length?'Card detected · reading title…':'Looking for cards…')+'</strong><small>'+(snippet?'Title crop OCR: '+esc(snippet):crops.length?'Card outlines found, but title text is unclear.':'No clear card outline found yet.')+'</small></div></div>');
   }
- }catch(e){console.warn('Table Tap card recognition:',e);setCardScanOverlay(i,'<div class="card-scan-overlay" id="cardScanOverlay'+i+'"><div class="card-scan-copy"><strong>Recognition issue</strong><small>'+esc(e.message||'Card detection failed')+'</small></div></div>')}
- finally{cardScanBusy[i]=false;cardOcrBusyGlobal=false;if(cardScanEnabled[i])cardScanTimers[i]=setTimeout(()=>{cardScanTimers[i]=null;scanCardFeed(i)},2400)}
-}>{cardScanTimers[i]=null;scanCardFeed(i)},1800);return}
- if(cardOcrBusyGlobal){cardScanTimers[i]=setTimeout(()=>{cardScanTimers[i]=null;scanCardFeed(i)},900);return}
- cardScanBusy[i]=true;cardOcrBusyGlobal=true;
- try{
-  const worker=await loadCardOcrWorker(),vw=video.videoWidth,vh=video.videoHeight,allLines=[],allText=[];
-  const regions=[{x:0,y:0,w:vw,h:vh}];
-  const cw=Math.round(vw*.62),ch=Math.round(vh*.68);
-  [[0,0],[vw-cw,0],[0,vh-ch],[vw-cw,vh-ch]].forEach(([x,y])=>regions.push({x,y,w:cw,h:ch}));
-  for(let ri=0;ri<regions.length;ri++){
-   const r=regions[ri],scale=Math.min(3.2,2200/Math.max(r.w,r.h)),canvas=document.createElement('canvas');
-   canvas.width=Math.max(1,Math.round(r.w*scale));canvas.height=Math.max(1,Math.round(r.h*scale));
-   const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(video,r.x,r.y,r.w,r.h,0,0,canvas.width,canvas.height);
-   const frame=ctx.getImageData(0,0,canvas.width,canvas.height),px=frame.data;
-   for(let n=0;n<px.length;n+=4){const grey=px[n]*.299+px[n+1]*.587+px[n+2]*.114;const v=Math.max(0,Math.min(255,(grey-128)*1.7+128));px[n]=px[n+1]=px[n+2]=v}
-   ctx.putImageData(frame,0,0);
-   const modes=ri===0?['6','11']:['11'];
-   for(const mode of modes){
-    await worker.setParameters({tessedit_pageseg_mode:mode,preserve_interword_spaces:'1'});
-    const result=await worker.recognize(canvas),txt=result.data?.text||'';allText.push(txt);
-    const lines=(result.data?.lines||[]).map(z=>({text:(z.text||'').replace(/[^\p{L}\p{N}'’ -]/gu,' ').replace(/\s+/g,' ').trim(),confidence:Number(z.confidence)||0})).filter(z=>z.text.length>=3&&z.text.length<=64&&z.confidence>=12);
-    allLines.push(...lines);
-    for(let n=0;n<lines.length-1;n++){const joined=lines[n].text+' '+lines[n+1].text;if(joined.length<=64)allLines.push({text:joined,confidence:Math.min(lines[n].confidence,lines[n+1].confidence)})}
-   }
-  }
-  const raw=allText.join(' '),phrases=[];
-  for(const line of allLines.sort((a,b)=>b.confidence-a.confidence)){
-   const words=line.text.split(/\s+/).filter(w=>w.length>1);
-   for(let n=0;n<words.length;n++)for(let len=Math.min(5,words.length-n);len>=1;len--){
-    const phrase=words.slice(n,n+len).join(' ').replace(/^[^a-z0-9]+|[^a-z0-9]+$/gi,'').trim();
-    if(phrase.length>=3&&!phrases.some(p=>normaliseCardText(p.text)===normaliseCardText(phrase)))phrases.push({text:phrase,confidence:line.confidence});
-   }
-  }
-  const candidates=phrases.slice(0,14);let best=null;
-  for(const phrase of candidates){
-   try{
-    const c=await scryfallFetch('https://api.scryfall.com/cards/named?fuzzy='+encodeURIComponent(phrase.text));
-    const sim=cardEditSimilarity(phrase.text,c.name),lineScore=cardNameLineScore(phrase.text,c.name),match=cardTextMatch(raw,c);
-    const tokenCount=normaliseCardText(c.name).split(' ').filter(w=>w.length>2).length;
-    const coverage=match.nameScore;
-    const score=sim*.55+lineScore*.25+coverage*.12+Math.min(1,phrase.confidence/100)*.08;
-    if(tokenCount&&sim>=.62&&lineScore>=.5&&coverage>=.5&&score>=.66&&(!best||score>best.score)){
-     best={name:c.name,type:c.type_line||'Card',text:c.oracle_text||c.card_faces?.map(f=>f.oracle_text||'').join(' // ')||'',image:cardImage(c,'normal')||cardImage(c,'small'),score,evidence:match.evidence||'Title text matched Scryfall',owner:players[i]?.name||'Unknown',scryfallId:c.id};
-    }
-   }catch(e){}
-  }
-  if(best){const key=i+':'+best.scryfallId;if(cardScanLastSeen[i]!==key){cardScanLastSeen[i]=key;cardScanCandidates[i]=best;setCardScanOverlay(i,cardScanOverlayMarkup(i))}}
-  else if(!cardScanCandidates[i]){
-   const snippets=[...new Set(allLines.sort((a,b)=>b.confidence-a.confidence).slice(0,6).map(x=>x.text))].slice(0,4).join(' · ');
-   setCardScanOverlay(i,'<div class="card-scan-overlay" id="cardScanOverlay'+i+'"><div class="card-scan-copy"><strong>Card seen · identifying…</strong><small>'+(snippets?'OCR text: '+esc(snippets):'The title is not readable yet. Show one card closer to the camera, with the full title bar visible and minimal glare.')+'</small></div></div>');
-  }
- }catch(e){console.warn('Table Tap card recognition:',e);setCardScanOverlay(i,'<div class="card-scan-overlay" id="cardScanOverlay'+i+'"><div class="card-scan-copy"><strong>Recognition issue</strong><small>'+esc(e.message||'OCR failed')+'</small></div></div>')}
- finally{cardScanBusy[i]=false;cardOcrBusyGlobal=false;if(cardScanEnabled[i])cardScanTimers[i]=setTimeout(()=>{cardScanTimers[i]=null;scanCardFeed(i)},1800)}
+ }catch(e){
+  console.warn('Table Tap card recognition:',e);
+  setCardScanOverlay(i,'<div class="card-scan-overlay" id="cardScanOverlay'+i+'"><div class="card-scan-copy"><strong>Recognition issue</strong><small>'+esc(e.message||'Card detection failed')+'</small></div></div>');
+ }finally{
+  cardScanBusy[i]=false;cardOcrBusyGlobal=false;
+  if(cardScanEnabled[i])cardScanTimers[i]=setTimeout(()=>{cardScanTimers[i]=null;scanCardFeed(i)},2400);
+ }
 }
 function confirmScannedCard(i){const c=cardScanCandidates[i];if(!c||!players[i])return;const owner=players[i].name;if(cards.some(x=>x.owner===owner&&x.name===c.name)){toast(c.name+' is already listed for '+owner);delete cardScanCandidates[i];setCardScanOverlay(i,cardScanOverlayMarkup(i));return}cards.push({id:'scan-'+crypto.randomUUID(),name:c.name,type:c.type,text:c.text,owner,counters:{},image_uris:{small:c.image,normal:c.image},recognition:'camera-ocr'});delete cardScanCandidates[i];renderCards();ttPublish();setCardScanOverlay(i,cardScanOverlayMarkup(i));toast('Confirmed '+c.name+' for '+owner)}
 function dismissScannedCard(i){delete cardScanCandidates[i];delete cardScanLastSeen[i];setCardScanOverlay(i,cardScanOverlayMarkup(i))}
