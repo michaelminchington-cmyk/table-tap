@@ -1862,46 +1862,56 @@ async function scanCardFeed(i){
  const video=document.querySelector('#feed'+i+' video.feed-video');
  if(!video||video.readyState<2||!video.videoWidth){cardScanTimers[i]=setTimeout(()=>{cardScanTimers[i]=null;scanCardFeed(i)},1800);return}
  if(cardOcrBusyGlobal){cardScanTimers[i]=setTimeout(()=>{cardScanTimers[i]=null;scanCardFeed(i)},900);return}
- setCardScanOverlay(i,'<div class="card-scan-overlay" id="cardScanOverlay'+i+'"><div class="card-scan-copy"><strong>Starting card detector…</strong><small>Loading image recognition engine</small></div></div>');
+ setCardScanOverlay(i,'<div class="card-scan-overlay" id="cardScanOverlay'+i+'"><div class="card-scan-copy"><strong>Starting card diagnostics…</strong><small>Checking camera frame, card crops and OCR</small></div></div>');
  cardScanBusy[i]=true;cardOcrBusyGlobal=true;
  try{
   const worker=await loadCardOcrWorker();
   const cv=await loadCardCv();
   const crops=detectCardTitleCrops(video,cv);
-  const lines=[];
-  for(const item of crops){
-   const reads=[];
+  const lines=[],debugRows=[];
+  const workScale=Math.min(1,1100/video.videoWidth);
+  for(let ci=0;ci<crops.length;ci++){
+   const item=crops[ci],reads=[];
    for(const mode of ['7','13','11']){
     await worker.setParameters({tessedit_pageseg_mode:mode,preserve_interword_spaces:'1'});
     const result=await worker.recognize(item.canvas);
-    const txt=String(result.data&&result.data.text||'').replace(/[^a-zA-Z0-9 '’-]/g,' ').replace(/\s+/g,' ').trim();
-    if(txt.length>=4) reads.push({text:txt,confidence:Number(result.data.confidence)||0});
+    const txt=String(result.data&&result.data.text||'').replace(/\s+/g,' ').trim();
+    const confidence=Number(result.data&&result.data.confidence)||0;
+    reads.push({text:txt||'(no text returned)',confidence,mode});
    }
    reads.sort((a,b)=>b.confidence-a.confidence);
-   if(reads[0]) lines.push(reads[0]);
+   const bestRead=reads.find(x=>x.text!=='(no text returned)'&&x.text.length>=4);
+   if(bestRead)lines.push(bestRead);
+   let thumb='';
+   try{thumb=item.canvas.toDataURL('image/jpeg',.78)}catch(e){}
+   debugRows.push({index:ci+1,thumb,reads});
   }
   let best=null;
   for(const line of lines){
    try{
     const c=await scryfallFetch('https://api.scryfall.com/cards/named?fuzzy='+encodeURIComponent(line.text));
-    const sim=cardEditSimilarity(line.text,c.name);
-    const score=cardNameLineScore(line.text,c.name);
+    const sim=cardEditSimilarity(line.text,c.name),score=cardNameLineScore(line.text,c.name);
     if(sim>=.58&&score>=.66&&(!best||sim+score>best.sim+best.score)){
      best={name:c.name,type:c.type_line||'Card',text:c.oracle_text||c.card_faces?.map(f=>f.oracle_text||'').join(' // ')||'',image:cardImage(c,'normal')||cardImage(c,'small'),score:(sim+score)/2,evidence:'Detected title: '+line.text,owner:players[i]?.name||'Unknown',scryfallId:c.id,sim};
     }
    }catch(e){}
   }
-  if(best){const key=i+':'+best.scryfallId;if(cardScanLastSeen[i]!==key){cardScanLastSeen[i]=key;cardScanCandidates[i]=best;setCardScanOverlay(i,cardScanOverlayMarkup(i))}}
-  else if(!cardScanCandidates[i]){
-   const snippet=lines.slice(0,3).map(x=>x.text).join(' · ');
-   setCardScanOverlay(i,'<div class="card-scan-overlay" id="cardScanOverlay'+i+'"><div class="card-scan-copy"><strong>'+(crops.length?'Card detected · reading title…':'Looking for cards…')+'</strong><small>'+(snippet?'Title crop OCR: '+esc(snippet):crops.length?'Card outlines found, but title text is unclear.':'No clear card outline found yet.')+'</small></div></div>');
+  if(best){
+   const key=i+':'+best.scryfallId;
+   if(cardScanLastSeen[i]!==key){cardScanLastSeen[i]=key;cardScanCandidates[i]=best;setCardScanOverlay(i,cardScanOverlayMarkup(i))}
+  }else if(!cardScanCandidates[i]){
+   const rawSummary=debugRows.map(x=>'Crop '+x.index+': '+x.reads.map(r=>'PSM '+r.mode+' ('+Math.round(r.confidence)+'%): '+r.text).join(' | ')).join(' ; ');
+   const debugHtml=debugRows.map(x=>'<div class="card-debug-row">'+(x.thumb?'<img src="'+x.thumb+'" alt="OCR title crop">':'')+'<div><b>Crop '+x.index+'</b>'+x.reads.map(r=>'<small>PSM '+r.mode+' · '+Math.round(r.confidence)+'% · '+esc(r.text)+'</small>').join('')+'</div></div>').join('');
+   const scaleInfo=Math.round(workScale*100)+'%';
+   setCardScanOverlay(i,'<div class="card-scan-overlay card-scan-debug" id="cardScanOverlay'+i+'"><div class="card-scan-copy"><strong>'+(crops.length?'Card crops found · OCR diagnostics':'No card crops detected')+'</strong><small>Camera '+video.videoWidth+'×'+video.videoHeight+' · detector image '+Math.round(video.videoWidth*workScale)+'×'+Math.round(video.videoHeight*workScale)+' ('+scaleInfo+') · title crops '+crops.length+'</small><details><summary>Inspect title crops and raw OCR</summary><div class="card-debug-list">'+debugHtml+'</div></details></div></div>');
+   console.debug('Table Tap card OCR diagnostics', {player:i,cameraWidth:video.videoWidth,cameraHeight:video.videoHeight,detectorWidth:Math.round(video.videoWidth*workScale),detectorHeight:Math.round(video.videoHeight*workScale),cropCount:crops.length,ocr:rawSummary});
   }
  }catch(e){
   console.warn('Table Tap card recognition:',e);
   setCardScanOverlay(i,'<div class="card-scan-overlay" id="cardScanOverlay'+i+'"><div class="card-scan-copy"><strong>Recognition issue</strong><small>'+esc(e.message||'Card detection failed')+'</small></div></div>');
  }finally{
   cardScanBusy[i]=false;cardOcrBusyGlobal=false;
-  if(cardScanEnabled[i])cardScanTimers[i]=setTimeout(()=>{cardScanTimers[i]=null;scanCardFeed(i)},2400);
+  if(cardScanEnabled[i])cardScanTimers[i]=setTimeout(()=>{cardScanTimers[i]=null;scanCardFeed(i)},5000);
  }
 }
 function confirmScannedCard(i){const c=cardScanCandidates[i];if(!c||!players[i])return;const owner=players[i].name;if(cards.some(x=>x.owner===owner&&x.name===c.name)){toast(c.name+' is already listed for '+owner);delete cardScanCandidates[i];setCardScanOverlay(i,cardScanOverlayMarkup(i));return}cards.push({id:'scan-'+crypto.randomUUID(),name:c.name,type:c.type,text:c.text,owner,counters:{},image_uris:{small:c.image,normal:c.image},recognition:'camera-ocr'});delete cardScanCandidates[i];renderCards();ttPublish();setCardScanOverlay(i,cardScanOverlayMarkup(i));toast('Confirmed '+c.name+' for '+owner)}
@@ -1938,6 +1948,17 @@ function dismissScannedCard(i){delete cardScanCandidates[i];delete cardScanLastS
 #playerGrid.players.online-room .player-bottom-bar:before,#playerGrid.players.online-room .player-bottom-bar:after,
 #playerGrid.players.seats-4 .player-bottom-bar:before,#playerGrid.players.seats-4 .player-bottom-bar:after{display:none!important;content:none!important}
 #playerGrid.players.online-room>.player:not(.empty-seat),#playerGrid.players.seats-4>.player:not(.empty-seat){background-color:transparent}
+</style>
+<style id="card-scan-diagnostics">
+.card-scan-overlay.card-scan-debug{max-height:112px;overflow:hidden;transition:max-height .15s ease}
+.card-scan-overlay.card-scan-debug:has(details[open]){max-height:58%!important;overflow:auto!important;align-items:flex-start}
+.card-scan-debug details{margin-top:5px;color:#d9e6f6}
+.card-scan-debug summary{cursor:pointer;font-size:10px;font-weight:700}
+.card-debug-list{display:flex;flex-direction:column;gap:7px;margin-top:7px}
+.card-debug-row{display:flex;gap:8px;align-items:flex-start;padding:5px;background:#142337;border:1px solid #334b68;border-radius:6px}
+.card-debug-row img{width:210px;max-width:42%;height:auto;object-fit:contain;background:#fff;border-radius:3px}
+.card-debug-row>div{min-width:0;display:flex;flex-direction:column;gap:3px}
+.card-debug-row small{display:block;white-space:normal;overflow-wrap:anywhere;color:#d6e3f2}
 </style>
 </body></html>
 /* Empty online seats remain visible and invite-ready until claimed. */
