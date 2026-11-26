@@ -1794,21 +1794,18 @@ let cardCvPromise=null;
 function loadCardCv(){
  if(cardCvPromise)return cardCvPromise;
  cardCvPromise=new Promise((resolve,reject)=>{
-  let settled=false,timer=null;
-  const finish=(err)=>{if(settled)return;settled=true;if(timer)clearTimeout(timer);if(err){cardCvPromise=null;reject(err)}else resolve(window.cv)};
-  const check=()=>{if(window.cv&&window.cv.Mat&&window.cv.findContours)finish()};
+  let settled=false,timeout=null,pollTimer=null;
+  const finish=(err)=>{if(settled)return;settled=true;clearTimeout(timeout);clearTimeout(pollTimer);if(err){cardCvPromise=null;reject(err)}else resolve(window.cv)};
+  const poll=()=>{if(window.cv&&window.cv.Mat&&window.cv.findContours){finish();return}pollTimer=setTimeout(poll,150)};
   if(window.cv&&window.cv.Mat){finish();return}
   if(!window.cardCvScript){
    window.cardCvScript=new Promise((ok,bad)=>{
     const script=document.createElement('script');script.async=true;script.src='https://docs.opencv.org/4.x/opencv.js';
-    window.cv=window.cv||{};const previous=window.cv.onRuntimeInitialized;
-    window.cv.onRuntimeInitialized=()=>{try{if(typeof previous==='function')previous()}catch(e){}ok()};
-    script.onload=()=>{if(window.cv&&window.cv.Mat)ok()};
-    script.onerror=()=>bad(new Error('Could not download the OpenCV card detector'));document.head.appendChild(script);
+    script.onload=()=>ok();script.onerror=()=>bad(new Error('Could not download the OpenCV card detector'));document.head.appendChild(script);
    });
   }
-  timer=setTimeout(()=>finish(new Error('Card detector took too long to initialise. Check whether docs.opencv.org is blocked.')),30000);
-  window.cardCvScript.then(()=>{if(window.cv&&window.cv.Mat)check();else{const previous=window.cv&&window.cv.onRuntimeInitialized;window.cv.onRuntimeInitialized=()=>{try{if(typeof previous==='function')previous()}catch(e){}check()}}},finish);
+  timeout=setTimeout(()=>finish(new Error('Card detector took too long to initialise. Check whether docs.opencv.org is blocked.')),30000);
+  window.cardCvScript.then(()=>poll(),finish);
  });
  return cardCvPromise;
 }
