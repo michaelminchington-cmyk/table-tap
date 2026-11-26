@@ -1911,7 +1911,7 @@ async function scanCardFeed(i){
   setCardScanOverlay(i,'<div class="card-scan-overlay" id="cardScanOverlay'+i+'"><div class="card-scan-copy"><strong>Recognition issue</strong><small>'+esc(e.message||'Card detection failed')+'</small></div></div>');
  }finally{
   cardScanBusy[i]=false;cardOcrBusyGlobal=false;
-  if(cardScanEnabled[i])cardScanTimers[i]=setTimeout(()=>{cardScanTimers[i]=null;scanCardFeed(i)},5000);
+  if(cardScanEnabled[i])cardScanTimers[i]=setTimeout(()=>{cardScanTimers[i]=null;scanCardFeed(i)},12000);
  }
 }
 function confirmScannedCard(i){const c=cardScanCandidates[i];if(!c||!players[i])return;const owner=players[i].name;if(cards.some(x=>x.owner===owner&&x.name===c.name)){toast(c.name+' is already listed for '+owner);delete cardScanCandidates[i];setCardScanOverlay(i,cardScanOverlayMarkup(i));return}cards.push({id:'scan-'+crypto.randomUUID(),name:c.name,type:c.type,text:c.text,owner,counters:{},image_uris:{small:c.image,normal:c.image},recognition:'camera-ocr'});delete cardScanCandidates[i];renderCards();ttPublish();setCardScanOverlay(i,cardScanOverlayMarkup(i));toast('Confirmed '+c.name+' for '+owner)}
