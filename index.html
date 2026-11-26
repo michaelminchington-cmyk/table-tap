@@ -1291,7 +1291,7 @@ textarea.field{resize:vertical}.player.commander-white{border:4px solid #fff0bd}
 </style>
 
 <style id="big-picture-grid-ratio">
-/* Preserve the wide player-panel proportions from Grid View, then scale one panel to the full table width. */
+/* Match the original Grid View seat proportions: each full-width panel is approximately 2.1:1. */
 #playerGrid.players.online-room.big-picture{
   height:auto!important;
   min-height:0!important;
@@ -1306,11 +1306,11 @@ textarea.field{resize:vertical}.player.commander-white{border:4px solid #fff0bd}
   height:auto!important;
   min-height:0!important;
   max-height:none!important;
-  aspect-ratio:3.2 / 1!important;
+  aspect-ratio:2.1 / 1!important;
 }
 @media(max-width:760px){
   #playerGrid.players.online-room.big-picture>.player,
-  #playerGrid.players.online-room.big-picture>.player.empty-seat{aspect-ratio:1.8 / 1!important}
+  #playerGrid.players.online-room.big-picture>.player.empty-seat{aspect-ratio:2.1 / 1!important}
 }
 </style>
 </head>
