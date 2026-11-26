@@ -1985,7 +1985,6 @@ async function scanCardFeed(i,clickPoint){
   if(focusedCrops.length){
    cardScanDiag(i,'8 · Loading OCR','Loading Tesseract OCR worker…');
    const worker=await loadCardOcrWorker();
-   cardScanDiag(i,'9 · OCR ready','Tesseract worker ready · native camera '+video.videoWidth+'×'+video.videoHeight+' · card warp 840×1176 · player feed orientation first: '+(playerFlipX?'horizontal flip ':'')+(playerFlipY?'vertical flip ':'')+(!playerFlipX&&!playerFlipY?'unflipped ':'')+'· preferred OCR '+preferred.name+' · 7 fallbacks');
    for(let ci=0;ci<focusedCrops.length;ci++){
     const item=focusedCrops[ci],reads=[];
     // Use the player's visible camera orientation as the first OCR hypothesis.
@@ -2005,6 +2004,7 @@ async function scanCardFeed(i,clickPoint){
     ];
     const preferred=allOrientations.find(o=>o.rotate===preferredRotate&&o.mirror===preferredMirror);
     const orientations=[preferred,...allOrientations.filter(o=>o!==preferred)];
+   cardScanDiag(i,'9 · OCR ready','Tesseract worker ready · native camera '+video.videoWidth+'×'+video.videoHeight+' · card warp 840×1176 · player feed orientation first: '+(playerFlipX?'horizontal flip ':'')+(playerFlipY?'vertical flip ':'')+(!playerFlipX&&!playerFlipY?'unflipped ':'')+'· preferred OCR '+preferred.name+' · 7 fallbacks');
     // Test all three orientations and two image enhancements. Do not stop on a
     // single accidental dictionary word: OCR often turns fragments into real words.
     const enhanceOcr=(input,threshold)=>{
