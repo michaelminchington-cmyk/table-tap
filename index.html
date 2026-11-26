@@ -1927,7 +1927,7 @@ async function scanCardFeed(i){
      oc.drawImage(item.cardCanvas,-420,-588,840,1176);oc.restore();
      const title=document.createElement('canvas');title.width=1440;title.height=180;
      const tc=title.getContext('2d');tc.imageSmoothingEnabled=true;tc.imageSmoothingQuality='high';
-     tc.drawImage(oriented,24,34,650,82,0,0,1440,180);
+     tc.drawImage(oriented,0,0,840,112,0,0,1440,180);
      await worker.setParameters({tessedit_pageseg_mode:'7',preserve_interword_spaces:'1',tessedit_char_whitelist:"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz ,'-"});
      const tr=await worker.recognize(title),tt=String(tr.data&&tr.data.text||'').replace(/\\s+/g,' ').trim();
      reads.push({text:tt||'(no text returned)',confidence:Number(tr.data&&tr.data.confidence)||0,mode:'title',orientation:orientation.name,titleMode:'7',canvas:title,orientedCanvas:oriented});
