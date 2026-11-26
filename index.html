@@ -1979,9 +1979,9 @@ async function scanCardFeed(i,clickPoint){
   const polygonDistance=(point,poly)=>Math.min(...poly.map((a,n)=>distanceToSegment(point,a,poly[(n+1)%poly.length])));
   const containing=crops.filter(c=>c.pts?.length===4&&pointInPolygon({x:px,y:py},c.pts));
   const near=crops.map(c=>({c,d:c.pts?.length===4?polygonDistance({x:px,y:py},c.pts):Infinity})).sort((a,b)=>a.d-b.d)[0];
-  const targetCrop=containing.sort((a,b)=>b.score-a.score)[0]||((near&&near.d<=Math.max(18,detector.width*.012))?near.c:null);
+  const targetCrop=containing.sort((a,b)=>b.score-a.score)[0]||((near&&near.d<=8)?near.c:null);
   const focusedCrops=targetCrop?[targetCrop]:[];
-  cardScanDiag(i,'7 · Card selected',targetCrop?'Selected polygon centre '+Math.round(targetCrop.box.x+targetCrop.box.w/2)+', '+Math.round(targetCrop.box.y+targetCrop.box.h/2)+' · '+(containing.length?'click inside polygon':'edge tolerance '+Math.round(near.d)+'px')+' · bounds '+JSON.stringify(targetCrop.box):'No detected polygon under click · nearest edge '+(near?Math.round(near.d)+'px':'none')+' · refusing to OCR a neighbouring card');
+  cardScanDiag(i,'7 · Card selected',targetCrop?'Selected one card polygon only · '+(containing.length?'click inside polygon':'strict 8px edge tolerance '+Math.round(near.d)+'px')+' · bounds '+JSON.stringify(targetCrop.box)+' · other candidates excluded from OCR':'No detected card polygon under click · nearest edge '+(near?Math.round(near.d)+'px':'none')+' · refusing to analyse any other card');
   if(focusedCrops.length){
    cardScanDiag(i,'8 · Loading OCR','Loading Tesseract OCR worker…');
    const worker=await loadCardOcrWorker();
@@ -1989,9 +1989,13 @@ async function scanCardFeed(i,clickPoint){
    for(let ci=0;ci<focusedCrops.length;ci++){
     const item=focusedCrops[ci],reads=[],orientations=[
      {name:'normal',rotate:0,mirror:false},
+     {name:'rotated 90° clockwise',rotate:90,mirror:false},
      {name:'upside down',rotate:180,mirror:false},
+     {name:'rotated 270° clockwise',rotate:270,mirror:false},
      {name:'mirrored',rotate:0,mirror:true},
-     {name:'mirrored upside down',rotate:180,mirror:true}
+     {name:'mirrored 90° clockwise',rotate:90,mirror:true},
+     {name:'mirrored upside down',rotate:180,mirror:true},
+     {name:'mirrored 270° clockwise',rotate:270,mirror:true}
     ];
     // Test all three orientations and two image enhancements. Do not stop on a
     // single accidental dictionary word: OCR often turns fragments into real words.
@@ -2008,45 +2012,47 @@ async function scanCardFeed(i,clickPoint){
      ctx.putImageData(image,0,0);return out;
     };
     for(const orientation of orientations){
-     const oriented=document.createElement('canvas');oriented.width=840;oriented.height=1176;
-     const oc=oriented.getContext('2d');oc.save();oc.translate(420,588);
-     if(orientation.rotate)oc.rotate(Math.PI);
-     if(orientation.mirror)oc.scale(-1,1);
-     oc.drawImage(item.cardCanvas,-420,-588,840,1176);oc.restore();
-     const titleBase=document.createElement('canvas');titleBase.width=1680;titleBase.height=224;
-     const tbc=titleBase.getContext('2d');tbc.imageSmoothingEnabled=true;tbc.imageSmoothingQuality='high';
-     tbc.drawImage(oriented,0,0,840,224,0,0,1680,224);
-     const variants=[{name:'enhanced',canvas:enhanceOcr(titleBase,false)},{name:'threshold',canvas:enhanceOcr(titleBase,true)}];
+     const quarterTurn=orientation.rotate===90||orientation.rotate===270;
+     const oriented=document.createElement('canvas');oriented.width=quarterTurn?1176:840;oriented.height=quarterTurn?840:1176;
+     const oc=oriented.getContext('2d');oc.save();oc.translate(oriented.width/2,oriented.height/2);oc.rotate(orientation.rotate*Math.PI/180);if(orientation.mirror)oc.scale(-1,1);oc.drawImage(item.cardCanvas,-420,-588,840,1176);oc.restore();
+     let sx=0,sy=0,sw=840,sh=112,turnStrip=0;
+     if(orientation.rotate===180)sy=oriented.height-112;
+     if(orientation.rotate===90){sx=orientation.mirror?0:oriented.width-112;sy=0;sw=112;sh=840;turnStrip=-Math.PI/2}
+     if(orientation.rotate===270){sx=orientation.mirror?oriented.width-112:0;sy=0;sw=112;sh=840;turnStrip=Math.PI/2}
+     const titleRaw=document.createElement('canvas');titleRaw.width=1680;titleRaw.height=224;
+     const trc=titleRaw.getContext('2d');trc.imageSmoothingEnabled=true;trc.imageSmoothingQuality='high';
+     if(turnStrip){const strip=document.createElement('canvas');strip.width=sw;strip.height=sh;strip.getContext('2d').drawImage(oriented,sx,sy,sw,sh,0,0,sw,sh);trc.save();trc.translate(840,112);trc.rotate(turnStrip);trc.drawImage(strip,-sh/2,-sw/2,sh,sw);trc.restore()}
+     else trc.drawImage(oriented,sx,sy,sw,sh,0,0,1680,224);
+     const variants=[{name:'enhanced',canvas:enhanceOcr(titleRaw,false)},{name:'threshold',canvas:enhanceOcr(titleRaw,true)}];
      for(const variant of variants){
       await worker.setParameters({tessedit_pageseg_mode:'7',user_defined_dpi:'300',preserve_interword_spaces:'1',tessedit_char_whitelist:"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz ,'-"});
-      const tr=await worker.recognize(variant.canvas),tt=String(tr.data&&tr.data.text||'').replace(/\\s+/g,' ').trim();
-      const read={text:tt||'(no text returned)',confidence:Number(tr.data&&tr.data.confidence)||0,mode:'title',orientation:orientation.name,titleMode:'7',variant:variant.name,canvas:variant.canvas,orientedCanvas:oriented};
+      const result=await worker.recognize(variant.canvas),tt=String(result.data&&result.data.text||'').replace(/\\s+/g,' ').trim();
+      const read={text:tt||'(no text returned)',confidence:Number(result.data&&result.data.confidence)||0,mode:'title',orientation:orientation.name,titleMode:'7',variant:variant.name,canvas:variant.canvas,orientedCanvas:oriented};
       reads.push(read);
       cardScanDiag(i,'10 · Title OCR · '+orientation.name+' · '+variant.name,'Confidence '+Math.round(read.confidence)+'% · '+(tt||'(empty)'));
      }
     }
     const orientationRanks=orientations.map(o=>{
-     const titleRead=reads.filter(r=>r.mode==='title'&&r.orientation===o.name).sort((a,b)=>(b.confidence+(normaliseCardText(b.text).split(' ').filter(w=>w.length>=3).length*8))-(a.confidence+(normaliseCardText(a.text).split(' ').filter(w=>w.length>=3).length*8)))[0]||{text:'',confidence:0};
-     const raw=String(titleRead.text||'').toLowerCase(),alpha=(raw.match(/[a-z]{2,}/g)||[]),letters=(raw.match(/[a-z]/g)||[]).length;
-     const ptLike=/^\\s*\\d+\\s*[\/|]\\s*\\d+\\s*$/.test(raw)||/\\b[0-9]{1,2}\\s*[\/|]\\s*[0-9]{1,2}\\b/.test(raw);
-     const words=normaliseCardText(titleRead.text).split(' ').filter(w=>w.length>=3),dictionaryWords=words.filter(w=>englishWords.has(w)),dictionaryChars=dictionaryWords.reduce((n,w)=>n+w.length,0),gibberish=words.filter(w=>!englishWords.has(w)).length;
-     const score=titleRead.confidence*.35+dictionaryWords.length*24+dictionaryChars*2+letters*.15-gibberish*13-(ptLike?35:0);
-     return {...o,titleRead,score};
+     const variants=reads.filter(r=>r.mode==='title'&&r.orientation===o.name).map(titleRead=>{
+      const words=normaliseCardText(titleRead.text).split(' ').filter(w=>w.length>=3),dictionaryWords=words.filter(w=>englishWords.has(w)),dictionaryChars=dictionaryWords.reduce((n,w)=>n+w.length,0),gibberish=words.filter(w=>!englishWords.has(w)).length,letters=(String(titleRead.text||'').match(/[a-z]/gi)||[]).length;
+      return {...titleRead,score:titleRead.confidence*.25+dictionaryWords.length*28+dictionaryChars*2.5+letters*.1-gibberish*16};
+     }).sort((a,b)=>b.score-a.score);
+     const titleRead=variants[0]||{text:'',confidence:0,score:0};
+     return {...o,titleRead,score:titleRead.score};
     }).sort((a,b)=>b.score-a.score);
     const chosen=orientationRanks[0]||orientations[0],bestRead=chosen.titleRead;
     // Always read the actual rules-text box, even when the title is already strong.
     // The old fallback only OCR'd the full card when the title failed, so successful
     // title recognition could leave the card text completely unread.
-    const bodyBase=document.createElement('canvas');bodyBase.width=1260;bodyBase.height=520;
-    const bc=bodyBase.getContext('2d');bc.imageSmoothingEnabled=true;bc.imageSmoothingQuality='high';
-    bc.drawImage(bestRead?.orientedCanvas||item.cardCanvas,28,600,784,322,0,0,1260,520);
-    const bodyVariants=[{name:'enhanced',canvas:enhanceOcr(bodyBase,false)},{name:'threshold',canvas:enhanceOcr(bodyBase,true)}];
+    const bodyBase=document.createElement('canvas');bodyBase.width=chosen.titleRead.orientedCanvas.width;bodyBase.height=chosen.titleRead.orientedCanvas.height;
+    const bctx=bodyBase.getContext('2d');bctx.imageSmoothingEnabled=true;bctx.imageSmoothingQuality='high';bctx.drawImage(chosen.titleRead.orientedCanvas,0,0);
+    const bodyVariants=[{name:'full-card-enhanced',canvas:enhanceOcr(bodyBase,false)}];
     for(const variant of bodyVariants){
      for(const mode of ['6','11']){
       await worker.setParameters({tessedit_pageseg_mode:mode,user_defined_dpi:'300',preserve_interword_spaces:'1'});
       const br=await worker.recognize(variant.canvas),bt=String(br.data&&br.data.text||'').replace(/\\s+/g,' ').trim();
-      reads.push({text:bt||'(no text returned)',confidence:Number(br.data&&br.data.confidence)||0,mode,orientation:chosen.name,region:'rules text',variant:variant.name});
-      cardScanDiag(i,'11 · Rules text OCR · '+variant.name+' · PSM '+mode,'Confidence '+Math.round(Number(br.data&&br.data.confidence)||0)+'% · '+(bt||'(empty)'));
+      reads.push({text:bt||'(no text returned)',confidence:Number(br.data&&br.data.confidence)||0,mode,orientation:chosen.name,region:'full isolated card',variant:variant.name});
+      cardScanDiag(i,'11 · Full isolated-card OCR · '+variant.name+' · PSM '+mode,'Confidence '+Math.round(Number(br.data&&br.data.confidence)||0)+'% · '+(bt||'(empty)'));
      }
     }
     const combined=reads.filter(x=>x.text!=='(no text returned)').map(x=>x.text).join(' ');
