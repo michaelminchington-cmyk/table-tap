@@ -2037,7 +2037,7 @@ async function scanCardFeed(i,clickPoint){
     // title recognition could leave the card text completely unread.
     const bodyBase=document.createElement('canvas');bodyBase.width=1260;bodyBase.height=520;
     const bc=bodyBase.getContext('2d');bc.imageSmoothingEnabled=true;bc.imageSmoothingQuality='high';
-    bc.drawImage(chosen.orientedCanvas||item.cardCanvas,28,600,784,322,0,0,1260,520);
+    bc.drawImage(bestRead?.orientedCanvas||item.cardCanvas,28,600,784,322,0,0,1260,520);
     const bodyVariants=[{name:'enhanced',canvas:enhanceOcr(bodyBase,false)},{name:'threshold',canvas:enhanceOcr(bodyBase,true)}];
     for(const variant of bodyVariants){
      for(const mode of ['6','11']){
