@@ -1975,18 +1975,35 @@ async function scanCardFeed(i){
      try{const data=await scryfallFetch('https://api.scryfall.com/cards/search?q='+encodeURIComponent('name:'+word)+'&unique=cards&order=relevance');(data.data||[]).slice(0,30).forEach(c=>candidateMap.set(c.id,c));matchDiagnostics.push({source:'title '+read.orientation+' word',ocr:word,matched:(data.data||[]).length+' candidates'})}catch(e){matchDiagnostics.push({source:'title '+read.orientation+' word',ocr:word,error:e.message||'No candidates'})}
     }
    }
+   // Fallback: if the narrow title strip is unreadable, use isolated words from full-card OCR to retrieve candidates.
+   const bodyReads=line.reads.filter(x=>(x.mode==='6'||x.mode==='11')&&x.text&&x.text!=='(no text returned)');
+   const bodyCorpus=bodyReads.map(x=>x.text).join(' ');
+   const ignoredNameWords=new Set('creature legendary planeswalker instant sorcery artifact enchantment battle land token when this that with from your have each target until other each opponent player card flying trample deathtouch'.split(' '));
+   const bodyNameWords=[...new Set(normaliseCardText(bodyCorpus).split(' ').filter(w=>w.length>=5&&/^[a-z]+$/.test(w)&&!ignoredNameWords.has(w)))].sort((a,b)=>b.length-a.length).slice(0,6);
+   for(const word of bodyNameWords){
+    try{const data=await scryfallFetch('https://api.scryfall.com/cards/search?q='+encodeURIComponent('name:'+word)+'&unique=cards&order=relevance');(data.data||[]).slice(0,35).forEach(c=>candidateMap.set(c.id,c));matchDiagnostics.push({source:'full-card fallback word',ocr:word,matched:(data.data||[]).length+' candidates'})}catch(e){matchDiagnostics.push({source:'full-card fallback word',ocr:word,error:e.message||'No candidates'})}
+   }
    let bestTitleMatch=null;
    for(const c of candidateMap.values()){
-    let nameScore=0,winningRead=null;
+    let titleScore=0,winningRead=null;
     for(const read of titleReads){
-     const score=cardNameLineScore(read.text,c.name);
-     const edit=cardEditSimilarity(read.text,c.name);
-     const combinedScore=Math.max(score,edit*.85);
-     if(combinedScore>nameScore){nameScore=combinedScore;winningRead=read}
+     const score=Math.max(cardNameLineScore(read.text,c.name),cardEditSimilarity(read.text,c.name)*.85);
+     if(score>titleScore){titleScore=score;winningRead=read}
     }
-    const score=nameScore;
-    matchDiagnostics.push({source:'title-ranked crop '+(li+1),ocr:'title name '+Math.round(nameScore*100)+'%',matched:c.name,score});
-    if(score>cropBestScore&&score>=.42){cropBestScore=score;bestTitleMatch=winningRead;cropBest={name:c.name,type:c.type_line||'Card',text:c.oracle_text||c.card_faces?.map(f=>f.oracle_text||'').join(' // ')||'',image:cardImage(c,'normal')||cardImage(c,'small'),score,evidence:'Title match '+Math.round(nameScore*100)+'% · orientation '+(winningRead?.orientation||'unknown'),owner:players[i]?.name||'Unknown',scryfallId:c.id,sim:nameScore,cropIndex:li,orientation:winningRead?.orientation||'unknown',titleText:winningRead?.text||''}}
+    const bodyMatch=cardTextMatch(bodyCorpus,c);
+    const bodyScore=bodyMatch.nameScore;
+    const evidenceScore=bodyMatch.evidenceScore;
+    const score=Math.max(titleScore,bodyScore*.72+evidenceScore*.28);
+    const titleStrong=titleScore>=.42;
+    const bodyStrong=bodyScore>=.66&&(evidenceScore>=.33||bodyScore>=.9);
+    matchDiagnostics.push({source:'ranked title/body crop '+(li+1),ocr:'title '+Math.round(titleScore*100)+'% · full-card name '+Math.round(bodyScore*100)+'% · text '+Math.round(evidenceScore*100)+'%',matched:c.name,score});
+    if(score>cropBestScore&&score>=.42&&(titleStrong||bodyStrong)){
+     cropBestScore=score;
+     const bodyRead=bodyReads.sort((a,b)=>cardNameLineScore(b.text,c.name)-cardNameLineScore(a.text,c.name))[0];
+     const chosenRead=titleStrong?winningRead:bodyRead;
+     bestTitleMatch=chosenRead;
+     cropBest={name:c.name,type:c.type_line||'Card',text:c.oracle_text||c.card_faces?.map(f=>f.oracle_text||'').join(' // ')||'',image:cardImage(c,'normal')||cardImage(c,'small'),score,evidence:(titleStrong?'Title match '+Math.round(titleScore*100)+'%':'Full-card name '+Math.round(bodyScore*100)+'% · text '+Math.round(evidenceScore*100)+'%')+' · orientation '+(chosenRead?.orientation||'unknown'),owner:players[i]?.name||'Unknown',scryfallId:c.id,sim:Math.max(titleScore,bodyScore),cropIndex:li,orientation:chosenRead?.orientation||'unknown',titleText:titleStrong?(winningRead?.text||''):(bodyRead?.text||'')};
+    }
    }
    const debugRow=debugRows[li];
    if(debugRow&&bestTitleMatch){
