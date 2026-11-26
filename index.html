@@ -1985,9 +1985,15 @@ async function scanCardFeed(i,clickPoint){
   if(focusedCrops.length){
    cardScanDiag(i,'8 · Loading OCR','Loading Tesseract OCR worker…');
    const worker=await loadCardOcrWorker();
-   cardScanDiag(i,'9 · OCR ready','Tesseract worker ready · native camera '+video.videoWidth+'×'+video.videoHeight+' · card warp 840×1176');
+   cardScanDiag(i,'9 · OCR ready','Tesseract worker ready · native camera '+video.videoWidth+'×'+video.videoHeight+' · card warp 840×1176 · player feed orientation first: '+(playerFlipX?'horizontal flip ':'')+(playerFlipY?'vertical flip ':'')+(!playerFlipX&&!playerFlipY?'unflipped ':'')+'· preferred OCR '+preferred.name+' · 7 fallbacks');
    for(let ci=0;ci<focusedCrops.length;ci++){
-    const item=focusedCrops[ci],reads=[],orientations=[
+    const item=focusedCrops[ci],reads=[];
+    // Use the player's visible camera orientation as the first OCR hypothesis.
+    // Remaining orientations stay available for cards physically rotated on the table.
+    const playerFlipX=!!players[i]?.feedFlipX,playerFlipY=!!players[i]?.feedFlipY;
+    const preferredRotate=playerFlipX!==playerFlipY?180:0;
+    const preferredMirror=playerFlipX;
+    const allOrientations=[
      {name:'normal',rotate:0,mirror:false},
      {name:'rotated 90° clockwise',rotate:90,mirror:false},
      {name:'upside down',rotate:180,mirror:false},
@@ -1997,6 +2003,8 @@ async function scanCardFeed(i,clickPoint){
      {name:'mirrored upside down',rotate:180,mirror:true},
      {name:'mirrored 270° clockwise',rotate:270,mirror:true}
     ];
+    const preferred=allOrientations.find(o=>o.rotate===preferredRotate&&o.mirror===preferredMirror);
+    const orientations=[preferred,...allOrientations.filter(o=>o!==preferred)];
     // Test all three orientations and two image enhancements. Do not stop on a
     // single accidental dictionary word: OCR often turns fragments into real words.
     const enhanceOcr=(input,threshold)=>{
