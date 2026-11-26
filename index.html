@@ -1100,7 +1100,7 @@ function ttApply(payload,replayEffects=true){
 async function ttSubscribe(roomId){
  if(ttChannel){await ttSupabase.removeChannel(ttChannel);ttChannel=null}
  ttRoomId=roomId;
- const {data,error}=await ttSupabase.from('room_events').select('id,event_type,payload,actor_id').eq('room_id',roomId).order('id',{ascending:false}).limit(1);
+ const {data,error}=await ttSupabase.from('room_events').select('id,event_type,payload,actor_id').eq('room_id',roomId).eq('event_type','game.snapshot').order('id',{ascending:false}).limit(1);
  if(error)throw error;
  if(data?.[0]?.event_type==='game.snapshot')ttApply(data[0].payload,false);
  await new Promise((resolve,reject)=>{
