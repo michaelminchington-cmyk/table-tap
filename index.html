@@ -1902,10 +1902,9 @@ function detectCardTitleCrops(video,cv){
 }
 async function scanCardFeed(i,clickPoint){
  if(!clickPoint||!cardScanEnabled[i]||cardScanBusy[i])return;
- if(cardScanInspectOpen[i]){cardScanTimers[i]=setTimeout(()=>{cardScanTimers[i]=null;scanCardFeed(i)},1000);return}
  const video=document.querySelector('#feed'+i+' video.feed-video');
- if(!video||video.readyState<2||!video.videoWidth){cardScanTimers[i]=setTimeout(()=>{cardScanTimers[i]=null;scanCardFeed(i)},1800);return}
- if(cardOcrBusyGlobal){cardScanTimers[i]=setTimeout(()=>{cardScanTimers[i]=null;scanCardFeed(i)},900);return}
+ if(!video||video.readyState<2||!video.videoWidth){toast('Camera feed is not ready yet');return}
+ if(cardOcrBusyGlobal){toast('Recognition is busy — click the card again in a moment');return}
  cardScanBusy[i]=true;cardOcrBusyGlobal=true;
  try{
   const cv=await loadCardCv(),crops=detectCardTitleCrops(video,cv),lines=[],debugRows=[];
