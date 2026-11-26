@@ -1822,7 +1822,7 @@ function detectCardTitleCrops(video,cv){
   const proposals=[];
   for(let k=0;k<contours.size();k++){
    const contour=contours.get(k),perimeter=cv.arcLength(contour,true),area=Math.abs(cv.contourArea(contour));
-   if(area<w*h*.006||area>w*h*.42||perimeter<80)continue;
+   if(area<w*h*.006||area>w*h*.42||perimeter<80){contour.delete();continue;}
    const approx=new cv.Mat();cv.approxPolyDP(contour,approx,.025*perimeter,true);
    if(approx.rows===4&&cv.isContourConvex(approx)){
     const pts=[];for(let n=0;n<4;n++)pts.push({x:approx.intAt(n,0),y:approx.intAt(n,1)});
