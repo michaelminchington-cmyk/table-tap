@@ -1790,10 +1790,109 @@ function cardEditSimilarity(a,b){
  for(let i=1;i<=x.length;i++){let diag=prev[0];prev[0]=i;for(let j=1;j<=y.length;j++){const old=prev[j];prev[j]=Math.min(prev[j]+1,prev[j-1]+1,diag+(x[i-1]===y[j-1]?0:1));diag=old}}
  return 1-prev[y.length]/Math.max(x.length,y.length);
 }
+let cardCvPromise=null;
+function loadCardCv(){
+ if(cardCvPromise)return cardCvPromise;
+ cardCvPromise=new Promise((resolve,reject)=>{
+  const ready=()=>{if(window.cv&&window.cv.Mat&&window.cv.findContours)resolve(window.cv);else reject(new Error('OpenCV loaded without its image-processing API'))};
+  if(window.cv&&window.cv.Mat){ready();return}
+  if(!window.cardCvScript){
+   window.cardCvScript=new Promise((ok,bad)=>{
+    const script=document.createElement('script');script.async=true;script.src='https://docs.opencv.org/4.x/opencv.js';
+    script.onload=()=>{if(window.cv&&window.cv.Mat)ok();else{window.cv.onRuntimeInitialized=ok;setTimeout(()=>{if(window.cv&&window.cv.Mat)ok()},100)}};
+    script.onerror=()=>bad(new Error('Could not load card-detection engine'));document.head.appendChild(script);
+   });
+  }
+  window.cardCvScript.then(()=>{if(window.cv&&window.cv.Mat)ready();else window.cv.onRuntimeInitialized=ready},reject);
+ });
+ return cardCvPromise;
+}
+function cardQuadOrder(points){
+ const sum=p=>p.x+p.y,diff=p=>p.x-p.y;
+ return [points.reduce((a,p)=>sum(p)<sum(a)?p:a),points.reduce((a,p)=>diff(p)>diff(a)?p:a),points.reduce((a,p)=>sum(p)>sum(a)?p:a),points.reduce((a,p)=>diff(p)<diff(a)?p:a)];
+}
+function detectCardTitleCrops(video,cv){
+ const maxW=1100,scale=Math.min(1,maxW/video.videoWidth),w=Math.round(video.videoWidth*scale),h=Math.round(video.videoHeight*scale),source=document.createElement('canvas');
+ source.width=w;source.height=h;source.getContext('2d').drawImage(video,0,0,w,h);
+ let src=cv.imread(source),gray=new cv.Mat(),blur=new cv.Mat(),edges=new cv.Mat(),closed=new cv.Mat(),hierarchy=new cv.Mat(),contours=new cv.MatVector(),kernel=cv.getStructuringElement(cv.MORPH_RECT,new cv.Size(5,5));
+ const crops=[];
+ try{
+  cv.cvtColor(src,gray,cv.COLOR_RGBA2GRAY);cv.GaussianBlur(gray,blur,new cv.Size(5,5),0);cv.Canny(blur,edges,35,115);cv.morphologyEx(edges,closed,cv.MORPH_CLOSE,kernel);
+  cv.findContours(closed,contours,hierarchy,cv.RETR_LIST,cv.CHAIN_APPROX_SIMPLE);
+  const proposals=[];
+  for(let k=0;k<contours.size();k++){
+   const contour=contours.get(k),perimeter=cv.arcLength(contour,true),area=Math.abs(cv.contourArea(contour));
+   if(area<w*h*.006||area>w*h*.42||perimeter<80)continue;
+   const approx=new cv.Mat();cv.approxPolyDP(contour,approx,.025*perimeter,true);
+   if(approx.rows===4&&cv.isContourConvex(approx)){
+    const pts=[];for(let n=0;n<4;n++)pts.push({x:approx.intAt(n,0),y:approx.intAt(n,1)});
+    const ordered=cardQuadOrder(pts),width=(Math.hypot(ordered[1].x-ordered[0].x,ordered[1].y-ordered[0].y)+Math.hypot(ordered[2].x-ordered[3].x,ordered[2].y-ordered[3].y))/2;
+    const height=(Math.hypot(ordered[3].x-ordered[0].x,ordered[3].y-ordered[0].y)+Math.hypot(ordered[2].x-ordered[1].x,ordered[2].y-ordered[1].y))/2;
+    const ratio=width/height;
+    if(width>45&&height>70&&ratio>.53&&ratio<.84)proposals.push({pts:ordered,area,width,height,cx:pts.reduce((v,p)=>v+p.x,0)/4,cy:pts.reduce((v,p)=>v+p.y,0)/4});
+   }
+   approx.delete();contour.delete();
+  }
+  proposals.sort((a,b)=>b.area-a.area);
+  const selected=[];
+  for(const p of proposals){
+   if(selected.some(q=>Math.hypot(p.cx-q.cx,p.cy-q.cy)<Math.min(p.width,p.height)*.28))continue;
+   selected.push(p);if(selected.length>=8)break;
+  }
+  for(const p of selected){
+   const dstPts=cv.matFromArray(4,1,cv.CV_32FC2,p.pts.flatMap(q=>[q.x,q.y])),target=cv.matFromArray(4,1,cv.CV_32FC2,[0,0,420,0,420,588,0,588]),matrix=cv.getPerspectiveTransform(dstPts,target),warped=new cv.Mat();
+   cv.warpPerspective(src,warped,matrix,new cv.Size(420,588),cv.INTER_CUBIC,cv.BORDER_REPLICATE);
+   const cardCanvas=document.createElement('canvas');cardCanvas.width=420;cardCanvas.height=588;cv.imshow(cardCanvas,warped);
+   const title=document.createElement('canvas');title.width=1260;title.height=156;
+   const tc=title.getContext('2d');tc.imageSmoothingEnabled=true;tc.imageSmoothingQuality='high';tc.drawImage(cardCanvas,18,24,384,48,0,0,1260,156);
+   const im=tc.getImageData(0,0,title.width,title.height),d=im.data;
+   for(let n=0;n<d.length;n+=4){const g=d[n]*.299+d[n+1]*.587+d[n+2]*.114,v=Math.max(0,Math.min(255,(g-118)*2.0+145));d[n]=d[n+1]=d[n+2]=v}
+   tc.putImageData(im,0,0);crops.push({canvas:title,cardCanvas,area:p.area});
+   dstPts.delete();target.delete();matrix.delete();warped.delete();
+  }
+ }finally{src.delete();gray.delete();blur.delete();edges.delete();closed.delete();hierarchy.delete();contours.delete();kernel.delete()}
+ return crops;
+}
 async function scanCardFeed(i){
  if(!cardScanEnabled[i]||cardScanBusy[i])return;
  const video=document.querySelector('#feed'+i+' video.feed-video');
  if(!video||video.readyState<2||!video.videoWidth){if(cardScanEnabled[i])cardScanTimers[i]=setTimeout(()=>{cardScanTimers[i]=null;scanCardFeed(i)},1800);return}
+ if(cardOcrBusyGlobal){cardScanTimers[i]=setTimeout(()=>{cardScanTimers[i]=null;scanCardFeed(i)},900);return}
+ cardScanBusy[i]=true;cardOcrBusyGlobal=true;
+ try{
+  const [worker,cv]=await Promise.all([loadCardOcrWorker(),loadCardCv()]);
+  const crops=detectCardTitleCrops(video,cv),found=[],allLines=[];
+  for(const item of crops){
+   const readings=[];
+   for(const mode of ['7','13','11']){
+    await worker.setParameters({tessedit_pageseg_mode:mode,preserve_interword_spaces:'1'});
+    const result=await worker.recognize(item.canvas),text=(result.data?.text||'').replace(/[^\p{L}\p{N}'’ -]/gu,' ').replace(/\s+/g,' ').trim();
+    const confidence=Number(result.data?.confidence)||0;
+    if(text.length>=4)readings.push({text,confidence});
+   }
+   readings.sort((a,b)=>b.confidence-a.confidence);
+   if(readings[0]){allLines.push(...readings);found.push({text:readings[0].text,confidence:readings[0].confidence,area:item.area})}
+  }
+  let best=null;
+  for(const line of found){
+   const clean=line.text.replace(/\s+/g,' ').trim();
+   try{
+    const c=await scryfallFetch('https://api.scryfall.com/cards/named?fuzzy='+encodeURIComponent(clean));
+    const sim=cardEditSimilarity(clean,c.name),lineScore=cardNameLineScore(clean,c.name);
+    const score=sim*.58+lineScore*.42;
+    if(sim>=.58&&lineScore>=.66&&score>=.68&&(!best||score>best.score)){
+     best={name:c.name,type:c.type_line||'Card',text:c.oracle_text||c.card_faces?.map(f=>f.oracle_text||'').join(' // ')||'',image:cardImage(c,'normal')||cardImage(c,'small'),score,evidence:'Title read from detected card crop: '+clean,owner:players[i]?.name||'Unknown',scryfallId:c.id};
+    }
+   }catch(e){}
+  }
+  if(best){const key=i+':'+best.scryfallId;if(cardScanLastSeen[i]!==key){cardScanLastSeen[i]=key;cardScanCandidates[i]=best;setCardScanOverlay(i,cardScanOverlayMarkup(i))}}
+  else if(!cardScanCandidates[i]){
+   const snippets=[...new Set(allLines.sort((a,b)=>b.confidence-a.confidence).slice(0,5).map(x=>x.text))].slice(0,3).join(' · ');
+   setCardScanOverlay(i,'<div class="card-scan-overlay" id="cardScanOverlay'+i+'"><div class="card-scan-copy"><strong>'+(crops.length?'Card detected · reading title…':'Looking for cards…')+'</strong><small>'+(snippets?'Title crop OCR: '+esc(snippets):crops.length?'Card outlines found, but title text is not clear. Try reducing glare and improving focus.':'No clear card outline found yet. Keep cards flat and visible to the camera.')+'</small></div></div>');
+  }
+ }catch(e){console.warn('Table Tap card recognition:',e);setCardScanOverlay(i,'<div class="card-scan-overlay" id="cardScanOverlay'+i+'"><div class="card-scan-copy"><strong>Recognition issue</strong><small>'+esc(e.message||'Card detection failed')+'</small></div></div>')}
+ finally{cardScanBusy[i]=false;cardOcrBusyGlobal=false;if(cardScanEnabled[i])cardScanTimers[i]=setTimeout(()=>{cardScanTimers[i]=null;scanCardFeed(i)},2400)}
+}>{cardScanTimers[i]=null;scanCardFeed(i)},1800);return}
  if(cardOcrBusyGlobal){cardScanTimers[i]=setTimeout(()=>{cardScanTimers[i]=null;scanCardFeed(i)},900);return}
  cardScanBusy[i]=true;cardOcrBusyGlobal=true;
  try{
