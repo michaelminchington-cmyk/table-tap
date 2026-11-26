@@ -1909,7 +1909,7 @@ async function scanCardFeed(i,clickPoint){
  try{
   const cv=await loadCardCv(),crops=detectCardTitleCrops(video,cv),lines=[],debugRows=[];
   const detector=crops.detector||{width:0,height:0,scale:0,rawCandidates:0,uniqueCandidates:crops.length};
-  const feedRect=document.getElementById('feed'+i).getBoundingClientRect(),px=clickPoint.x/Math.max(1,feedRect.width)*detector.width,py=clickPoint.y/Math.max(1,feedRect.height)*detector.height;
+  const feedElement=document.getElementById('feed'+i),imageRect=ttFeedImageRect(feedElement,i),px=(clickPoint.x-imageRect.left)/Math.max(1,imageRect.width)*detector.width,py=(clickPoint.y-imageRect.top)/Math.max(1,imageRect.height)*detector.height;
   const containing=crops.filter(c=>px>=c.box.x&&px<=c.box.x+c.box.w&&py>=c.box.y&&py<=c.box.y+c.box.h);
   let targetCrop=containing.sort((a,b)=>b.score-a.score)[0];
   if(!targetCrop&&crops.length){targetCrop=crops.map(c=>({c,d:Math.hypot(Math.max(c.box.x-px,0,px-(c.box.x+c.box.w)),Math.max(c.box.y-py,0,py-(c.box.y+c.box.h)))})).sort((a,b)=>a.d-b.d)[0]?.c; if(targetCrop){const d=Math.hypot(Math.max(targetCrop.box.x-px,0,px-(targetCrop.box.x+targetCrop.box.w)),Math.max(targetCrop.box.y-py,0,py-(targetCrop.box.y+targetCrop.box.h)));if(d>Math.max(targetCrop.box.w,targetCrop.box.h)*.38)targetCrop=null}}
