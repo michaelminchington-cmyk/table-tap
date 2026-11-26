@@ -849,6 +849,9 @@ textarea.field{resize:vertical}.player.commander-white{border:4px solid #fff0bd}
 .spectator-join-prompt{margin-top:12px;padding:11px;border:1px solid #647b9a;border-radius:9px;background:#1b2b40}
 .spectator-join-copy{font-size:12px;line-height:1.4;color:#e3ebf7;margin-bottom:9px}
 .spectator-join-button{width:100%;font-size:12px;padding:9px 10px}
+#endRoom{width:100%;margin-top:7px;background:#7f252c!important;border:1px solid #b94a52!important;color:#fff!important;font-weight:700;text-align:center}
+#endRoom:hover{background:#a52d36!important;border-color:#e06a70!important}
+#endRoom[hidden]{display:none!important}
 /* Room view: remove the old toolbar and give the player grid the recovered height. */
 #liveTableContent{width:100%;min-width:0}
 #playerGrid.players.online-room{
@@ -879,7 +882,7 @@ textarea.field{resize:vertical}.player.commander-white{border:4px solid #fff0bd}
 <div class="app">
 <aside class="sidebar"><div class="brand"><img class="brand-logo" src="/table-tap-logo.png" alt="Table Tap"></div><div class="nav">
 <button class="active" data-page="home">⌂ &nbsp; Dashboard</button><button data-page="cards">▤ &nbsp; Card library</button><button data-page="rules">§ &nbsp; Rules reference</button><button data-page="tournament">♜ &nbsp; Leagues</button><button id="tableNameNav" class="table-name-nav hidden" data-page="room"><span class="eyebrow">Live table</span><strong id="sidebarTableName">Your table</strong><small>Table code · <span id="sidebarTableCode">MT-4821</span></small></button>
-</div><div id="tableSidebar" class="table-sidebar hidden"><div class="table-tools"><div class="side-popover-title">Table Tools</div><div class="side-tool"><button class="side-tool-trigger" type="button" data-layout="grid" id="gridViewButton">▦ &nbsp; Grid view</button></div><div class="side-tool"><button class="side-tool-trigger" type="button" data-layout="focus" id="focusViewButton">▣ &nbsp; Focus view</button></div><div class="side-tool"><button class="side-tool-trigger" type="button">▦ &nbsp; Counter tray</button><div class="side-popover counter-popover"><div class="side-popover-title">Counter tray</div><div class="muted small">Drag a counter onto any player’s camera feed.</div><div class="tray" id="counterTray"></div></div></div><div class="side-tool"><button class="side-tool-trigger" type="button">↕ &nbsp; Turn order</button><div class="side-popover"><div class="side-popover-title">Turn order</div><div class="muted small">Drag players to change the order.</div><div id="turnOrderList" class="turn-order-list side-turn-order"></div></div></div><div class="side-tool"><button class="side-tool-trigger" type="button">✍ &nbsp; Contracts</button><div class="side-popover contracts-popover"><div class="side-popover-title">Current contracts</div><button class="primary side-propose" onclick="page('contracts')">＋ Propose a deal</button><div id="roomContracts" class="muted small">No active contracts.</div></div></div><button id="copyCode" class="side-tool-trigger">Copy invite code</button><button class="side-tool-trigger ghost" id="leaveRoom">Leave table</button></div><div id="spectatorPanel" class="spectator-panel hidden"><div class="side-popover-title">Spectators <span id="spectatorCount">0</span></div><div id="spectatorNames" class="spectator-names"></div><div id="spectatorJoinPrompt" class="spectator-join-prompt hidden"><div class="spectator-join-copy">A seat is now available at this table.</div><button id="spectatorJoinButton" class="primary spectator-join-button" onclick="ttAcceptOpenSeat()">Ask to join table</button></div></div></div><div class="sidefoot">COMMUNITY EDITION · EARLY BUILD<br><br>Guest session · This browser</div></aside>
+</div><div id="tableSidebar" class="table-sidebar hidden"><div class="table-tools"><div class="side-popover-title">Table Tools</div><div class="side-tool"><button class="side-tool-trigger" type="button" data-layout="grid" id="gridViewButton">▦ &nbsp; Grid view</button></div><div class="side-tool"><button class="side-tool-trigger" type="button" data-layout="focus" id="focusViewButton">▣ &nbsp; Focus view</button></div><div class="side-tool"><button class="side-tool-trigger" type="button">▦ &nbsp; Counter tray</button><div class="side-popover counter-popover"><div class="side-popover-title">Counter tray</div><div class="muted small">Drag a counter onto any player’s camera feed.</div><div class="tray" id="counterTray"></div></div></div><div class="side-tool"><button class="side-tool-trigger" type="button">↕ &nbsp; Turn order</button><div class="side-popover"><div class="side-popover-title">Turn order</div><div class="muted small">Drag players to change the order.</div><div id="turnOrderList" class="turn-order-list side-turn-order"></div></div></div><div class="side-tool"><button class="side-tool-trigger" type="button">✍ &nbsp; Contracts</button><div class="side-popover contracts-popover"><div class="side-popover-title">Current contracts</div><button class="primary side-propose" onclick="page('contracts')">＋ Propose a deal</button><div id="roomContracts" class="muted small">No active contracts.</div></div></div><button id="copyCode" class="side-tool-trigger">Copy invite code</button><button class="side-tool-trigger ghost" id="leaveRoom">Leave table</button><button class="side-tool-trigger" id="endRoom" type="button" hidden>End current session</button></div><div id="spectatorPanel" class="spectator-panel hidden"><div class="side-popover-title">Spectators <span id="spectatorCount">0</span></div><div id="spectatorNames" class="spectator-names"></div><div id="spectatorJoinPrompt" class="spectator-join-prompt hidden"><div class="spectator-join-copy">A seat is now available at this table.</div><button id="spectatorJoinButton" class="primary spectator-join-button" onclick="ttAcceptOpenSeat()">Ask to join table</button></div></div></div><div class="sidefoot">COMMUNITY EDITION · EARLY BUILD<br><br>Guest session · This browser</div></aside>
 <main class="main">
 <section id="home" class="page">
 <div class="top"><div><div class="eyebrow">Welcome to your table</div><div class="h1">Commander, together.</div><div class="muted">Create a table, invite your pod and get playing.</div></div><span class="pill">● Guest mode</span></div>
@@ -981,7 +984,8 @@ renderPlayers();cards=[...sampleCards];renderCards();renderContractOptions();ren
 demoCommanders.forEach(async(c,i)=>{try{let d=await scryfallFetch('https://api.scryfall.com/cards/named?exact='+encodeURIComponent(c.name));players[i].commanderSlots[0]={name:d.name,image:d.image_uris?.art_crop||d.image_uris?.normal||d.card_faces?.[0]?.image_uris?.art_crop||'',identity:(d.color_identity||[]).join(''),text:d.oracle_text||'',type:d.type_line||''};updateCommanderIdentity(i);renderPlayers()}catch(e){}});};
 $('joinRoom').onclick=()=>{let c=$('joinCode').value.trim();if(!c){toast('Enter a room code first');return}code=c;$('sidebarTableCode').textContent=code;makePlayers([$('joinName').value||'Guest']);renderContractOptions();renderContracts();page('room');toast('Local preview joined. Multi-device rooms need hosted services.')};
 $('copyCode').onclick=()=>{navigator.clipboard?.writeText(code).then(()=>toast('Room code copied')).catch(()=>toast('Room code: '+code))};
-$('leaveRoom').onclick=async()=>{try{if(ttRoomId&&ttSupabase)await ttSupabase.rpc('leave_table_tap_room',{target_room:ttRoomId})}catch(e){toast('Could not leave table cleanly: '+(e.message||e))}ttStopRoomHeartbeat();localStorage.removeItem('tableTapRoomSession');if(ttChannel){ttSupabase.removeChannel(ttChannel);ttChannel=null}ttRoomId=null;ttIsSpectator=false;ttSpectators=[];players=[];page('home')};
+$('leaveRoom').onclick=async()=>{try{if(ttRoomId&&ttSupabase)await ttSupabase.rpc('leave_table_tap_room',{target_room:ttRoomId})}catch(e){toast('Could not leave table cleanly: '+(e.message||e))}ttStopRoomHeartbeat();localStorage.removeItem('tableTapRoomSession');if(ttChannel){ttSupabase.removeChannel(ttChannel);ttChannel=null}ttRoomId=null;ttIsSpectator=false;ttIsRoomCreator=false;$('endRoom').hidden=true;ttSpectators=[];players=[];page('home')};
+$('endRoom').onclick=async()=>{if(!ttIsRoomCreator||!ttRoomId||!ttSupabase)return;if(!confirm('End this session for everyone? All players and spectators will be returned to the dashboard.'))return;const button=$('endRoom');button.disabled=true;button.textContent='Ending session…';try{const {error}=await ttSupabase.rpc('end_table_tap_room',{target_room:ttRoomId});if(error)throw error;ttHandleRoomClosed({message:'You ended the session'});}catch(e){toast('Could not end session: '+(e.message||e));}finally{button.disabled=false;button.textContent='End current session'}};
 document.addEventListener('keydown',e=>{if(e.code!=='Space'||e.repeat||e.ctrlKey||e.altKey||e.metaKey)return;const t=e.target;if(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))return;if(!document.getElementById('room')?.classList.contains('hidden')){e.preventDefault();advanceTurn()}});
 
 $('manualAdd').onclick=()=>{let name=prompt('Card name to identify:');if(!name)return;let c={id:Date.now(),name,type:'Card · manually identified',text:'Card details can be retrieved from the card library.',owner:players[active]?.name||'You',counters:{}};cards.push(c);renderCards();toast('Card mapped. Search the library for full details.')};
@@ -1043,7 +1047,7 @@ function restoreCustom(){try{let o=JSON.parse(localStorage.getItem('tabletap_cus
 /* Table Tap shared-room sync */
 const TT_SUPABASE_URL='https://qsynaycoohhsgithytnx.supabase.co';
 const TT_SUPABASE_KEY='sb_publishable_LQucZxpTbuyuzZjmjyTxuA_6HL8wLK-';
-let ttSupabase=null,ttRoomId=null,ttChannel=null,ttApplying=false,ttSyncTimer=null,ttUserId=null,ttHeartbeatTimer=null,ttPollingTimer=null,ttLastEventId=0,ttPollingBusy=false;
+let ttSupabase=null,ttRoomId=null,ttChannel=null,ttApplying=false,ttSyncTimer=null,ttUserId=null,ttHeartbeatTimer=null,ttPollingTimer=null,ttLastEventId=0,ttPollingBusy=false,ttIsRoomCreator=false;
 let ttSeatCount=4;
 async function ttConnect(){
  if(!window.supabase?.createClient)throw new Error('Supabase client failed to load. Refresh and try again.');
@@ -1067,6 +1071,13 @@ function ttStartRoomHeartbeat(roomId){
  ttHeartbeatTimer=setInterval(()=>ttTouchRoom(roomId),30000);
 }
 function ttStopRoomHeartbeat(){if(ttHeartbeatTimer){clearInterval(ttHeartbeatTimer);ttHeartbeatTimer=null}if(ttPollingTimer){clearInterval(ttPollingTimer);ttPollingTimer=null}}
+function ttHandleRoomClosed(payload){
+ if(!ttRoomId)return;
+ ttStopRoomHeartbeat();if(ttChannel&&ttSupabase){ttSupabase.removeChannel(ttChannel);ttChannel=null}
+ Object.values(ttPeers).forEach(peer=>{try{peer.close()}catch(e){}});ttPeers={};ttRemoteStreams={};ttPendingIce={};
+ if(localStream){localStream.getTracks().forEach(track=>track.stop());localStream=null}
+ localStorage.removeItem('tableTapRoomSession');ttRoomId=null;ttIsSpectator=false;ttIsRoomCreator=false;$('endRoom').hidden=true;ttSpectators=[];players=[];page('home');toast(payload?.message||'The room has been closed by its creator');
+}
 async function ttPollRoomEvents(roomId){
  if(!ttSupabase||!roomId||ttPollingBusy)return;ttPollingBusy=true;
  try{
@@ -1076,6 +1087,7 @@ async function ttPollRoomEvents(roomId){
    ttLastEventId=Math.max(ttLastEventId,Number(event.id)||0);
    if(event.event_type==='game.snapshot')ttApply(event.payload);
    else if(event.event_type==='game.roster')ttApplyRoster(event.payload);
+   else if(event.event_type==='game.room_closed')ttHandleRoomClosed(event.payload);
    else if(event.event_type==='rtc.signal')ttHandleRtc(event.payload);
   }
  }catch(e){console.warn('Table Tap backup room sync:',e.message||e)}
@@ -1188,7 +1200,7 @@ async function ttSubscribe(roomId){
   ttChannel=ttSupabase.channel('table-tap-room-'+roomId)
    .on('postgres_changes',{event:'INSERT',schema:'public',table:'room_events',filter:'room_id=eq.'+roomId},evt=>{
     ttLastEventId=Math.max(ttLastEventId,Number(evt.new?.id)||0);
-    if(evt.new?.event_type==='game.snapshot')ttApply(evt.new.payload);else if(evt.new?.event_type==='game.roster')ttApplyRoster(evt.new.payload);else if(evt.new?.event_type==='rtc.signal')ttHandleRtc(evt.new.payload);
+    if(evt.new?.event_type==='game.snapshot')ttApply(evt.new.payload);else if(evt.new?.event_type==='game.roster')ttApplyRoster(evt.new.payload);else if(evt.new?.event_type==='game.room_closed')ttHandleRoomClosed(evt.new.payload);else if(evt.new?.event_type==='rtc.signal')ttHandleRtc(evt.new.payload);
    })
    .subscribe(status=>{
     if(status==='SUBSCRIBED'){if(ttPollingTimer){clearInterval(ttPollingTimer);ttPollingTimer=null}toast('Live multiplayer connected');ttSendRtc('*',{type:'hello'});if(localStream)ttSendRtc('*',{type:'camera-ready'});finish()}
@@ -1198,7 +1210,7 @@ async function ttSubscribe(roomId){
  const {data:rosterData,error:rosterError}=await ttSupabase.rpc('get_table_tap_room_roster',{target_room:roomId});if(!rosterError&&rosterData)ttApplyRoster(rosterData);
 }
 async function ttCreateRoom(roomCode,hostName,seatCount=4,roomName='Untitled table'){
- const sb=await ttConnect();ttSeatCount=Math.max(2,Math.min(6,Number(seatCount)||4));tableName=(roomName||'').trim()||'Untitled table';
+ const sb=await ttConnect();ttIsRoomCreator=true;$('endRoom').hidden=false;ttSeatCount=Math.max(2,Math.min(6,Number(seatCount)||4));tableName=(roomName||'').trim()||'Untitled table';
  $('sidebarTableName').textContent=tableName;$('sidebarTableCode').textContent=roomCode;$('tableSidebar').classList.remove('hidden');
  const {data:roomId,error}=await sb.rpc('create_table_tap_room_with_seats',{room_code:roomCode,requested_seats:ttSeatCount,host_display_name:hostName});if(error)throw error;
  code=roomCode;$('sidebarTableCode').textContent=code;makePlayers([hostName]);players[0].feed='local';players[0].ownerId=ttUserId;players[0].seatIndex=0;
@@ -1209,7 +1221,7 @@ async function ttCreateRoom(roomCode,hostName,seatCount=4,roomName='Untitled tab
  renderPlayers();renderTurn();renderContractOptions();renderContracts();page('room');
 }
 async function ttJoinRoom(roomCode,displayName){
- const sb=await ttConnect();const joiningName=(displayName||'Guest').trim()||'Guest';
+ ttIsRoomCreator=false;$('endRoom').hidden=true;const sb=await ttConnect();const joiningName=(displayName||'Guest').trim()||'Guest';
  const {data:claim,error}=await sb.rpc('claim_table_tap_room_seat',{room_code:roomCode,requested_name:joiningName});if(error)throw error;
  code=roomCode;$('sidebarTableCode').textContent=code;players=[];ttSpectators=[];ttIsSpectator=false;
  await ttSubscribe(claim.room_id);if(claim.roster)ttApplyRoster(claim.roster);
