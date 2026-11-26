@@ -1941,8 +1941,22 @@ async function scanCardFeed(i){
    const line=lines[li],ocrCorpus=line.text;
    const tokens=[...new Set(normaliseCardText(ocrCorpus).split(' ').filter(w=>w.length>=4&&!['this','that','with','from','your','when','then','they','have','each','target','creature','instant','sorcery','artifact','enchantment','legendary','battlefield','graveyard','player','opponent','permanent','card','mana','cost','until','whenever','return','draw','life','flying','trample','first','strike','tapped','untap','search','library','cast','spell','damage','control','choose'].includes(w)))];
    const candidateMap=new Map();
-   for(const phrase of line.reads.filter(x=>x.mode==='title'||x.mode==='6').map(x=>x.text).filter(x=>x&&x!=='(no text returned)'&&x.length>=4).slice(0,5)){
-    try{const c=await scryfallFetch('https://api.scryfall.com/cards/named?fuzzy='+encodeURIComponent(phrase));candidateMap.set(c.id,c)}catch(e){matchDiagnostics.push({source:'fuzzy crop '+(li+1),ocr:phrase,error:e.message||'No match'})}
+   const namePhrases=[];
+   for(const read of line.reads.filter(x=>x.mode==='title'||x.mode==='6'||x.mode==='11')){
+    const raw=normaliseCardText(read.text).split(' ').filter(w=>w.length>=2);
+    if(!raw.length)continue;
+    if(read.mode==='title'&&raw.length<=7)namePhrases.push(raw.join(' '));
+    const head=raw.slice(0,11);
+    for(const size of [4,3,2]){
+     for(let start=0;start+size<=head.length;start++){
+      const phrase=head.slice(start,start+size).join(' ');
+      if(phrase.length>=7)namePhrases.push(phrase);
+     }
+    }
+   }
+   const uniquePhrases=[...new Set(namePhrases)].slice(0,12);
+   for(const phrase of uniquePhrases){
+    try{const c=await scryfallFetch('https://api.scryfall.com/cards/named?fuzzy='+encodeURIComponent(phrase));candidateMap.set(c.id,c);matchDiagnostics.push({source:'name phrase crop '+(li+1),ocr:phrase,matched:c.name})}catch(e){matchDiagnostics.push({source:'name phrase crop '+(li+1),ocr:phrase,error:e.message||'No match'})}
    }
    for(const chunk of [tokens.slice(0,5),tokens.slice(5,10)]){
     if(chunk.length<2)continue;
