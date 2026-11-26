@@ -1999,7 +1999,7 @@ async function scanCardFeed(i,clickPoint){
    const line=lines[li],ocrCorpus=line.text;
    const tokens=[...new Set(normaliseCardText(ocrCorpus).split(' ').filter(w=>w.length>=4&&!['this','that','with','from','your','when','then','they','have','each','target','creature','instant','sorcery','artifact','enchantment','legendary','battlefield','graveyard','player','opponent','permanent','card','mana','cost','until','whenever','return','draw','life','flying','trample','first','strike','tapped','untap','search','library','cast','spell','damage','control','choose'].includes(w)))];
    const candidateMap=new Map();
-   const titleReads=line.reads.filter(x=>x.mode==='title'&&x.text&&x.text!=='(no text returned)');
+   var titleReads=line.reads.filter(x=>x.mode==='title'&&x.text&&x.text!=='(no text returned)');
    cardScanDiag(i,'12 · Building Scryfall candidates','Title OCR passes: '+titleReads.length+' · reads '+titleReads.map(r=>r.orientation+': '+r.text).join(' | '));
    const titleEvidence=[];
    const titlePhraseMap=new Map(),titleWordMap=new Map();
@@ -2059,8 +2059,8 @@ async function scanCardFeed(i,clickPoint){
    console.debug('Table Tap card diagnostics',{player:i,cameraWidth:video.videoWidth,cameraHeight:video.videoHeight,detector,cropCount:crops.length,ocr:rawSummary,matches:matchDiagnostics});
   }
  }catch(e){
-  cardScanDiag(i,'ERROR · Recognition stopped',e.message||'Unknown error');
-  console.warn('Table Tap card recognition:',e);
+  cardScanDiag(i,'ERROR · Recognition stopped',(e&&e.stack)||((e&&e.message)||'Unknown error'));
+  console.error('Table Tap card recognition failed:',e);
  }finally{
   cardScanBusy[i]=false;cardOcrBusyGlobal=false;
   hideCardScanProgress(i);
