@@ -1962,20 +1962,37 @@ async function scanCardFeed(i){
    const line=lines[li],ocrCorpus=line.text;
    const tokens=[...new Set(normaliseCardText(ocrCorpus).split(' ').filter(w=>w.length>=4&&!['this','that','with','from','your','when','then','they','have','each','target','creature','instant','sorcery','artifact','enchantment','legendary','battlefield','graveyard','player','opponent','permanent','card','mana','cost','until','whenever','return','draw','life','flying','trample','first','strike','tapped','untap','search','library','cast','spell','damage','control','choose'].includes(w)))];
    const candidateMap=new Map(),englishWords=await loadCardEnglishWords();
-   const validatedPhrases=cardValidatedSearchPhrases(line.reads.filter(x=>x.mode==='title'),englishWords);
-   matchDiagnostics.push({source:'word checkpoint crop '+(li+1),ocr:validatedPhrases.map(x=>x.phrase).join(' · ')||'No recognised English word sequences',matched:validatedPhrases.length+' validated phrases'});
-   for(const item of validatedPhrases){
-    try{const c=await scryfallFetch('https://api.scryfall.com/cards/named?fuzzy='+encodeURIComponent(item.phrase));candidateMap.set(c.id,c);matchDiagnostics.push({source:'validated phrase '+(li+1),ocr:item.phrase,matched:c.name})}catch(e){matchDiagnostics.push({source:'validated phrase '+(li+1),ocr:item.phrase,error:e.message||'No match'})}
+   const titleReads=line.reads.filter(x=>x.mode==='title'&&x.text&&x.text!=='(no text returned)');
+   const titleEvidence=[];
+   for(const read of titleReads){
+    const validWords=normaliseCardText(read.text).split(' ').filter(w=>/^[a-z]{3,}$/.test(w)&&englishWords.has(w));
+    const phrases=cardValidatedSearchPhrases([read],englishWords).slice(0,3);
+    titleEvidence.push({orientation:read.orientation,mode:read.titleMode,text:read.text,words:validWords,phrases:phrases.map(p=>p.phrase),confidence:read.confidence});
+    for(const item of phrases){
+     try{const c=await scryfallFetch('https://api.scryfall.com/cards/named?fuzzy='+encodeURIComponent(item.phrase));candidateMap.set(c.id,c);matchDiagnostics.push({source:'title '+read.orientation+' phrase',ocr:item.phrase,matched:c.name})}catch(e){matchDiagnostics.push({source:'title '+read.orientation+' phrase',ocr:item.phrase,error:e.message||'No match'})}
+    }
+    for(const word of [...new Set(validWords)].slice(0,2)){
+     try{const data=await scryfallFetch('https://api.scryfall.com/cards/search?q='+encodeURIComponent('name:'+word)+'&unique=cards&order=relevance');(data.data||[]).slice(0,30).forEach(c=>candidateMap.set(c.id,c));matchDiagnostics.push({source:'title '+read.orientation+' word',ocr:word,matched:(data.data||[]).length+' candidates'})}catch(e){matchDiagnostics.push({source:'title '+read.orientation+' word',ocr:word,error:e.message||'No candidates'})}
+    }
    }
-   const stopWords=new Set('about above after again against all also another any are around because been before being between both card cards could creature creatures damage each first from have into its just more most other over player players target that their them there these they this those through until when where which while with your'.split(' '));
-   const singleWords=[...new Set(line.reads.filter(x=>x.mode==='title').flatMap(x=>normaliseCardText(x.text).split(' ')).filter(w=>w.length>=4&&/^[a-z]+$/.test(w)&&englishWords.has(w)&&!stopWords.has(w)))].slice(0,6);
-   for(const word of singleWords){
-    try{const data=await scryfallFetch('https://api.scryfall.com/cards/search?q='+encodeURIComponent('name:'+word)+'&unique=cards&order=relevance');(data.data||[]).slice(0,40).forEach(c=>candidateMap.set(c.id,c));matchDiagnostics.push({source:'single word '+(li+1),ocr:word,matched:(data.data||[]).length+' candidates'})}catch(e){matchDiagnostics.push({source:'single word '+(li+1),ocr:word,error:e.message||'No candidates'})}
-   }
+   let bestTitleMatch=null;
    for(const c of candidateMap.values()){
-    const match=cardTextMatch(ocrCorpus,c),nameScore=match.nameScore,evidenceScore=match.evidenceScore,score=nameScore*.62+evidenceScore*.38;
-    matchDiagnostics.push({source:'ranked crop '+(li+1),ocr:'name '+Math.round(nameScore*100)+'% · text '+Math.round(evidenceScore*100)+'% · '+match.evidence,matched:c.name,score});
-    if(score>cropBestScore&&score>=.22){cropBestScore=score;cropBest={name:c.name,type:c.type_line||'Card',text:c.oracle_text||c.card_faces?.map(f=>f.oracle_text||'').join(' // ')||'',image:cardImage(c,'normal')||cardImage(c,'small'),score,evidence:'Name '+Math.round(nameScore*100)+'% · card text '+Math.round(evidenceScore*100)+'% · '+match.evidence,owner:players[i]?.name||'Unknown',scryfallId:c.id,sim:nameScore,cropIndex:li}}
+    let nameScore=0,winningRead=null;
+    for(const read of titleReads){
+     const score=cardNameLineScore(read.text,c.name);
+     const edit=cardEditSimilarity(read.text,c.name);
+     const combinedScore=Math.max(score,edit*.85);
+     if(combinedScore>nameScore){nameScore=combinedScore;winningRead=read}
+    }
+    const score=nameScore;
+    matchDiagnostics.push({source:'title-ranked crop '+(li+1),ocr:'title name '+Math.round(nameScore*100)+'%',matched:c.name,score});
+    if(score>cropBestScore&&score>=.42){cropBestScore=score;bestTitleMatch=winningRead;cropBest={name:c.name,type:c.type_line||'Card',text:c.oracle_text||c.card_faces?.map(f=>f.oracle_text||'').join(' // ')||'',image:cardImage(c,'normal')||cardImage(c,'small'),score,evidence:'Title match '+Math.round(nameScore*100)+'% · orientation '+(winningRead?.orientation||'unknown'),owner:players[i]?.name||'Unknown',scryfallId:c.id,sim:nameScore,cropIndex:li,orientation:winningRead?.orientation||'unknown',titleText:winningRead?.text||''}}
+   }
+   const debugRow=debugRows[li];
+   if(debugRow&&bestTitleMatch){
+    debugRow.chosenOrientation=bestTitleMatch.orientation;
+    debugRow.thumb=bestTitleMatch.canvas?.toDataURL('image/jpeg',.86)||debugRow.thumb;
+    debugRow.cardThumb=bestTitleMatch.orientedCanvas?.toDataURL('image/jpeg',.82)||debugRow.cardThumb;
    }
    if(cropBest&&!matches.some(x=>x.scryfallId===cropBest.scryfallId)&&!cards.some(x=>x.owner===cropBest.owner&&x.name===cropBest.name))matches.push(cropBest);
   }
