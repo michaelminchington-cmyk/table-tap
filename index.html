@@ -1793,20 +1793,22 @@ function cardEditSimilarity(a,b){
 let cardCvPromise=null;
 function loadCardCv(){
  if(cardCvPromise)return cardCvPromise;
- cardCvPromise=new Promise((resolve,reject)=>{
-  let settled=false,timeout=null,pollTimer=null;
-  const finish=(err)=>{if(settled)return;settled=true;clearTimeout(timeout);clearTimeout(pollTimer);if(err){cardCvPromise=null;reject(err)}else resolve(window.cv)};
-  const poll=()=>{if(window.cv&&window.cv.Mat&&window.cv.findContours){finish();return}pollTimer=setTimeout(poll,150)};
-  if(window.cv&&window.cv.Mat){finish();return}
-  if(!window.cardCvScript){
-   window.cardCvScript=new Promise((ok,bad)=>{
-    const script=document.createElement('script');script.async=true;script.src='https://docs.opencv.org/4.x/opencv.js';
-    script.onload=()=>ok();script.onerror=()=>bad(new Error('Could not download the OpenCV card detector'));document.head.appendChild(script);
+ cardCvPromise=(async()=>{
+  const mod=await import('https://cdn.jsdelivr.net/npm/@techstark/opencv-js@5.0.0-release.1/+esm');
+  let cvModule=mod.default||mod;
+  let cv;
+  if(cvModule&&typeof cvModule.then==='function'){cv=await cvModule}
+  else if(cvModule&&cvModule.Mat){cv=cvModule}
+  else{
+   await new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>reject(new Error('OpenCV WebAssembly initialisation timed out')),60000);
+    cvModule.onRuntimeInitialized=()=>{clearTimeout(timer);resolve()};
    });
+   cv=cvModule;
   }
-  timeout=setTimeout(()=>finish(new Error('Card detector took too long to initialise. Check whether docs.opencv.org is blocked.')),30000);
-  window.cardCvScript.then(()=>poll(),finish);
- });
+  if(!cv||!cv.Mat||!cv.findContours)throw new Error('OpenCV loaded but its card-detection functions are unavailable');
+  return cv;
+ })().catch(err=>{cardCvPromise=null;throw err});
  return cardCvPromise;
 }
 function cardQuadOrder(points){
