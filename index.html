@@ -1907,7 +1907,7 @@ async function scanCardFeed(i,clickPoint){
  if(cardOcrBusyGlobal){hideCardScanProgress(i);toast('Recognition is busy — click the card again in a moment');return}
  cardScanBusy[i]=true;cardOcrBusyGlobal=true;
  try{
-  const cv=await loadCardCv(),crops=detectCardTitleCrops(video,cv),lines=[],debugRows=[];
+  const cv=await loadCardCv(),englishWords=await loadCardEnglishWords(),crops=detectCardTitleCrops(video,cv),lines=[],debugRows=[];
   const detector=crops.detector||{width:0,height:0,scale:0,rawCandidates:0,uniqueCandidates:crops.length};
   const feedElement=document.getElementById('feed'+i),imageRect=ttFeedImageRect(feedElement,i),px=(clickPoint.x-imageRect.left)/Math.max(1,imageRect.width)*detector.width,py=(clickPoint.y-imageRect.top)/Math.max(1,imageRect.height)*detector.height;
   const containing=crops.filter(c=>px>=c.box.x&&px<=c.box.x+c.box.w&&py>=c.box.y&&py<=c.box.y+c.box.h);
@@ -1920,9 +1920,9 @@ async function scanCardFeed(i,clickPoint){
     const item=focusedCrops[ci],reads=[],orientations=[
      {name:'normal',rotate:0,mirror:false},
      {name:'upside down',rotate:180,mirror:false},
-     {name:'mirrored',rotate:0,mirror:true},
-     {name:'upside down + mirrored',rotate:180,mirror:true}
+     {name:'mirrored',rotate:0,mirror:true}
     ];
+    // Read only the title strip. Stop as soon as OCR returns credible dictionary words.
     for(const orientation of orientations){
      const oriented=document.createElement('canvas');oriented.width=840;oriented.height=1176;
      const oc=oriented.getContext('2d');oc.save();oc.translate(420,588);
@@ -1934,7 +1934,10 @@ async function scanCardFeed(i,clickPoint){
      tc.drawImage(oriented,0,0,840,112,0,0,1440,180);
      await worker.setParameters({tessedit_pageseg_mode:'7',preserve_interword_spaces:'1',tessedit_char_whitelist:"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz ,'-"});
      const tr=await worker.recognize(title),tt=String(tr.data&&tr.data.text||'').replace(/\\s+/g,' ').trim();
-     reads.push({text:tt||'(no text returned)',confidence:Number(tr.data&&tr.data.confidence)||0,mode:'title',orientation:orientation.name,titleMode:'7',canvas:title,orientedCanvas:oriented});
+     const read={text:tt||'(no text returned)',confidence:Number(tr.data&&tr.data.confidence)||0,mode:'title',orientation:orientation.name,titleMode:'7',canvas:title,orientedCanvas:oriented};
+     reads.push(read);
+     const realWords=normaliseCardText(tt).split(' ').filter(w=>w.length>=4&&englishWords.has(w));
+     if(realWords.length>=1)break;
     }
     const orientationRanks=orientations.map(o=>{
      const titleRead=reads.filter(r=>r.mode==='title'&&r.orientation===o.name).sort((a,b)=>(b.confidence+(normaliseCardText(b.text).split(' ').filter(w=>w.length>=3).length*8))-(a.confidence+(normaliseCardText(a.text).split(' ').filter(w=>w.length>=3).length*8)))[0]||{text:'',confidence:0};
@@ -1964,7 +1967,7 @@ async function scanCardFeed(i,clickPoint){
    let cropBest=null,cropBestScore=0;
    const line=lines[li],ocrCorpus=line.text;
    const tokens=[...new Set(normaliseCardText(ocrCorpus).split(' ').filter(w=>w.length>=4&&!['this','that','with','from','your','when','then','they','have','each','target','creature','instant','sorcery','artifact','enchantment','legendary','battlefield','graveyard','player','opponent','permanent','card','mana','cost','until','whenever','return','draw','life','flying','trample','first','strike','tapped','untap','search','library','cast','spell','damage','control','choose'].includes(w)))];
-   const candidateMap=new Map(),englishWords=await loadCardEnglishWords();
+   const candidateMap=new Map();
    const titleReads=line.reads.filter(x=>x.mode==='title'&&x.text&&x.text!=='(no text returned)');
    const titleEvidence=[];
    const titlePhraseMap=new Map(),titleWordMap=new Map();
