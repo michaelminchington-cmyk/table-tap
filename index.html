@@ -2007,12 +2007,6 @@ async function scanCardFeed(i,clickPoint){
    const seenNames=new Set(),topMatches=[];
    for(const candidate of cropRanked){const key=candidate.name.toLowerCase();if(seenNames.has(key))continue;seenNames.add(key);topMatches.push(candidate);if(topMatches.length===2)break}
    matches.push(...topMatches);
-   const debugRow=debugRows[li];
-   if(debugRow&&bestTitleMatch){
-    debugRow.chosenOrientation=bestTitleMatch.orientation;
-    debugRow.thumb=bestTitleMatch.canvas?.toDataURL('image/jpeg',.86)||debugRow.thumb;
-    debugRow.cardThumb=bestTitleMatch.orientedCanvas?.toDataURL('image/jpeg',.82)||debugRow.cardThumb;
-   }
 
   }
   matches.sort((a,b)=>b.score-a.score);
