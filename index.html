@@ -1371,9 +1371,12 @@ textarea.field{resize:vertical}.player.commander-white{border:4px solid #fff0bd}
 .feed-token .battlefield-counter-art{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
 </style>
 <style id="dynamic-plus-minus-counter-values">.counter-art-wrap{position:relative;display:block;width:100%;height:100%}.counter-art-wrap .battlefield-counter-art{position:absolute;inset:0}.counter-value{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:0;background:transparent;color:#000;font-size:12px;font-weight:950;line-height:1.1;white-space:nowrap;text-shadow:none}.feed-token .counter-value{font-size:12px}</style><style id="tt-scan-diagnostics-style">
-.tt-scan-steps{display:flex;flex-direction:column;gap:5px;margin-top:8px;max-height:190px;overflow:auto}
-.tt-scan-step{display:grid;grid-template-columns:minmax(120px,auto) 1fr auto;gap:8px;align-items:start;padding:5px 7px;border:1px solid #34465c;border-radius:6px;background:#101d2c}
+.card-scan-overlay.card-scan-debug{max-height:46%;overflow:auto;overscroll-behavior:contain;z-index:28}
+.card-scan-overlay.card-scan-debug .card-scan-copy{max-height:none}
+.tt-scan-steps{display:flex;flex-direction:column;gap:5px;margin-top:8px;max-height:320px;overflow:auto;overscroll-behavior:contain}
+.tt-scan-step{display:grid;grid-template-columns:minmax(120px,auto) 1fr auto;gap:8px;align-items:start;padding:6px 7px;border:1px solid #34465c;border-radius:6px;background:#101d2c}
 .tt-scan-step b{font-size:10px;color:#f3d27a}.tt-scan-step small{font-size:10px;white-space:normal;overflow-wrap:anywhere;color:#d5dfec}.tt-scan-step em{font-size:9px;color:#8fa3bb;font-style:normal;white-space:nowrap}
+@media(max-width:700px){.tt-scan-step{grid-template-columns:1fr auto}.tt-scan-step small{grid-column:1/-1}}
 </style></head>
 <body>
 <div class="app">
@@ -1995,9 +1998,9 @@ async function scanCardFeed(i,clickPoint){
    let cropBest=null,cropBestScore=0;
    const line=lines[li],ocrCorpus=line.text;
    const tokens=[...new Set(normaliseCardText(ocrCorpus).split(' ').filter(w=>w.length>=4&&!['this','that','with','from','your','when','then','they','have','each','target','creature','instant','sorcery','artifact','enchantment','legendary','battlefield','graveyard','player','opponent','permanent','card','mana','cost','until','whenever','return','draw','life','flying','trample','first','strike','tapped','untap','search','library','cast','spell','damage','control','choose'].includes(w)))];
-   cardScanDiag(i,'12 · Building Scryfall candidates','Title OCR passes: '+titleReads.length+' · reads '+titleReads.map(r=>r.orientation+': '+r.text).join(' | '));
    const candidateMap=new Map();
    const titleReads=line.reads.filter(x=>x.mode==='title'&&x.text&&x.text!=='(no text returned)');
+   cardScanDiag(i,'12 · Building Scryfall candidates','Title OCR passes: '+titleReads.length+' · reads '+titleReads.map(r=>r.orientation+': '+r.text).join(' | '));
    const titleEvidence=[];
    const titlePhraseMap=new Map(),titleWordMap=new Map();
    for(const read of titleReads){
@@ -2058,7 +2061,6 @@ async function scanCardFeed(i,clickPoint){
  }catch(e){
   cardScanDiag(i,'ERROR · Recognition stopped',e.message||'Unknown error');
   console.warn('Table Tap card recognition:',e);
-  setCardScanOverlay(i,'<div class="card-scan-overlay" onpointerdown="event.stopPropagation()" onmousedown="event.stopPropagation()" onclick="event.stopPropagation()" id="cardScanOverlay'+i+'"><div class="card-scan-copy"><strong>Recognition issue</strong><small>'+esc(e.message||'Card detection failed')+'</small></div></div>');
  }finally{
   cardScanBusy[i]=false;cardOcrBusyGlobal=false;
   hideCardScanProgress(i);
