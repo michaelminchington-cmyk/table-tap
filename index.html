@@ -1895,19 +1895,34 @@ async function scanCardFeed(i){
   if(crops.length){
    const worker=await loadCardOcrWorker();
    for(let ci=0;ci<crops.length;ci++){
-    const item=crops[ci],reads=[];
-    for(const mode of ['7','13','11']){
-     await worker.setParameters({tessedit_pageseg_mode:mode,preserve_interword_spaces:'1'});
-     const result=await worker.recognize(item.canvas);
+    const item=crops[ci],reads=[],orientations=[
+     {name:'normal',rotate:0,mirror:false},
+     {name:'upside down',rotate:180,mirror:false},
+     {name:'mirrored',rotate:0,mirror:true},
+     {name:'upside down + mirrored',rotate:180,mirror:true}
+    ];
+    for(const orientation of orientations){
+     const oriented=document.createElement('canvas');oriented.width=420;oriented.height=588;
+     const oc=oriented.getContext('2d');oc.save();oc.translate(210,294);
+     if(orientation.rotate)oc.rotate(Math.PI);
+     if(orientation.mirror)oc.scale(-1,1);
+     oc.drawImage(item.cardCanvas,-210,-294,420,588);oc.restore();
+     const title=document.createElement('canvas');title.width=1260;title.height=210;
+     const tc=title.getContext('2d');tc.imageSmoothingEnabled=true;tc.imageSmoothingQuality='high';
+     tc.drawImage(oriented,10,12,400,66,0,0,1260,210);
+     const pixels=tc.getImageData(0,0,title.width,title.height),pd=pixels.data;
+     for(let n=0;n<pd.length;n+=4){const g=pd[n]*.299+pd[n+1]*.587+pd[n+2]*.114,v=Math.max(0,Math.min(255,(g-116)*1.65+138));pd[n]=pd[n+1]=pd[n+2]=v}
+     tc.putImageData(pixels,0,0);
+     await worker.setParameters({tessedit_pageseg_mode:'7',preserve_interword_spaces:'1'});
+     const result=await worker.recognize(title);
      const txt=String(result.data&&result.data.text||'').replace(/\s+/g,' ').trim();
-     const confidence=Number(result.data&&result.data.confidence)||0;
-     reads.push({text:txt||'(no text returned)',confidence,mode});
+     reads.push({text:txt||'(no text returned)',confidence:Number(result.data&&result.data.confidence)||0,mode:'7',orientation:orientation.name,canvas:title});
     }
     reads.sort((a,b)=>b.confidence-a.confidence);
     const bestRead=reads.find(x=>x.text!=='(no text returned)'&&x.text.length>=3);
     if(bestRead)lines.push(bestRead);
     let thumb='',cardThumb='';
-    try{thumb=item.canvas.toDataURL('image/jpeg',.86);cardThumb=item.cardCanvas.toDataURL('image/jpeg',.82)}catch(e){}
+    try{thumb=bestRead?.canvas.toDataURL('image/jpeg',.86)||'';cardThumb=item.cardCanvas.toDataURL('image/jpeg',.82)}catch(e){}
     debugRows.push({index:ci+1,thumb,cardThumb,reads,box:item.box,rectangularity:item.rectangularity});
    }
   }
