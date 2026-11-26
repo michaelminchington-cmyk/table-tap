@@ -1931,15 +1931,18 @@ async function scanCardFeed(i){
       const txt=String(result.data&&result.data.text||'').replace(/\s+/g,' ').trim();
       reads.push({text:txt||'(no text returned)',confidence:Number(result.data&&result.data.confidence)||0,mode,orientation:orientation.name});
      }
-     const title=document.createElement('canvas');title.width=1260;title.height=210;
+     const title=document.createElement('canvas');title.width=1440;title.height=180;
      const tc=title.getContext('2d');tc.imageSmoothingEnabled=true;tc.imageSmoothingQuality='high';
-     tc.drawImage(oriented,20,24,800,132,0,0,1260,210);
-     await worker.setParameters({tessedit_pageseg_mode:'7',preserve_interword_spaces:'1'});
-     const tr=await worker.recognize(title),tt=String(tr.data&&tr.data.text||'').replace(/\s+/g,' ').trim();
-     reads.push({text:tt||'(no text returned)',confidence:Number(tr.data&&tr.data.confidence)||0,mode:'title',orientation:orientation.name,canvas:title,orientedCanvas:oriented});
+     // Isolate the name bar: exclude the mana-cost area on the right and all artwork/rules text below.
+     tc.drawImage(oriented,24,34,650,82,0,0,1440,180);
+     for(const titleMode of ['7','13']){
+      await worker.setParameters({tessedit_pageseg_mode:titleMode,preserve_interword_spaces:'1',tessedit_char_whitelist:'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz ,\'-'});
+      const tr=await worker.recognize(title),tt=String(tr.data&&tr.data.text||'').replace(/\s+/g,' ').trim();
+      reads.push({text:tt||'(no text returned)',confidence:Number(tr.data&&tr.data.confidence)||0,mode:'title',orientation:orientation.name,titleMode,canvas:title,orientedCanvas:oriented});
+     }
     }
     const orientationRanks=orientations.map(o=>{
-     const titleRead=reads.find(r=>r.mode==='title'&&r.orientation===o.name)||{text:'',confidence:0};
+     const titleRead=reads.filter(r=>r.mode==='title'&&r.orientation===o.name).sort((a,b)=>(b.confidence+(normaliseCardText(b.text).split(' ').filter(w=>w.length>=3).length*8))-(a.confidence+(normaliseCardText(a.text).split(' ').filter(w=>w.length>=3).length*8)))[0]||{text:'',confidence:0};
      const raw=String(titleRead.text||'').toLowerCase(),alpha=(raw.match(/[a-z]{2,}/g)||[]),letters=(raw.match(/[a-z]/g)||[]).length;
      const ptLike=/^\\s*\\d+\\s*[\/|]\\s*\\d+\\s*$/.test(raw)||/\\b[0-9]{1,2}\\s*[\/|]\\s*[0-9]{1,2}\\b/.test(raw);
      const score=titleRead.confidence*.45+letters*2+alpha.length*9-(ptLike?90:0);
@@ -1959,13 +1962,13 @@ async function scanCardFeed(i){
    const line=lines[li],ocrCorpus=line.text;
    const tokens=[...new Set(normaliseCardText(ocrCorpus).split(' ').filter(w=>w.length>=4&&!['this','that','with','from','your','when','then','they','have','each','target','creature','instant','sorcery','artifact','enchantment','legendary','battlefield','graveyard','player','opponent','permanent','card','mana','cost','until','whenever','return','draw','life','flying','trample','first','strike','tapped','untap','search','library','cast','spell','damage','control','choose'].includes(w)))];
    const candidateMap=new Map(),englishWords=await loadCardEnglishWords();
-   const validatedPhrases=cardValidatedSearchPhrases(line.reads.filter(x=>x.mode==='title'||x.mode==='6'||x.mode==='11'),englishWords);
+   const validatedPhrases=cardValidatedSearchPhrases(line.reads.filter(x=>x.mode==='title'),englishWords);
    matchDiagnostics.push({source:'word checkpoint crop '+(li+1),ocr:validatedPhrases.map(x=>x.phrase).join(' · ')||'No recognised English word sequences',matched:validatedPhrases.length+' validated phrases'});
    for(const item of validatedPhrases){
     try{const c=await scryfallFetch('https://api.scryfall.com/cards/named?fuzzy='+encodeURIComponent(item.phrase));candidateMap.set(c.id,c);matchDiagnostics.push({source:'validated phrase '+(li+1),ocr:item.phrase,matched:c.name})}catch(e){matchDiagnostics.push({source:'validated phrase '+(li+1),ocr:item.phrase,error:e.message||'No match'})}
    }
    const stopWords=new Set('about above after again against all also another any are around because been before being between both card cards could creature creatures damage each first from have into its just more most other over player players target that their them there these they this those through until when where which while with your'.split(' '));
-   const singleWords=[...new Set(line.reads.filter(x=>x.mode==='title'||x.mode==='6'||x.mode==='11').flatMap(x=>normaliseCardText(x.text).split(' ')).filter(w=>w.length>=4&&/^[a-z]+$/.test(w)&&englishWords.has(w)&&!stopWords.has(w)))].slice(0,6);
+   const singleWords=[...new Set(line.reads.filter(x=>x.mode==='title').flatMap(x=>normaliseCardText(x.text).split(' ')).filter(w=>w.length>=4&&/^[a-z]+$/.test(w)&&englishWords.has(w)&&!stopWords.has(w)))].slice(0,6);
    for(const word of singleWords){
     try{const data=await scryfallFetch('https://api.scryfall.com/cards/search?q='+encodeURIComponent('name:'+word)+'&unique=cards&order=relevance');(data.data||[]).slice(0,40).forEach(c=>candidateMap.set(c.id,c));matchDiagnostics.push({source:'single word '+(li+1),ocr:word,matched:(data.data||[]).length+' candidates'})}catch(e){matchDiagnostics.push({source:'single word '+(li+1),ocr:word,error:e.message||'No candidates'})}
    }
