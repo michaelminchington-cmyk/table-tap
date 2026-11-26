@@ -1992,23 +1992,37 @@ async function scanCardFeed(i,clickPoint){
      {name:'upside down',rotate:180,mirror:false},
      {name:'mirrored',rotate:0,mirror:true}
     ];
-    // Read only the title strip. Stop as soon as OCR returns credible dictionary words.
+    // Test all three orientations and two image enhancements. Do not stop on a
+    // single accidental dictionary word: OCR often turns fragments into real words.
+    const enhanceOcr=(input,threshold)=>{
+     const out=document.createElement('canvas');out.width=input.width;out.height=input.height;
+     const ctx=out.getContext('2d',{willReadFrequently:true});ctx.drawImage(input,0,0);
+     const image=ctx.getImageData(0,0,out.width,out.height),d=image.data,hist=new Uint32Array(256);
+     for(let n=0;n<d.length;n+=4){const g=Math.max(0,Math.min(255,Math.round(d[n]*.299+d[n+1]*.587+d[n+2]*.114)));hist[g]++}
+     let lo=0,hi=255,total=d.length/4,acc=0;
+     for(let k=0;k<256;k++){acc+=hist[k];if(acc>total*.025){lo=k;break}}
+     acc=0;for(let k=255;k>=0;k--){acc+=hist[k];if(acc>total*.025){hi=k;break}}
+     const scale=255/Math.max(1,hi-lo);
+     for(let n=0;n<d.length;n+=4){const g=Math.max(0,Math.min(255,Math.round((d[n]*.299+d[n+1]*.587+d[n+2]*.114-lo)*scale)));const v=threshold?(g>145?255:0):g;d[n]=d[n+1]=d[n+2]=v;d[n+3]=255}
+     ctx.putImageData(image,0,0);return out;
+    };
     for(const orientation of orientations){
      const oriented=document.createElement('canvas');oriented.width=840;oriented.height=1176;
      const oc=oriented.getContext('2d');oc.save();oc.translate(420,588);
      if(orientation.rotate)oc.rotate(Math.PI);
      if(orientation.mirror)oc.scale(-1,1);
      oc.drawImage(item.cardCanvas,-420,-588,840,1176);oc.restore();
-     const title=document.createElement('canvas');title.width=1440;title.height=180;
-     const tc=title.getContext('2d');tc.imageSmoothingEnabled=true;tc.imageSmoothingQuality='high';
-     tc.drawImage(oriented,0,0,840,112,0,0,1440,180);
-     await worker.setParameters({tessedit_pageseg_mode:'7',preserve_interword_spaces:'1',tessedit_char_whitelist:"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz ,'-"});
-     const tr=await worker.recognize(title),tt=String(tr.data&&tr.data.text||'').replace(/\\s+/g,' ').trim();
-     const read={text:tt||'(no text returned)',confidence:Number(tr.data&&tr.data.confidence)||0,mode:'title',orientation:orientation.name,titleMode:'7',canvas:title,orientedCanvas:oriented};
-     reads.push(read);
-     const realWords=normaliseCardText(tt).split(' ').filter(w=>w.length>=4&&englishWords.has(w));
-     cardScanDiag(i,'10 · Title OCR · '+orientation.name,'Confidence '+Math.round(read.confidence)+'% · text: '+(tt||'(empty)')+' · dictionary words: '+(realWords.join(', ')||'none'));
-     if(realWords.length>=1){cardScanDiag(i,'11 · Title words found','Stopping orientation retries early · '+realWords.join(', '));break;}
+     const titleBase=document.createElement('canvas');titleBase.width=1680;titleBase.height=224;
+     const tbc=titleBase.getContext('2d');tbc.imageSmoothingEnabled=true;tbc.imageSmoothingQuality='high';
+     tbc.drawImage(oriented,0,0,840,112,0,0,1680,224);
+     const variants=[{name:'enhanced',canvas:enhanceOcr(titleBase,false)},{name:'threshold',canvas:enhanceOcr(titleBase,true)}];
+     for(const variant of variants){
+      await worker.setParameters({tessedit_pageseg_mode:'7',preserve_interword_spaces:'1',tessedit_char_whitelist:"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz ,'-"});
+      const tr=await worker.recognize(variant.canvas),tt=String(tr.data&&tr.data.text||'').replace(/\\s+/g,' ').trim();
+      const read={text:tt||'(no text returned)',confidence:Number(tr.data&&tr.data.confidence)||0,mode:'title',orientation:orientation.name,titleMode:'7',variant:variant.name,canvas:variant.canvas,orientedCanvas:oriented};
+      reads.push(read);
+      cardScanDiag(i,'10 · Title OCR · '+orientation.name+' · '+variant.name,'Confidence '+Math.round(read.confidence)+'% · '+(tt||'(empty)'));
+     }
     }
     const orientationRanks=orientations.map(o=>{
      const titleRead=reads.filter(r=>r.mode==='title'&&r.orientation===o.name).sort((a,b)=>(b.confidence+(normaliseCardText(b.text).split(' ').filter(w=>w.length>=3).length*8))-(a.confidence+(normaliseCardText(a.text).split(' ').filter(w=>w.length>=3).length*8)))[0]||{text:'',confidence:0};
@@ -2018,13 +2032,20 @@ async function scanCardFeed(i,clickPoint){
      return {...o,titleRead,score};
     }).sort((a,b)=>b.score-a.score);
     const chosen=orientationRanks[0]||orientations[0],bestRead=chosen.titleRead;
-    // Full-card OCR is a fallback only: run two modes once, on the strongest orientation.
-    const titleLooksWeak=(bestRead?.confidence||0)<48||normaliseCardText(bestRead?.text||'').split(' ').filter(w=>w.length>2).length<2;
-    if(titleLooksWeak){
-     const fallbackCanvas=document.createElement('canvas');fallbackCanvas.width=840;fallbackCanvas.height=1176;
-     const fc=fallbackCanvas.getContext('2d');fc.drawImage(item.cardCanvas,0,0,840,1176);
-     const fallbackWorker=await loadCardOcrWorker();
-     for(const mode of ['6','11']){await fallbackWorker.setParameters({tessedit_pageseg_mode:mode,preserve_interword_spaces:'1'});const fr=await fallbackWorker.recognize(fallbackCanvas);const ft=String(fr.data&&fr.data.text||'').replace(/\\s+/g,' ').trim();reads.push({text:ft||'(no text returned)',confidence:Number(fr.data&&fr.data.confidence)||0,mode,orientation:chosen.name})}
+    // Always read the actual rules-text box, even when the title is already strong.
+    // The old fallback only OCR'd the full card when the title failed, so successful
+    // title recognition could leave the card text completely unread.
+    const bodyBase=document.createElement('canvas');bodyBase.width=1260;bodyBase.height=520;
+    const bc=bodyBase.getContext('2d');bc.imageSmoothingEnabled=true;bc.imageSmoothingQuality='high';
+    bc.drawImage(chosen.orientedCanvas||item.cardCanvas,28,600,784,322,0,0,1260,520);
+    const bodyVariants=[{name:'enhanced',canvas:enhanceOcr(bodyBase,false)},{name:'threshold',canvas:enhanceOcr(bodyBase,true)}];
+    for(const variant of bodyVariants){
+     for(const mode of ['6','11']){
+      await worker.setParameters({tessedit_pageseg_mode:mode,preserve_interword_spaces:'1'});
+      const br=await worker.recognize(variant.canvas),bt=String(br.data&&br.data.text||'').replace(/\\s+/g,' ').trim();
+      reads.push({text:bt||'(no text returned)',confidence:Number(br.data&&br.data.confidence)||0,mode,orientation:chosen.name,region:'rules text',variant:variant.name});
+      cardScanDiag(i,'11 · Rules text OCR · '+variant.name+' · PSM '+mode,'Confidence '+Math.round(Number(br.data&&br.data.confidence)||0)+'% · '+(bt||'(empty)'));
+     }
     }
     const combined=reads.filter(x=>x.text!=='(no text returned)').map(x=>x.text).join(' ');
     if(combined.trim())lines.push({text:combined,confidence:bestRead?.confidence||0,orientation:chosen.name,reads});
