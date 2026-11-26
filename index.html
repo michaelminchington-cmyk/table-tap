@@ -1785,7 +1785,7 @@ function loadCardOcrWorker(){if(cardOcrWorkerPromise)return cardOcrWorkerPromise
 let cardEnglishWordsPromise=null;
 function loadCardEnglishWords(){
  if(cardEnglishWordsPromise)return cardEnglishWordsPromise;
- cardEnglishWordsPromise=fetch('https://cdn.jsdelivr.net/gh/dwyl/english-words@master/words_alpha.txt').then(r=>{if(!r.ok)throw new Error('English word list unavailable');return r.text()}).then(t=>new Set(t.toLowerCase().split(/\\s+/).filter(w=>w.length>=2))).catch(e=>{cardEnglishWordsPromise=null;throw e});
+ cardEnglishWordsPromise=fetch('https://cdn.jsdelivr.net/gh/dwyl/english-words@master/words_alpha.txt').then(r=>{if(!r.ok)throw new Error('English word list unavailable');return r.text()}).then(t=>new Set(t.toLowerCase().split(/\s+/).filter(w=>w.length>=2))).catch(e=>{cardEnglishWordsPromise=null;throw e});
  return cardEnglishWordsPromise;
 }
 function cardValidatedSearchPhrases(reads,wordSet){
