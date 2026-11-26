@@ -1056,6 +1056,47 @@ textarea.field{resize:vertical}.player.commander-white{border:4px solid #fff0bd}
  #playerGrid.players.online-room .player-bottom-right,
  #playerGrid.players.seats-4 .player-bottom-right{flex-basis:73%!important}
 }
+
+/* Centre life total and Pass Turn across the full player panel footer, not just the controls column. */
+#playerGrid.players.online-room .player-bottom-bar,
+#playerGrid.players.seats-4 .player-bottom-bar{
+  position:relative!important;
+}
+#playerGrid.players.online-room .player-bottom-right,
+#playerGrid.players.seats-4 .player-bottom-right{
+  position:static!important;
+  display:flex!important;
+  flex:1 1 70%!important;
+  flex-direction:column!important;
+  align-items:flex-end!important;
+  justify-content:flex-end!important;
+  min-width:0!important;
+  gap:5px!important;
+}
+#playerGrid.players.online-room .player-life-actions,
+#playerGrid.players.seats-4 .player-life-actions{
+  position:absolute!important;
+  left:50%!important;
+  top:50%!important;
+  transform:translate(-50%,-50%)!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  width:max-content!important;
+  max-width:48%!important;
+  z-index:12!important;
+}
+#playerGrid.players.online-room .player-life-actions>.playerhead,
+#playerGrid.players.seats-4 .player-life-actions>.playerhead{
+  justify-content:center!important;
+}
+#playerGrid.players.online-room .player-panel-tools,
+#playerGrid.players.seats-4 .player-panel-tools{
+  position:relative!important;
+  z-index:10!important;
+  justify-content:flex-end!important;
+}
+
 </style></head>
 <body>
 <div class="app">
