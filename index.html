@@ -1991,8 +1991,8 @@ async function scanCardFeed(i,clickPoint){
     // Use the player's visible camera orientation as the first OCR hypothesis.
     // Remaining orientations stay available for cards physically rotated on the table.
     const playerFlipX=!!players[i]?.feedFlipX,playerFlipY=!!players[i]?.feedFlipY;
-    const preferredRotate=playerFlipX!==playerFlipY?180:0;
-    const preferredMirror=playerFlipX;
+    const preferredRotate=playerFlipY?180:0;
+    const preferredMirror=playerFlipX!==playerFlipY;
     const allOrientations=[
      {name:'normal',rotate:0,mirror:false},
      {name:'rotated 90° clockwise',rotate:90,mirror:false},
