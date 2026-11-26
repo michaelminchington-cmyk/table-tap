@@ -1216,6 +1216,37 @@ textarea.field{resize:vertical}.player.commander-white{border:4px solid #fff0bd}
 }
 #playerGrid.players.online-room.big-picture.seats-3>.player:nth-child(3){width:100%!important;grid-column:1!important}
 </style>
+
+<style id="big-picture-screen-height">
+/* Each stacked Big Picture panel uses the full height previously occupied by the 2x2 player grid. */
+#playerGrid.players.online-room.big-picture{
+  height:calc(100vh - 164px)!important;
+  min-height:560px!important;
+  max-height:860px!important;
+  grid-auto-rows:calc(100vh - 164px)!important;
+  overflow-y:auto!important;
+  overflow-x:hidden!important;
+  align-content:start!important;
+}
+#playerGrid.players.online-room.big-picture>.player,
+#playerGrid.players.online-room.big-picture>.player.empty-seat{
+  height:calc(100vh - 164px)!important;
+  min-height:0!important;
+  max-height:860px!important;
+  aspect-ratio:auto!important;
+  align-self:start!important;
+}
+@media(max-width:760px){
+  #playerGrid.players.online-room.big-picture{height:calc(100vh - 190px)!important;min-height:500px!important;grid-auto-rows:calc(100vh - 190px)!important}
+  #playerGrid.players.online-room.big-picture>.player,
+  #playerGrid.players.online-room.big-picture>.player.empty-seat{height:calc(100vh - 190px)!important}
+}
+@media(max-width:560px){
+  #playerGrid.players.online-room.big-picture{height:calc(100vh - 190px)!important;min-height:500px!important;grid-auto-rows:calc(100vh - 190px)!important}
+  #playerGrid.players.online-room.big-picture>.player,
+  #playerGrid.players.online-room.big-picture>.player.empty-seat{height:calc(100vh - 190px)!important;min-height:0!important}
+}
+</style>
 </head>
 <body>
 <div class="app">
