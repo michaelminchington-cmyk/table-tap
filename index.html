@@ -1993,13 +1993,13 @@ async function scanCardFeed(i){
     const bodyMatch=cardTextMatch(bodyCorpus,c);
     const bodyScore=bodyMatch.nameScore;
     const evidenceScore=bodyMatch.evidenceScore;
-    // Automatic additions must be justified by the isolated title strip, never by rules text.
+    // Use the strongest isolated title-strip match; do not impose a fixed confidence threshold.
     // Full-card OCR remains candidate discovery only and cannot independently approve a card.
     const score=titleScore;
-    const titleStrong=titleScore>=.62;
+    const titleStrong=titleScore>0;
     const bodyStrong=false;
     matchDiagnostics.push({source:'ranked title-only crop '+(li+1),ocr:'title '+Math.round(titleScore*100)+'% · full-card name '+Math.round(bodyScore*100)+'% · text '+Math.round(evidenceScore*100)+'%',matched:c.name,score,accepted:titleStrong});
-    if(score>cropBestScore&&score>=.62&&titleStrong){
+    if(score>cropBestScore&&titleStrong){
      cropBestScore=score;
      const bodyRead=bodyReads.sort((a,b)=>cardNameLineScore(b.text,c.name)-cardNameLineScore(a.text,c.name))[0];
      const chosenRead=titleStrong?winningRead:bodyRead;
