@@ -1987,28 +1987,59 @@ function detectCardNearClick(video,cv,px,py){
       try{
        const area=Math.abs(cv.contourArea(contour));
        if(area<Math.max(120,roi.width*roi.height*.00008))continue;
+       // Generate two boundary hypotheses: the rotated rectangle remains a
+       // robust fallback, while a true four-corner contour can follow perspective
+       // and avoid the oversized bounds caused by table texture joining the edge.
+       const hypotheses=[];
        const rr=cv.minAreaRect(contour),rw=Number(rr.size.width),rh=Number(rr.size.height);
-       if(!rw||!rh)continue;
-       let cw=Math.min(rw,rh),ch=Math.max(rw,rh),angle=Number(rr.angle)*Math.PI/180;
-       if(rw>rh)angle+=Math.PI/2;
-       const ratio=cw/ch,rectArea=cw*ch,fill=area/rectArea,cx=Number(rr.center.x),cy=Number(rr.center.y);
-       // Allow imperfect/partially visible borders, while retaining the known
-       // portrait geometry of a Magic card as a strong validation signal.
-       if(ratio<.60||ratio>.84||cw<48||ch<68||cw>Math.min(roi.width*.82,1200)||ch>Math.min(roi.height*.90,1700)||rectArea<roi.width*roi.height*.00055||rectArea>roi.width*roi.height*.65||fill<.025||fill>1.8)continue;
-       const ux={x:Math.cos(angle),y:Math.sin(angle)},uy={x:-Math.sin(angle),y:Math.cos(angle)};
-       const localPts=[
-        {x:cx-ux.x*cw/2-uy.x*ch/2,y:cy-ux.y*cw/2-uy.y*ch/2},
-        {x:cx+ux.x*cw/2-uy.x*ch/2,y:cy+ux.y*cw/2-uy.y*ch/2},
-        {x:cx+ux.x*cw/2+uy.x*ch/2,y:cy+ux.y*cw/2+uy.y*ch/2},
-        {x:cx-ux.x*cw/2+uy.x*ch/2,y:cy-ux.y*cw/2+uy.y*ch/2}
-       ];
-       const hit=inside(click,localPts),distance=Math.hypot(cx-click.x,cy-click.y),edgeTolerance=Math.min(32,Math.hypot(cw,ch)*.06);
-       // Never jump to a neighbouring card: the click must land inside the
-       // candidate or immediately beside its detected edge.
-       if(!hit&&distance>edgeTolerance)continue;
-       const aspectPenalty=Math.abs(ratio-.714);
-       const score=(hit?1e12:0)+rectArea*(1-aspectPenalty*1.8)+Math.min(1,fill)*rectArea*.05-distance*distance*.12+(passes.length-passIndex)*rectArea*.002;
-       if(!best||score>best.score)best={localPts,score,fill,rectArea,cx,cy,hit,distance,method:passes[passIndex].name};
+       if(rw&&rh){
+        let cw=Math.min(rw,rh),ch=Math.max(rw,rh),angle=Number(rr.angle)*Math.PI/180;
+        if(rw>rh)angle+=Math.PI/2;
+        const ux={x:Math.cos(angle),y:Math.sin(angle)},uy={x:-Math.sin(angle),y:Math.cos(angle)},cx=Number(rr.center.x),cy=Number(rr.center.y);
+        hypotheses.push({
+         pts:[
+          {x:cx-ux.x*cw/2-uy.x*ch/2,y:cy-ux.y*cw/2-uy.y*ch/2},
+          {x:cx+ux.x*cw/2-uy.x*ch/2,y:cy+ux.y*cw/2-uy.y*ch/2},
+          {x:cx+ux.x*cw/2+uy.x*ch/2,y:cy+ux.y*cw/2+uy.y*ch/2},
+          {x:cx-ux.x*cw/2+uy.x*ch/2,y:cy-ux.y*cw/2+uy.y*ch/2}
+         ],area:cw*ch,fill:area/(cw*ch),ratio:cw/ch,kind:'rotated-rectangle'
+        });
+       }
+       // Approximate the actual contour to four corners. This is the key
+       // improvement: warp from observed card edges rather than the bounding
+       // rectangle around every connected bit of edge/table texture.
+       const perimeter=cv.arcLength(contour,true),approx=new cv.Mat();
+       try{
+        cv.approxPolyDP(contour,approx,Math.max(2,perimeter*.018),true);
+        if(approx.rows===4&&cv.isContourConvex(approx)){
+         const corners=[];
+         for(let q=0;q<4;q++){const v=approx.intPtr(q,0);corners.push({x:v[0],y:v[1]})}
+         const mx=corners.reduce((n,p)=>n+p.x,0)/4,my=corners.reduce((n,p)=>n+p.y,0)/4;
+         corners.sort((u,v)=>Math.atan2(u.y-my,u.x-mx)-Math.atan2(v.y-my,v.x-mx));
+         let first=0;for(let q=1;q<4;q++)if(corners[q].x+corners[q].y<corners[first].x+corners[first].y)first=q;
+         let ordered=corners.slice(first).concat(corners.slice(0,first));
+         const len=(u,v)=>Math.hypot(v.x-u.x,v.y-u.y);
+         if((len(ordered[0],ordered[1])+len(ordered[2],ordered[3]))/2>(len(ordered[1],ordered[2])+len(ordered[3],ordered[0]))/2)ordered=[ordered[1],ordered[2],ordered[3],ordered[0]];
+         const w=(len(ordered[0],ordered[1])+len(ordered[2],ordered[3]))/2,h=(len(ordered[1],ordered[2])+len(ordered[3],ordered[0]))/2;
+         const quadArea=Math.abs(cv.contourArea(approx));
+         if(w>0&&h>0)hypotheses.push({pts:ordered,area:quadArea,fill:area/Math.max(1,quadArea),ratio:Math.min(w,h)/Math.max(w,h),kind:'four-corner-contour'});
+        }
+       }finally{approx.delete()}
+       for(const candidate of hypotheses){
+        const localPts=candidate.pts,ratio=candidate.ratio,rectArea=candidate.area,fill=candidate.fill;
+        const xs=localPts.map(p=>p.x),ys=localPts.map(p=>p.y),cx=xs.reduce((n,v)=>n+v,0)/4,cy=ys.reduce((n,v)=>n+v,0)/4;
+        const cw=Math.min(...[Math.hypot(localPts[1].x-localPts[0].x,localPts[1].y-localPts[0].y),Math.hypot(localPts[2].x-localPts[1].x,localPts[2].y-localPts[1].y)]),
+         ch=Math.max(...[Math.hypot(localPts[1].x-localPts[0].x,localPts[1].y-localPts[0].y),Math.hypot(localPts[2].x-localPts[1].x,localPts[2].y-localPts[1].y)]);
+        // Allow imperfect/partially visible borders, but reject implausible
+        // dimensions before they can become a candidate.
+        if(ratio<.60||ratio>.84||cw<48||ch<68||cw>Math.min(roi.width*.82,1200)||ch>Math.min(roi.height*.90,1700)||rectArea<roi.width*roi.height*.00055||rectArea>roi.width*roi.height*.65||fill<.025||fill>2.2)continue;
+        const hit=inside(click,localPts),distance=Math.hypot(cx-click.x,cy-click.y),edgeTolerance=Math.min(32,Math.hypot(cw,ch)*.06);
+        if(!hit&&distance>edgeTolerance)continue;
+        const aspectPenalty=Math.abs(ratio-.714);
+        const quadBonus=candidate.kind==='four-corner-contour'?rectArea*.10:0;
+        const score=(hit?1e12:0)+rectArea*(1-aspectPenalty*1.8)+Math.min(1,fill)*rectArea*.05+quadBonus-distance*distance*.12+(passes.length-passIndex)*rectArea*.002;
+        if(!best||score>best.score)best={localPts,score,fill,rectArea,cx,cy,hit,distance,method:passes[passIndex].name+'-'+candidate.kind};
+       }
       }catch(e){console.debug('Click-centred contour skipped',e)}finally{contour.delete()}
       }
      }finally{passContours.delete()}
