@@ -1886,15 +1886,18 @@ async function ttLoadLeagueGames(league,players,points,owner){
   const {data,error}=await ttSupabase.from('table_tap_league_games').select('id,played_at,table_tap_league_game_players(id,player_name,finish_position,commander_1,commander_2)').eq('league_id',league.id).order('played_at',{ascending:false});
   if(error)throw error;
   const games=data||[],totals={};
-  players.forEach(p=>totals[p.display_name]={name:p.display_name,games:0,points:0,wins:0});
+  players.forEach(p=>totals[p.display_name]={name:p.display_name,games:0,points:0,wins:0,finishTotal:0});
   games.forEach(g=>(g.table_tap_league_game_players||[]).forEach(p=>{
    const key=Object.keys(totals).find(n=>n.toLowerCase()===p.player_name.toLowerCase());
    if(!key)return;
-   const t=totals[key];t.games++;t.points+=Number(points[p.finish_position-1]??0);if(p.finish_position===1)t.wins++;
+   const t=totals[key];t.games++;t.finishTotal+=Number(p.finish_position);t.points+=Number(points[p.finish_position-1]??0);if(p.finish_position===1)t.wins++;
   }));
-  const standings=Object.values(totals).sort((a,b)=>b.points-a.points||b.wins-a.wins||a.name.localeCompare(b.name));
-  host.innerHTML='<div class="league-results-heading"><div><h3>League standings</h3><p class="muted small">Points are calculated from the league placement rules.</p></div></div>'+
-   '<div class="league-standings-wrap"><table class="league-standings"><thead><tr><th>#</th><th>Player</th><th>Games</th><th>Wins</th><th>Points</th></tr></thead><tbody>'+standings.map((p,i)=>'<tr><td>'+(i+1)+'</td><td>'+ttLeagueEsc(p.name)+'</td><td>'+p.games+'</td><td>'+p.wins+'</td><td><strong>'+p.points+'</strong></td></tr>').join('')+'</tbody></table></div>'+
+  const standings=Object.values(totals).map(p=>({...p,winRate:p.games?(p.wins/p.games)*100:0,avgPlace:p.games?p.finishTotal/p.games:null}))
+   .sort((a,b)=>(a.avgPlace??Infinity)-(b.avgPlace??Infinity)||b.wins-a.wins||b.winRate-a.winRate||b.points-a.points||a.name.localeCompare(b.name));
+  let lastAverage=null,lastRank=0;
+  standings.forEach((p,i)=>{if(p.avgPlace===null){p.rank='—';return}if(lastAverage===null||Math.abs(p.avgPlace-lastAverage)>0.000001)lastRank=i+1;p.rank=lastRank;lastAverage=p.avgPlace});
+  host.innerHTML='<div class="league-results-heading"><div><h3>League player rankings</h3><p class="muted small">Ranked by average finishing position across all games played. A lower average finish is better; tied averages share a rank.</p></div></div>'+
+   '<div class="league-standings-wrap"><table class="league-standings"><thead><tr><th>Rank</th><th>Player</th><th>Games played</th><th>Wins</th><th>Win rate</th><th>Avg. place</th><th>Points</th></tr></thead><tbody>'+standings.map(p=>'<tr><td><strong>'+p.rank+'</strong></td><td>'+ttLeagueEsc(p.name)+'</td><td>'+p.games+'</td><td>'+p.wins+'</td><td>'+p.winRate.toFixed(1)+'%</td><td>'+(p.avgPlace===null?'—':p.avgPlace.toFixed(2))+'</td><td><strong>'+p.points+'</strong></td></tr>').join('')+'</tbody></table></div>'+
    '<div id="addLeagueGameForm" class="section hidden"></div><div class="section"><h3>Game history</h3>'+(games.length?games.map((g,i)=>{
     const rows=(g.table_tap_league_game_players||[]).slice().sort((a,b)=>a.finish_position-b.finish_position);
     return '<div class="league-game-card"><div class="league-game-title"><strong>Game '+(games.length-i)+'</strong><span class="muted small">'+new Date(g.played_at).toLocaleString()+'</span></div>'+rows.map(p=>'<div class="league-game-player"><span class="league-game-place">'+p.finish_position+(p.finish_position===1?'st':p.finish_position===2?'nd':p.finish_position===3?'rd':'th')+'</span><div class="league-game-player-copy"><strong>'+ttLeagueEsc(p.player_name)+'</strong><small>'+(p.commander_1||p.commander_2?'Commanders: '+[p.commander_1,p.commander_2].filter(Boolean).map(ttLeagueEsc).join(' · '):'No commanders recorded')+'</small></div><span class="league-game-points">+'+Number(points[p.finish_position-1]??0)+' pts</span></div>').join('')+'</div>';
