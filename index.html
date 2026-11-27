@@ -2505,7 +2505,7 @@ function showCardDetectionOverlay(i,clickPoint,crops,target,imageBox,videoW,vide
 function requestCardScan(e,i){
  // Card recognition is intentionally disabled. Any click on the feed opens
  // Scryfall search for the player who owns that feed; no image analysis runs.
- if(e.target.closest('button,.feed-token,.feed-rolls,.card-manual-search-layer'))return;
+ if(e.target.closest('button,.feed-token,.card-manual-search-layer'))return;
  const feed=$('feed'+i);if(!feed||!players[i]||players[i].emptySeat)return;
  const rect=feed.getBoundingClientRect();
  const point={x:e.clientX-rect.left,y:e.clientY-rect.top};
