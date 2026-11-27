@@ -2218,8 +2218,69 @@ async function resolveOcrTitleWithScryfall(ocr,playerIndex){
   }
  }
  matches.sort((a,b)=>b.score-a.score);
- return {matches:matches.slice(0,2),diagnostics,ocr};
+ return {matches:matches.slice(0,10),diagnostics,ocr};
 }
+
+// Independent visual-recognition layer. This compares the isolated card image
+// with Scryfall reference images; it does not alter isolation, OCR, or text matching.
+function ttVisualDescriptor(source){
+ const canvas=document.createElement('canvas');canvas.width=24;canvas.height=34;
+ const ctx=canvas.getContext('2d',{willReadFrequently:true});
+ ctx.fillStyle='#808080';ctx.fillRect(0,0,24,34);
+ ctx.drawImage(source,0,0,24,34);
+ const data=ctx.getImageData(0,0,24,34).data,features=[];
+ // Use a normalized luminance/chroma descriptor. Ignore the outer frame and
+ // emphasize the illustration region, which is less sensitive to title OCR.
+ for(let y=3;y<31;y++)for(let x=2;x<22;x++){
+  const p=(y*24+x)*4,r=data[p]/255,g=data[p+1]/255,b=data[p+2]/255;
+  const lum=.299*r+.587*g+.114*b;
+  features.push(lum,(r-g)*.5,(b-(r+g)*.5)*.5);
+ }
+ const mean=[0,0,0];for(let i=0;i<features.length;i+=3){mean[0]+=features[i];mean[1]+=features[i+1];mean[2]+=features[i+2]}
+ const count=features.length/3;for(let k=0;k<3;k++)mean[k]/=count;
+ let norm=0;for(let i=0;i<features.length;i+=3){for(let k=0;k<3;k++){features[i+k]-=mean[k];norm+=features[i+k]*features[i+k]}}
+ norm=Math.sqrt(norm)||1;for(let i=0;i<features.length;i++)features[i]/=norm;
+ return {features,mean};
+}
+function ttVisualSimilarity(a,b){
+ if(!a||!b||a.features.length!==b.features.length)return 0;
+ let dot=0;for(let i=0;i<a.features.length;i++)dot+=a.features[i]*b.features[i];
+ // cosine similarity is mapped to a readable 0-100 percentage.
+ return Math.max(0,Math.min(100,((dot+1)/2)*100));
+}
+async function ttLoadReferenceDescriptor(url){
+ return new Promise((resolve,reject)=>{
+  const img=new Image();img.crossOrigin='anonymous';
+  img.onload=()=>{try{resolve(ttVisualDescriptor(img))}catch(e){reject(e)}};
+  img.onerror=()=>reject(new Error('Reference image unavailable'));
+  img.src=url;
+ });
+}
+async function runIndependentVisualRecognition(cardCanvas,candidates){
+ const target=ttVisualDescriptor(cardCanvas),ranked=[];
+ for(const candidate of candidates){
+  if(!candidate.image)continue;
+  try{
+   const reference=await ttLoadReferenceDescriptor(candidate.image);
+   const visual=ttVisualSimilarity(target,reference);
+   // Keep OCR/text and visual evidence separate; fusion only reorders known,
+   // Scryfall-verified candidates and never invents a card identity.
+   const textScore=Math.max(0,Math.min(1,Number(candidate.score)||0));
+   const visualScore=visual/100;
+   const combined=textScore*.45+visualScore*.55;
+   ranked.push({...candidate,visualConfidence:Math.round(visual),score:combined,
+    confidence:Math.round(combined*100),
+    evidence:(candidate.evidence||'Text match')+' · visual similarity '+Math.round(visual)+'%'+' · combined '+Math.round(combined*100)+'%',
+    recognition:'hybrid-ocr-visual'});
+  }catch(error){
+   ranked.push({...candidate,visualConfidence:null,score:Number(candidate.score)||0,
+    confidence:Math.round((Number(candidate.score)||0)*100),
+    evidence:(candidate.evidence||'Text match')+' · visual comparison unavailable'});
+  }
+ }
+ return ranked.sort((a,b)=>b.score-a.score);
+}
+
 async function scanCardFeed(i,clickPoint){
  if(!clickPoint||!cardScanEnabled[i]||cardScanBusy[i])return;
  const video=document.querySelector('#feed'+i+' video.feed-video');
@@ -2255,7 +2316,12 @@ async function scanCardFeed(i,clickPoint){
   }
   const ocr=await identifyCardTitleLocally(targetCrop.cardCanvas);
   const resolved=await resolveOcrTitleWithScryfall(ocr,i);
-  if(!resolved.matches.length){
+  // Visual matching is a separate, additional pass over verified Scryfall
+  // candidates. If it cannot run, the original OCR ranking remains intact.
+  const visualRanked=resolved.matches.length
+   ? await runIndependentVisualRecognition(targetCrop.cardCanvas,resolved.matches)
+   : [];
+  if(!visualRanked.length){
    setCardScanOverlay(i,'<div class="card-scan-overlay card-scan-debug" id="cardScanOverlay'+i+'"><div class="card-scan-copy"><strong>Could not match “'+esc(ocr.title)+'”</strong><small>Try again with the card title sharper, larger and free of glare.</small></div></div>');
    toast('Read “'+ocr.title+'” but could not find a close Scryfall match');
    return;
@@ -2265,10 +2331,10 @@ async function scanCardFeed(i,clickPoint){
    toast('No verified card match — please try again');
    return;
   }
-  cardScanChoices[i]=resolved.matches.slice(0,2);
+  cardScanChoices[i]=visualRanked.slice(0,2);
   showCardScanChoices(i,cardScanChoices[i],clickPoint);
   setCardScanOverlay(i,cardScanOverlayMarkup(i));
-  toast('Read “'+ocr.title+'” — choose the correct card for '+(players[i]?.name||'this player'));
+  toast('Compared text and artwork — choose the correct card for '+(players[i]?.name||'this player'));
  }catch(e){
   console.error('Table Tap local OCR card recognition failed:',e);
   toast('Card recognition failed: '+((e&&e.message)||String(e)||'Unknown error'));
