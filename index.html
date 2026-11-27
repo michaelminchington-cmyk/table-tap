@@ -1227,6 +1227,15 @@ textarea.field{resize:vertical}.player.commander-white{border:4px solid #fff0bd}
 .league-history-disclosure[open]>summary:after{content:'−'}
 .league-history-count{color:var(--muted);font-size:12px;font-weight:500}
 .league-history-content{padding:0 12px 12px}
+
+.league-account-panel{margin-bottom:12px}
+.league-account-summary{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.league-account-summary p{margin:4px 0 0}
+.league-account-tools{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}
+.league-account-form{display:grid;gap:8px;max-width:460px;margin-top:12px}
+.league-account-form h3{margin:0}
+.league-account-form .field{width:100%;box-sizing:border-box}
+.league-account-form button{justify-self:start}
 </style>
 <style id="big-picture-player-picker-styles">
 .big-picture-player-picker{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:10px;margin:14px auto 0;width:100%}
@@ -1622,6 +1631,7 @@ textarea.field{resize:vertical}.player.commander-white{border:4px solid #fff0bd}
 <section id="rules" class="page hidden"><div class="top"><div><div class="eyebrow">Magic: The Gathering</div><div class="h1">Rules reference</div><div class="muted">Search common rules topics and consult the official Comprehensive Rules for exact wording and corner cases.</div></div></div><div class="panel"><div class="actions"><input id="ruleQuery" class="field" style="flex:1;min-width:220px" placeholder="Search rules: combat, priority, poison, commander…"><button class="primary" id="searchRules">Search rules</button></div><div class="muted small" style="margin-top:8px">Quick-reference summaries are not a substitute for the official rules text.</div><div id="ruleResults" style="margin-top:12px"></div><div class="note" style="margin-top:14px"><strong>Official source:</strong> Wizards of the Coast Comprehensive Rules. <a href="https://magic.wizards.com/en/rules" target="_blank" rel="noopener">Open official rules ↗</a> · <a href="https://media.wizards.com/2026/downloads/MagicCompRules%2020261106.pdf" target="_blank" rel="noopener">Comprehensive Rules PDF (6 Nov 2026) ↗</a></div></div></section><section id="tournament" class="page hidden">
 <div id="leagueHome">
 <div class="top"><div><div class="eyebrow">League management</div><div class="h1">Leagues</div><div class="muted">Create a league, follow the standings and revisit past seasons.</div></div></div>
+<div class="panel league-account-panel"><div class="league-account-summary"><div><strong id="leagueAccountTitle">Your Table Tap account</strong><p class="muted small" id="leagueAccountStatus">Checking account status…</p></div><button type="button" id="leagueAccountToggle" class="primary">Account</button></div><div id="leagueAccountTools" class="league-account-tools hidden"><div id="leagueAccountMessage" class="note">Secure your account to keep your leagues available when you change browser or device.</div><div id="leagueAccountUpgrade" class="league-account-form"><h3>Secure this account</h3><p class="muted small">Add your email to this existing account. Your leagues and results will stay attached to it.</p><label class="label" for="leagueAccountEmail">Email address</label><input class="field" id="leagueAccountEmail" type="email" autocomplete="email" placeholder="you@example.com"><button type="button" class="primary" id="leagueAccountSendVerification">Send verification email</button><p class="muted small">After verifying your email from the message, return here to set a password.</p><div id="leagueAccountPasswordSetup" class="hidden"><label class="label" for="leagueAccountNewPassword">Create password</label><input class="field" id="leagueAccountNewPassword" type="password" autocomplete="new-password" minlength="8" placeholder="At least 8 characters"><label class="label" for="leagueAccountConfirmPassword">Confirm password</label><input class="field" id="leagueAccountConfirmPassword" type="password" autocomplete="new-password" minlength="8" placeholder="Enter it again"><button type="button" class="primary" id="leagueAccountSetPassword">Save password</button></div></div><div id="leagueAccountLogin" class="league-account-form hidden"><h3>Sign in on another device</h3><label class="label" for="leagueLoginEmail">Email address</label><input class="field" id="leagueLoginEmail" type="email" autocomplete="email" placeholder="you@example.com"><label class="label" for="leagueLoginPassword">Password</label><input class="field" id="leagueLoginPassword" type="password" autocomplete="current-password" placeholder="Your password"><button type="button" class="primary" id="leagueAccountSignIn">Sign in</button><button type="button" class="ghost" id="leagueAccountResetPassword">Forgot password?</button></div></div></div>
 <div class="panel"><button class="primary" id="startNewLeague">＋ Start a New League</button></div>
 <div class="section"><h2>Current Leagues</h2><div class="panel muted small" id="currentLeaguesEmpty">Your active leagues will appear here</div><div id="currentLeaguesList"></div></div>
 <div class="section"><h2>Past Leagues</h2><div class="panel muted small" id="pastLeaguesEmpty">Your past leagues will appear here</div><div id="pastLeaguesList"></div>
@@ -1869,6 +1879,69 @@ function ttReadCustomLeagueForm(){
  if(points.length!==6||points.some(x=>!Number.isInteger(x)||x<0))throw new Error('Enter a whole-number score of zero or more for every placement.');
  return {name:$('customLeagueName').value.trim(),players,points,notes:$('customNotes').value.trim()};
 }
+
+function ttRefreshLeagueAccount(){
+ const title=$('leagueAccountTitle'),status=$('leagueAccountStatus'),upgrade=$('leagueAccountUpgrade'),login=$('leagueAccountLogin'),msg=$('leagueAccountMessage');
+ if(!title||!ttSupabase)return;
+ const user=ttSupabase.auth.getUser().then(({data})=>{
+  const current=data?.user;if(!current)return;
+  if(current.is_anonymous){
+   title.textContent='Guest account';status.textContent='This browser currently holds your guest identity.';
+   upgrade.classList.remove('hidden');login.classList.remove('hidden');
+   msg.textContent='Add an email to secure this existing account. Your current leagues and results will remain attached to it.';
+  }else{
+   title.textContent=current.email||'Registered account';status.textContent='Your account is secured and can be used on other devices.';
+   upgrade.classList.add('hidden');login.classList.add('hidden');
+   msg.textContent='You are signed in. Your leagues and results are linked to this account.';
+  }
+ }).catch(e=>console.warn('Account status check failed',e));
+ return user;
+}
+$('leagueAccountToggle')?.addEventListener('click',()=>{$('leagueAccountTools').classList.toggle('hidden');ttRefreshLeagueAccount()});
+$('leagueAccountSendVerification')?.addEventListener('click',async()=>{
+ const email=$('leagueAccountEmail').value.trim(),button=$('leagueAccountSendVerification');
+ if(!email||!/^\S+@\S+\.\S+$/.test(email)){toast('Enter a valid email address');return}
+ button.disabled=true;button.textContent='Sending…';
+ try{
+  await ttEnsureLeagueAuth();
+  const {data,error}=await ttSupabase.auth.updateUser({email},{emailRedirectTo:window.location.origin+window.location.pathname});
+  if(error)throw error;
+  $('leagueAccountMessage').textContent='Verification email sent to '+email+'. Open the message and confirm the address, then return to Table Tap and set your password.';
+  toast('Verification email sent');
+ }catch(e){$('leagueAccountMessage').textContent=e.message||'Could not send verification email';toast(e.message||'Could not send verification email')}
+ finally{button.disabled=false;button.textContent='Send verification email'}
+});
+$('leagueAccountSetPassword')?.addEventListener('click',async()=>{
+ const a=$('leagueAccountNewPassword').value,b=$('leagueAccountConfirmPassword').value,button=$('leagueAccountSetPassword');
+ if(a.length<8){toast('Use a password with at least 8 characters');return}
+ if(a!==b){toast('The passwords do not match');return}
+ button.disabled=true;button.textContent='Saving…';
+ try{
+  const {data,error}=await ttSupabase.auth.updateUser({password:a});if(error)throw error;
+  $('leagueAccountMessage').textContent='Password saved. Your account is now secured and can be used on other devices.';
+  $('leagueAccountNewPassword').value='';$('leagueAccountConfirmPassword').value='';
+  await ttRefreshLeagueAccount();toast('Account secured');
+ }catch(e){toast(e.message||'Could not save password')}
+ finally{button.disabled=false;button.textContent='Save password'}
+});
+$('leagueAccountSignIn')?.addEventListener('click',async()=>{
+ const email=$('leagueLoginEmail').value.trim(),password=$('leagueLoginPassword').value,button=$('leagueAccountSignIn');
+ if(!email||!password){toast('Enter your email and password');return}
+ button.disabled=true;button.textContent='Signing in…';
+ try{
+  await ttEnsureLeagueAuth();
+  const {data,error}=await ttSupabase.auth.signInWithPassword({email,password});if(error)throw error;
+  ttUserId=data.user.id;$('leagueLoginPassword').value='';
+  await loadLeagues();ttRefreshLeagueAccount();$('leagueAccountMessage').textContent='Signed in successfully. Your leagues have been loaded.';
+  toast('Signed in successfully');
+ }catch(e){toast(e.message||'Could not sign in')}
+ finally{button.disabled=false;button.textContent='Sign in'}
+});
+$('leagueAccountResetPassword')?.addEventListener('click',async()=>{
+ const email=$('leagueLoginEmail').value.trim();if(!email){toast('Enter your email address first');return}
+ try{const {error}=await ttSupabase.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin+window.location.pathname});if(error)throw error;toast('Password reset email sent')}
+ catch(e){toast(e.message||'Could not send password reset email')}
+});
 async function ttEnsureLeagueAuth(){await ttConnect();if(!ttSupabase||!ttUserId)throw new Error('Could not connect to your Table Tap account.')}
 async function loadLeagues(){
  try{
