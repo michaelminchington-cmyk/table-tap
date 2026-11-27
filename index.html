@@ -2045,7 +2045,7 @@ function detectCardNearClick(video,cv,px,py){
         const quadBonus=candidate.kind==='four-corner-contour'?12000:0;
         const geometryScore=(1-Math.min(1,aspectPenalty*3.2))*1000000;
         const fillScore=Math.min(1,fill)*12000;
-        const sizePenalty=Math.log(Math.max(1,rectArea))*1800;
+        const sizePenalty=Math.log(Math.max(1,rectArea))*45000;
         const score=(hit?1e12:0)+geometryScore+fillScore+quadBonus-sizePenalty-distance*distance*.12+(passes.length-passIndex)*15;
         if(!best||score>best.score)best={localPts,score,fill,rectArea,cx,cy,hit,distance,method:passes[passIndex].name+'-'+candidate.kind};
        }
