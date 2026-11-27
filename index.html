@@ -1640,6 +1640,22 @@ function hidePreview(){$('preview').classList.add('hidden')}
 function commanderClass(identity){let ids=(identity||'').toUpperCase();if(ids.length>1)return 'commander-multicolor';return ({W:'commander-white',U:'commander-blue',B:'commander-black',R:'commander-red',G:'commander-green'})[ids]||''}
 function showDealModal(c){$('dealModalTitle').textContent=c.title;$('dealModalText').textContent=c.text;$('dealModalMeta').textContent='Participants: '+c.signers.map(x=>x.name).join(', ')+' · Duration: '+c.expiry;$('dealModal').classList.remove('hidden')}
 function closeDealModal(){$('dealModal').classList.add('hidden')}
+function openDealProposalModal(){
+ const proposer=players[active]?active:0;
+ $('proposalParticipants').innerHTML=players.map((p,i)=>'<label class="proposal-participant"><input type="checkbox" class="proposal-signer" value="'+i+'" '+(i===proposer?'checked disabled':'')+'><span>'+esc(p.name)+'</span>'+(i===proposer?'<small>Proposing</small>':'')+'</label>').join('');
+ $('proposalDealType').value='non-aggression';
+ $('dealProposalModal').classList.remove('hidden');
+}
+function closeDealProposalModal(){$('dealProposalModal').classList.add('hidden')}
+function submitDealProposal(){
+ const type=$('proposalDealType').value;
+ const templates={'non-aggression':{title:'Non-aggression pact',text:'The participating players agree not to attack or target one another for the agreed duration.'},'temporary-alliance':{title:'Temporary alliance',text:'The participating players agree to work together against a common threat for the agreed duration.'},'resource-trade':{title:'Resource exchange',text:'The participating players agree to the resource exchange described here.'},'custom':{title:'Custom deal',text:'The participating players agree to a custom deal for the agreed duration.'}};
+ const t=templates[type],authorIndex=players[active]?active:0,ids=Array.from(document.querySelectorAll('.proposal-signer:checked')).map(x=>+x.value);
+ if(!ids.includes(authorIndex))ids.unshift(authorIndex);
+ contracts.unshift({title:t.title,type:type,text:t.text,author:players[authorIndex]?.name||'Player',expiry:'1 round',status:'ACTIVE',signers:ids.map(i=>({name:players[i].name,signed:i===authorIndex,declined:false}))});
+ renderContracts();closeDealProposalModal();toast('Deal proposed for signatures');
+}
+$('sendProposalDeal').onclick=submitDealProposal;
 function renderContractOptions(){let opts=players.map((p,i)=>`<option value="${i}">${esc(p.name)}</option>`).join('');$('contractAuthor').innerHTML=opts;$('signerChoices').innerHTML=players.map((p,i)=>`<label style="display:inline-flex;gap:6px;align-items:center;margin:5px 12px 5px 0"><input type="checkbox" value="${i}" class="signer" ${i<Math.min(2,players.length)?'checked':''}> ${esc(p.name)} ✔️</label>`).join('');applyDealTemplate()}
 function applyDealTemplate(){let type=$('dealType')?.value;if(!type)return;let templates={'non-aggression':{title:'Non-aggression pact',text:'The participating players agree not to attack or target one another for the agreed duration.'},'temporary-alliance':{title:'Temporary alliance',text:'The participating players agree to work together against a common threat for the agreed duration.'},'resource-trade':{title:'Resource exchange',text:'The participating players agree to the resource exchange described here.'},'custom':{title:'Custom deal',text:''}};let t=templates[type];$('contractTitle').value=t.title;$('contractText').value=t.text}
 function endContract(i){let c=contracts[i];if(!c)return;c.status='ENDED';c.endedAt=new Date().toLocaleString();renderContracts();toast('Contract ended: '+c.title)}
@@ -3217,4 +3233,4 @@ function dismissScannedCard(i){delete cardScanQueues[i];delete cardScanCandidate
 }
 #playerGrid .feed-zoom-control>span:first-child{font-size:15px;line-height:1}
 #playerGrid .magnify-toggle span{font-weight:900;font-size:13px;line-height:1}
-</style>
+</style><style id="contracts-proposal-popup-style">.deal-proposal-card{position:relative;width:min(390px,100%);padding:22px;display:flex;flex-direction:column;gap:10px}.deal-proposal-card h2{margin:0 28px 4px 0}.deal-proposal-card .label{margin:4px 0 0}.deal-proposal-card .field{width:100%}.deal-proposal-close{position:absolute;right:12px;top:12px;min-width:30px;padding:5px 8px}.proposal-participants{display:flex;flex-direction:column;gap:7px;max-height:230px;overflow-y:auto;padding:3px 0}.proposal-participant{display:flex;align-items:center;gap:9px;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:#101b2a;cursor:pointer}.proposal-participant input{accent-color:#ffd34e;width:16px;height:16px}.proposal-participant span{flex:1}.proposal-participant small{color:#ffd978;font-size:10px;font-weight:700}.deal-proposal-card #sendProposalDeal{width:100%;margin-top:5px}</style>
