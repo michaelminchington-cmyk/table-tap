@@ -2064,17 +2064,21 @@ async function identifyCardTitleLocally(cardCanvas){
  if(!cardCanvas||!cardCanvas.width||!cardCanvas.height)throw new Error('The isolated card image is unavailable');
  const worker=await getTtOcrWorker();
  const variants=[];
- const addCrop=(y,rotate,label)=>{
+ const addCrop=(y,rotate,mirror,label)=>{
   const c=document.createElement('canvas');c.width=1600;c.height=300;
   const ctx=c.getContext('2d',{willReadFrequently:true});ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
-  if(rotate){ctx.translate(c.width,c.height);ctx.rotate(Math.PI)}
+  // Transform the crop itself, not the camera feed, so OCR gets readable text
+  // from either card orientation and either mirrored camera configuration.
+  if(rotate&&mirror){ctx.translate(c.width,0);ctx.scale(-1,1);ctx.translate(c.width,c.height);ctx.rotate(Math.PI)}
+  else if(rotate){ctx.translate(c.width,c.height);ctx.rotate(Math.PI)}
+  else if(mirror){ctx.translate(c.width,0);ctx.scale(-1,1)}
   ctx.drawImage(cardCanvas,18,y,804,150,0,0,1600,300);
   variants.push({canvas:c,label});
  };
- // minAreaRect can orient the same physical card either way round. Read both
- // title-edge candidates and let OCR/Scryfall decide instead of assuming top.
- addCrop(18,false,'top');
- addCrop(1008,true,'bottom-rotated');
+ addCrop(18,false,false,'top');
+ addCrop(1008,true,false,'bottom-rotated');
+ addCrop(18,false,true,'top-mirrored');
+ addCrop(1008,true,true,'bottom-rotated-mirrored');
  const results=[];
  for(const variant of variants){
   const result=await worker.recognize(variant.canvas);
@@ -2082,40 +2086,45 @@ async function identifyCardTitleLocally(cardCanvas){
   const title=cleanOcrCardTitle(raw.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean)[0]||raw);
   if(title.length>=3)results.push({title,ocrConfidence:Math.max(0,Math.min(100,Number(result?.data?.confidence)||0)),orientation:variant.label});
  }
- results.sort((a,b)=>b.ocrConfidence-a.ocrConfidence);
- if(!results.length)throw new Error('Could not read the card title. Try reducing glare and clicking nearer the title bar.');
- return {...results[0],alternatives:results.slice(1,2)};
+ const unique=new Map();
+ for(const r of results){const key=r.title.toLowerCase();if(!unique.has(key)||unique.get(key).ocrConfidence<r.ocrConfidence)unique.set(key,r)}
+ const candidates=[...unique.values()].sort((a,b)=>b.ocrConfidence-a.ocrConfidence);
+ if(!candidates.length)throw new Error('Could not read the card title. Try reducing glare and clicking nearer the title bar.');
+ return {...candidates[0],candidates};
 }
 async function resolveOcrTitleWithScryfall(ocr,playerIndex){
- const query=ocr.title;
- const matches=[],diagnostics=[];
- const unique=new Map();
- try{
-  const data=await scryfallFetch('https://api.scryfall.com/cards/autocomplete?q='+encodeURIComponent(query));
-  for(const name of (data.data||[]))unique.set(name.toLowerCase(),name);
- }catch(error){diagnostics.push({source:'autocomplete',error:error.message||String(error)})}
- try{
-  const fuzzy=await scryfallFetch('https://api.scryfall.com/cards/named?fuzzy='+encodeURIComponent(query));
-  if(fuzzy?.name)unique.set(fuzzy.name.toLowerCase(),fuzzy.name);
- }catch(error){diagnostics.push({source:'fuzzy',error:error.message||String(error)})}
- const ranked=[...unique.values()].map(name=>({name,similarity:cardEditSimilarity(query,name)})).sort((a,b)=>b.similarity-a.similarity).slice(0,6);
- for(const candidate of ranked){
-  if(candidate.similarity<.48)continue;
+ const matches=[],diagnostics=[],seen=new Set();
+ const ocrCandidates=(ocr.candidates||[ocr]).slice(0,4);
+ for(const read of ocrCandidates){
+  const query=read.title,unique=new Map();
   try{
-   const card=await scryfallFetch('https://api.scryfall.com/cards/named?exact='+encodeURIComponent(candidate.name));
-   const score=Math.max(0,Math.min(.99,(ocr.ocrConfidence/100)*candidate.similarity));
-   matches.push({
-    name:card.name,type:card.type_line||'Card',text:cardRules(card),
-    image:cardImage(card,'normal')||cardImage(card,'small'),score,
-    evidence:'OCR '+ocr.ocrConfidence+'% · title match '+Math.round(candidate.similarity*100)+'%',
-    owner:players[playerIndex]?.name||'Unknown',scryfallId:card.id,
-    sim:candidate.similarity,confidence:Math.round(score*100),recognition:'local-ocr',visibleTitle:query
-   });
-  }catch(error){diagnostics.push({candidate:candidate.name,error:error.message||'No Scryfall card'})}
-  if(matches.length>=2)break;
+   const data=await scryfallFetch('https://api.scryfall.com/cards/autocomplete?q='+encodeURIComponent(query));
+   for(const name of (data.data||[]))unique.set(name.toLowerCase(),name);
+  }catch(error){diagnostics.push({query,source:'autocomplete',error:error.message||String(error)})}
+  // Fuzzy lookup is a fallback for imperfect OCR, not the primary route.
+  if(!unique.size){
+   try{const fuzzy=await scryfallFetch('https://api.scryfall.com/cards/named?fuzzy='+encodeURIComponent(query));if(fuzzy?.name)unique.set(fuzzy.name.toLowerCase(),fuzzy.name)}
+   catch(error){diagnostics.push({query,source:'fuzzy',error:error.message||String(error)})}
+  }
+  const ranked=[...unique.values()].map(name=>({name,similarity:cardEditSimilarity(query,name),read})).sort((a,b)=>b.similarity-a.similarity).slice(0,5);
+  for(const candidate of ranked){
+   if(candidate.similarity<.42||seen.has(candidate.name.toLowerCase()))continue;
+   try{
+    const card=await scryfallFetch('https://api.scryfall.com/cards/named?exact='+encodeURIComponent(candidate.name));
+    seen.add(card.name.toLowerCase());
+    const score=Math.max(0,Math.min(.99,(candidate.read.ocrConfidence/100)*candidate.similarity));
+    matches.push({
+     name:card.name,type:card.type_line||'Card',text:cardRules(card),
+     image:cardImage(card,'normal')||cardImage(card,'small'),score,
+     evidence:'OCR '+candidate.read.ocrConfidence+'% ('+candidate.read.orientation+') · title match '+Math.round(candidate.similarity*100)+'%',
+     owner:players[playerIndex]?.name||'Unknown',scryfallId:card.id,
+     sim:candidate.similarity,confidence:Math.round(score*100),recognition:'local-ocr',visibleTitle:query
+    });
+   }catch(error){diagnostics.push({query,candidate:candidate.name,error:error.message||'No Scryfall card'})}
+  }
  }
  matches.sort((a,b)=>b.score-a.score);
- return {matches,diagnostics,ocr};
+ return {matches:matches.slice(0,2),diagnostics,ocr};
 }
 async function scanCardFeed(i,clickPoint){
  if(!clickPoint||!cardScanEnabled[i]||cardScanBusy[i])return;
