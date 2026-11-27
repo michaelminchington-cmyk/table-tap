@@ -1490,7 +1490,7 @@ textarea.field{resize:vertical}.player.commander-white{border:4px solid #fff0bd}
 <div id="liveTableEmpty" class="live-table-empty"><div class="eyebrow">Your table awaits</div><div class="h1">Ready to play?</div><p class="muted">Create a new table for your pod, or join one with an invite code.</p><div class="actions"><button class="primary" id="emptyCreateTable">Create a table</button><button id="emptyJoinTable">Join a table</button></div></div><div id="liveTableContent" class="hidden">
 <div id="playerGrid" class="players"></div>
 <div class="turn-reminder" id="turnReminder"></div>
-<div class="section panel"><div class="toolbar"><div><h2 style="margin:0">Battlefield Reference</h2><div class="muted small">Visual reference of cards each player has on their physical battlefield · hover to preview</div></div></div><div class="battle" id="battleCards"></div></div>
+<div class="section panel"><div class="toolbar"><div><h2 id="battlefieldReferenceTitle" style="margin:0">Battlefield Reference</h2><div class="muted small">Visual reference of cards each player has on their physical battlefield · hover to preview</div></div></div><div class="battle" id="battleCards"></div></div>
 </div></section>
 <section id="cards" class="page hidden">
 <div class="top"><div><div class="eyebrow">Scryfall-powered lookup</div><div class="h1">Card library</div><div class="muted">Search the complete Scryfall card database by name, rules text, type, colour, set or format.</div></div></div>
@@ -2655,6 +2655,25 @@ function dismissScannedCard(i){delete cardScanQueues[i];delete cardScanCandidate
 #battleCards.battle-grid>.battle-owner .battle-owner-cards{min-width:0}
 @media(max-width:760px){#battleCards.battle-grid.seats-5,#battleCards.battle-grid.seats-6{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){#battleCards.battle-grid{grid-template-columns:1fr!important}}
+</style>
+<style id="clockwise-table-seat-order">
+/* Four seats: clockwise around the table, with seat 4 at bottom-left. */
+#playerGrid.players.seats-4>.player:nth-child(1),#battleCards.battle-grid.seats-4>.battle-owner:nth-child(1){grid-area:1/1}
+#playerGrid.players.seats-4>.player:nth-child(2),#battleCards.battle-grid.seats-4>.battle-owner:nth-child(2){grid-area:1/2}
+#playerGrid.players.seats-4>.player:nth-child(3),#battleCards.battle-grid.seats-4>.battle-owner:nth-child(3){grid-area:2/2}
+#playerGrid.players.seats-4>.player:nth-child(4),#battleCards.battle-grid.seats-4>.battle-owner:nth-child(4){grid-area:2/1}
+/* Six seats: 1, 2 across the top; 6, 3; then 5, 4. */
+#playerGrid.players.seats-6,#battleCards.battle-grid.seats-6{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:repeat(3,minmax(0,auto))!important;grid-auto-flow:row}
+#playerGrid.players.seats-6>.player:nth-child(1),#battleCards.battle-grid.seats-6>.battle-owner:nth-child(1){grid-area:1/1}
+#playerGrid.players.seats-6>.player:nth-child(2),#battleCards.battle-grid.seats-6>.battle-owner:nth-child(2){grid-area:1/2}
+#playerGrid.players.seats-6>.player:nth-child(3),#battleCards.battle-grid.seats-6>.battle-owner:nth-child(3){grid-area:2/2}
+#playerGrid.players.seats-6>.player:nth-child(4),#battleCards.battle-grid.seats-6>.battle-owner:nth-child(4){grid-area:3/2}
+#playerGrid.players.seats-6>.player:nth-child(5),#battleCards.battle-grid.seats-6>.battle-owner:nth-child(5){grid-area:3/1}
+#playerGrid.players.seats-6>.player:nth-child(6),#battleCards.battle-grid.seats-6>.battle-owner:nth-child(6){grid-area:2/1}
+@media(max-width:760px){
+ #playerGrid.players.seats-6{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:repeat(3,minmax(0,1fr))!important}
+ #battleCards.battle-grid.seats-6{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
 </style>
 </body></html>
 <style id="online-room-layout-fix">
