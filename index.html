@@ -1520,6 +1520,35 @@ textarea.field{resize:vertical}.player.commander-white{border:4px solid #fff0bd}
 .feed-token[data-name="Monarch"] .token-symbol{filter:drop-shadow(0 0 5px #ffd700) drop-shadow(0 0 11px rgba(255,190,35,.85))!important}
 .feed-token[data-name="Custom"] .token-symbol .counter-image-label{font-size:24px!important;font-weight:1000!important;line-height:1!important}
 </style>
+
+<style id="custom-league-creator">
+.custom-league-section-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.custom-league-section-head h3,.custom-league-points-grid+h3{margin:0}
+.custom-league-player-list{display:flex;flex-direction:column;gap:8px;margin:10px 0}
+.custom-league-player-row{display:flex;align-items:center;gap:9px}
+.custom-player-number{display:inline-flex;align-items:center;justify-content:center;width:27px;height:27px;border-radius:50%;background:#26364a;color:#dbe7f7;font-size:12px;font-weight:800;flex:0 0 auto}
+.custom-league-player-row .field{flex:1;min-width:0}
+.custom-remove-player{width:34px;height:34px;border:1px solid #52647a;border-radius:8px;background:#172638;color:#dce6f3;flex:0 0 auto}
+.custom-add-player{margin-top:2px;border:1px dashed #73849a;background:transparent;color:#e9c66c;border-radius:8px;padding:8px 13px;font-weight:750}
+.custom-league-points-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+.custom-league-point{display:flex;flex-direction:column;gap:5px;font-size:12px;color:#b8c8da}
+.custom-league-point .field{width:100%}
+.league-list-card{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;margin:7px 0;padding:14px}
+.league-list-card>span:first-child{display:flex;flex-direction:column;gap:4px;min-width:0}
+.league-list-card small{color:#aebed0;font-size:11px}
+.league-open-arrow{color:#e9c66c;white-space:nowrap;font-size:12px;font-weight:800}
+.league-detail-panel{padding:18px}
+.league-detail-panel .top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.league-detail-panel .top h2{margin:5px 0}
+.league-detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:15px}
+.league-viewer-player-list{padding-left:22px;line-height:1.9}
+.league-viewer-points{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.league-viewer-points>div{display:flex;justify-content:space-between;gap:5px;padding:8px;border:1px solid var(--line);border-radius:8px;background:#101b2a;font-size:12px}
+.league-viewer-points strong{color:#f0ce77}
+.league-invite-link-row{display:flex;gap:8px;align-items:center}
+.league-invite-link-row .field{flex:1;min-width:0}
+@media(max-width:560px){.custom-league-points-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.league-detail-grid{grid-template-columns:1fr}.league-invite-link-row{flex-direction:column;align-items:stretch}}
+</style>
 </head>
 <body>
 <div class="app">
@@ -1550,7 +1579,8 @@ textarea.field{resize:vertical}.player.commander-white{border:4px solid #fff0bd}
 <div class="top"><div><div class="eyebrow">League management</div><div class="h1">Leagues</div><div class="muted">Create a league, follow the standings and revisit past seasons.</div></div></div>
 <div class="panel"><button class="primary" id="startNewLeague">＋ Start a New League</button></div>
 <div class="section"><h2>Current Leagues</h2><div class="panel muted small" id="currentLeaguesEmpty">Your active leagues will appear here</div><div id="currentLeaguesList"></div></div>
-<div class="section"><h2>Past Leagues</h2><div class="panel muted small" id="pastLeaguesEmpty">Your past leagues will appear here</div><div id="pastLeaguesList"></div></div>
+<div class="section"><h2>Past Leagues</h2><div class="panel muted small" id="pastLeaguesEmpty">Your past leagues will appear here</div><div id="pastLeaguesList"></div>
+<div id="leagueDetail" class="section hidden"></div></div>
 </div>
 <div id="leagueChoices" class="hidden">
 <div class="top"><div><div class="eyebrow">Create a league</div><div class="h1">Start a New League</div></div><button id="backToLeagues">← Back to Leagues</button></div>
@@ -1559,8 +1589,26 @@ textarea.field{resize:vertical}.player.commander-white{border:4px solid #fff0bd}
 <div id="leagueSetup" class="hidden">
 <div class="top"><div><div class="eyebrow">League setup</div><div class="h1" id="leagueSetupTitle">League setup</div></div><button id="backToLeagueChoices">← Back</button></div>
 <div id="presetLeague" class="panel hidden"><div class="eyebrow">Table Tap standard · editable season settings</div><h2>Monday Commander League</h2><p class="muted">Six players · two three-player pods · 13-week season.</p><div class="grid cols3"><div><div class="eyebrow">1st place</div><div class="stat" style="color:var(--green)">+1</div></div><div><div class="eyebrow">2nd place</div><div class="stat">0</div></div><div><div class="eyebrow">3rd place</div><div class="stat" style="color:var(--red)">−1</div></div></div><div class="section note">Standard rules: count each player's 10 best results, require 8 games to qualify, then break ties by most wins and fewest last-place finishes.</div><div class="section"><button class="primary" id="addLeague">＋ Add sample league players</button></div><div id="leagueTable" class="section"></div></div>
-<div id="customLeague" class="panel hidden"><div class="eyebrow">Build your own rules</div><h2>Custom league builder</h2><p class="muted">Create a league with your group's own scoring, attendance and tie-break rules.</p><label class="label">League name</label><input id="customLeagueName" class="field" placeholder="e.g. Chaos Commander Championship"><div class="grid cols3"><div><label class="label">1st place points</label><input id="customFirst" class="field" type="number" value="3"></div><div><label class="label">2nd place points</label><input id="customSecond" class="field" type="number" value="1"></div><div><label class="label">3rd place points</label><input id="customThird" class="field" type="number" value="0"></div></div><div class="grid cols2"><div><label class="label">Games that count per player (0 = all)</label><input id="customBest" class="field" type="number" min="0" value="10"></div><div><label class="label">Minimum games to qualify</label><input id="customMinimum" class="field" type="number" min="0" value="0"></div></div><label class="label">Tie-break rules / additional scoring</label><textarea id="customNotes" class="field" rows="4" placeholder="Describe bonus points, penalties, tie-break order, special match rules…"></textarea><div class="actions" style="margin-top:14px"><button class="primary" id="saveCustomLeague">Save custom league</button><button id="resetCustom">Reset</button></div><div id="customSaved" class="section muted small">No custom league saved in this browser yet.</div></div>
-</div>
+<div id="customLeague" class="panel hidden">
+ <div class="eyebrow">Build your own rules</div><h2>Custom league creator</h2>
+ <p class="muted">Set up your league, add every player's name (including your own), and choose the points awarded for each finishing position.</p>
+ <label class="label" for="customLeagueName">League name</label>
+ <input id="customLeagueName" class="field" maxlength="100" placeholder="e.g. Chaos Commander Championship">
+ <div class="section"><div class="custom-league-section-head"><h3>Players</h3><span class="muted small">The creator must enter their own name too</span></div>
+  <div id="customLeaguePlayers" class="custom-league-player-list"></div>
+  <button type="button" id="addCustomLeaguePlayer" class="custom-add-player">＋ Player</button>
+ </div>
+ <div class="section"><h3>Points per placement</h3><p class="muted small">Choose the points awarded for each finishing position. Zero is allowed.</p>
+  <div class="custom-league-points-grid">
+   <label class="custom-league-point"><span>1st place</span><input class="field custom-placement-points" data-place="1" type="number" min="0" step="1" value="5"></label><label class="custom-league-point"><span>2nd place</span><input class="field custom-placement-points" data-place="2" type="number" min="0" step="1" value="4"></label><label class="custom-league-point"><span>3rd place</span><input class="field custom-placement-points" data-place="3" type="number" min="0" step="1" value="3"></label><label class="custom-league-point"><span>4th place</span><input class="field custom-placement-points" data-place="4" type="number" min="0" step="1" value="2"></label><label class="custom-league-point"><span>5th place</span><input class="field custom-placement-points" data-place="5" type="number" min="0" step="1" value="1"></label><label class="custom-league-point"><span>6th place</span><input class="field custom-placement-points" data-place="6" type="number" min="0" step="1" value="0"></label>
+  </div>
+ </div>
+ <label class="label" for="customNotes">Additional league notes (optional)</label>
+ <textarea id="customNotes" class="field" rows="3" maxlength="2000" placeholder="Any extra rules or information for players…"></textarea>
+ <div class="actions" style="margin-top:14px"><button class="primary" id="saveCustomLeague" type="button">Create custom league</button><button id="resetCustom" type="button">Reset</button></div>
+ <div id="customSaved" class="section muted small">Your league will be saved to your Table Tap account and shared with invited viewers.</div>
+ <div id="customLeagueInvite" class="section hidden"></div>
+</div></div>
 </section>
 <section id="contracts" class="page hidden">
 <div class="top"><div><div class="eyebrow">Political play · voluntary agreements</div><div class="h1">Propose a deal</div><div class="muted">Make a deal, invite players to sign, and keep the agreement visible during the game.</div></div></div>
@@ -1578,7 +1626,7 @@ let bigPicturePlayerIndex=null;
 let ttPeers={},ttRemoteStreams={},ttPendingIce={},ttHelloSeen=new Set(),ttPeerRetryTimers={},ttMicEnabled=false,ttSpectators=[],ttIsSpectator=false,ttOpenSeatAvailable=false;
 let cards=[];
 function toast(t){$('toast').textContent=t;$('toast').classList.remove('hidden');setTimeout(()=>$('toast').classList.add('hidden'),2300)}
-function page(p){document.querySelectorAll('.page').forEach(x=>x.classList.add('hidden'));$(p).classList.remove('hidden');document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===p));$('tableNameNav')?.classList.toggle('hidden',!ttRoomId);$('tableNameNav')?.classList.toggle('active',p==='room'&&!!ttRoomId);$('tableSidebar')?.classList.toggle('hidden',!(p==='room'&&!!ttRoomId));if(p==='room'){const hasTable=!!ttRoomId;$('liveTableEmpty').classList.toggle('hidden',hasTable);$('liveTableContent').classList.toggle('hidden',!hasTable)}}
+function page(p){document.querySelectorAll('.page').forEach(x=>x.classList.add('hidden'));$(p).classList.remove('hidden');document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===p));$('tableNameNav')?.classList.toggle('hidden',!ttRoomId);$('tableNameNav')?.classList.toggle('active',p==='room'&&!!ttRoomId);$('tableSidebar')?.classList.toggle('hidden',!(p==='room'&&!!ttRoomId));if(p==='room'){const hasTable=!!ttRoomId;$('liveTableEmpty').classList.toggle('hidden',hasTable);$('liveTableContent').classList.toggle('hidden',!hasTable)}if(p==='tournament')loadLeagues()}
 document.querySelectorAll('.nav button').forEach(b=>b.onclick=()=>page(b.dataset.page));
 function makePlayers(names){players=names.map((name,i)=>({id:crypto.randomUUID(),name,life:40,commander:{},poison:0,feedTokens:[],feed:i===0?'local':'remote'}));active=0;renderPlayers();renderTurn()}
 function playLifeAnimation(playerId,delta,showDelta=false){let index=players.findIndex(p=>p.id===playerId);if(index<0)return;let frame=document.querySelector('.player[data-player="'+index+'"]');if(!frame)return;let cls=delta<0?'damage-hit':'damage-heal';frame.classList.remove('damage-hit','damage-heal');void frame.offsetWidth;frame.classList.add(cls);setTimeout(()=>frame.classList.remove(cls),520);if(showDelta&&delta!==0){const rect=frame.getBoundingClientRect();let indicator=document.createElement('div');indicator.className='life-change-float '+(delta>0?'gain':'loss');indicator.textContent=(delta>0?'+':'')+delta;indicator.setAttribute('aria-label',(delta>0?'Gained ':'Lost ')+Math.abs(delta)+' life');indicator.style.position='fixed';indicator.style.left=(rect.left+rect.width/2)+'px';indicator.style.top=(rect.top+rect.height/2)+'px';indicator.style.zIndex='99999';document.body.appendChild(indicator);indicator.addEventListener('animationend',()=>indicator.remove(),{once:true});setTimeout(()=>indicator.remove(),3100)}}function dealPromptMarkup(playerIndex){const p=players[playerIndex];if(!p||p.emptySeat)return '';return contracts.filter(c=>c.status==='ACTIVE'&&c.signers?.some(x=>x.name===p.name)).map(c=>{const signer=c.signers.find(x=>x.name===p.name);const canRespond=!!signer&&!signer.signed&&!signer.declined&&(!signer.ownerId||signer.ownerId===ttUserId);return '<div class="deal-panel-prompt"><div class="deal-panel-prompt-title">📜 Deal proposal</div><strong>'+esc(c.title)+'</strong><div class="deal-panel-prompt-people">'+esc(c.signers.map(x=>x.name).join(', '))+'</div>'+(canRespond?'<div class="deal-panel-prompt-actions"><button class="deal-agree" onclick="signContract('+contracts.indexOf(c)+','+c.signers.indexOf(signer)+')">Agree</button><button class="deal-deny" onclick="declineContract('+contracts.indexOf(c)+','+c.signers.indexOf(signer)+')">Deny</button></div>':(signer?.signed?'<small>Agreed</small>':signer?.declined?'<small>Denied</small>':'<small>Awaiting participant responses</small>'))+'</div>'}).join('')}function renderPlayers(){let el=$('playerGrid');const seatTotal=ttSeatCount||4;const retainedVideos=new Map();el.querySelectorAll('.player[data-owner]').forEach(frame=>{const v=frame.querySelector('video.feed-video');if(v&&frame.dataset.owner)retainedVideos.set(frame.dataset.owner,v)});el.className='players '+(ttRoomId?'online-room ':'')+'seats-'+seatTotal+' '+(layout==='big-picture'?'big-picture':'grid-view');el.style.setProperty('--seat-count',seatTotal);el.innerHTML=Array.from({length:seatTotal},(_,i)=>players[i]||{emptySeat:true}).map((p,i)=>{if(p.emptySeat)return `<div class="player empty-seat" data-seat="${i}"><div class="playerhead"><div class="player-name-area"><strong>Player ${i+1}</strong></div><span class="pill">OPEN SEAT</span></div><div class="feed empty-seat-feed"><div class="empty-seat-content"><div class="empty-seat-icon">＋</div><h3>Open seat</h3><p>Invite someone to join your table</p><button class="primary" onclick="copySeatInvite()">Copy invite link</button></div></div><div class="empty-seat-footer"></div></div>`;p.commanders=p.commanders||[p.commander?.name||'', ''];let main=p.commander||{};let identity=[...new Set([...(p.commanderIdentity||''),...(p.commanderSlots||[]).filter(Boolean).flatMap(c=>(c.identity||'')),...(Array.isArray(p.commander?.identity)?p.commander.identity:(p.commander?.identity||''))].join('').toUpperCase().split(''))].filter(c=>'WUBRG'.includes(c)).join('');let colourMap={W:'#f4edda',U:'#38a5ff',B:'#b18bd8',R:'#ff4b4b',G:'#38df76'};let gradientColours=[...identity].map(c=>colourMap[c]).filter(Boolean);let gradientStops=gradientColours.map((c,n)=>`${c} ${Math.round(n*100/gradientColours.length)}%,${c} ${Math.round((n+1)*100/gradientColours.length)}%`).join(',');let borderStyle=gradientColours.length>1?`--commander-gradient:linear-gradient(135deg,${gradientStops})`:'';let art=main.image||main.image_uris?.art_crop||main.image_uris?.normal||'';return `<div class="player ${commanderClass(identity)} ${i===active?'active-turn':''} ${p.life<=0?'defeated':''}" data-player="${i}" data-owner="${esc(p.ownerId||'')}" style="${borderStyle}"><div class="player-art-backdrop" style="${art?`background-image:url('${art}')`:''}"></div><div class="feed" id="feed${i}" onclick="requestCardScan(event,${i})" ondragover="event.preventDefault()" ondrop="dropFeedToken(event,${i})" onpointerdown="feedPointerDown(event,${i})" onmousemove="magnifierMove(event,${i})" onmouseleave="magnifierHide(${i})"><div class="feed-rolls">${(p.rollResults||[]).map(r=>`<div class="feed-roll-result ${esc(r.shape)}">${r.shape==='coin'?'<img class="roll-result-art" src="'+(r.text==='H'?'/assets/heads-coin.webp':'/assets/tails-coin.webp')+'" alt="'+(r.text==='H'?'Heads':'Tails')+'">':r.shape==='d6'?'<img class="roll-result-art" src="/assets/six-sided-die.webp" alt="Six-sided die"><span class="roll-result-value">'+esc(r.text)+'</span>':'<img class="roll-result-art" src="/assets/twenty-sided-die.webp" alt="Twenty-sided die"><span class="roll-result-value">'+esc(r.text)+'</span>'}</div>`).join('')}</div>${((p.ownerId===ttUserId&&localStream)||ttRemoteStreams[p.ownerId])?'<video class="feed-video" autoplay muted playsinline></video>':`<div class="placeholder">▣<br><br>${p.feed==='local'?'Camera not enabled':'Waiting for player video'}<br><span class="small">Camera feed</span></div>`}<canvas class="magnifier-lens" id="magnifier${i}" width="840" height="840"></canvas>${cardScanOverlayMarkup(i)}<div class="feed-tokens">${(p.feedTokens||[]).map((t,j)=>`<span class="feed-token ${t.selected?'selected':''} ${t.adjusting?'controls-visible':''}" data-token-index="${j}" data-name="${esc(t.customNumber?'Custom':t.name)}" onmouseleave="this.classList.remove('controls-visible')" onpointerdown="feedPointerDown(event,${i})" style="left:-999px;top:-999px" title="Drag to reposition; drag off the battlefield to remove"><span class="token-symbol" onclick="event.stopPropagation();editNumberToken(${i},${j})">${counterImageMarkup(t.customNumber?'Number':t.name,t.count,!!t.customNumber)}</span><div class="counter-value-bar"><button class="token-adjust token-remove" title="Remove one" onclick="event.stopPropagation();adjustFeedToken(${i},${j},-1)">−</button><strong class="counter-value">${t.count}</strong><button class="token-adjust token-add" title="Add one" onclick="event.stopPropagation();adjustFeedToken(${i},${j},1)">+</button></div></span>`).join('')}</div>${dealPromptMarkup(i)}</div><div class="player-bottom-bar"><div class="player-identity-group"><strong class="player-display-name">${esc(p.name)}</strong><div class="commander-inputs">${p.commanders.map((n,j)=>`<input class="commander-name-field" list="commanderSuggestions${i}_${j}" value="${esc(n)}" placeholder="Commander ${j+1}" autocomplete="off" title="Type a commander name and choose a suggestion" oninput="suggestCommander(this,${i},${j})" onkeydown="if(event.key==='Enter'){event.preventDefault();setCommander(${i},${j},this.value)}" onblur="setCommander(${i},${j},this.value)" onmouseenter="showCommanderSlot(${i},${j},event)" onmouseleave="hidePreview()"><datalist id="commanderSuggestions${i}_${j}"></datalist>`).join('')}</div></div><div class="player-bottom-right"><div class="player-life-actions"><div class="playerhead"><button class="lifebtn" onclick="changeLife(${i},-1)">−</button><div class="life editable-life" role="button" tabindex="0" title="Click to edit life total" onclick="editLife(${i},this)">${p.life}</div><button class="lifebtn" onclick="changeLife(${i},1)">＋</button></div></div>${i===active?`<button class="primary player-pass-turn" onclick="advanceTurn()">Pass turn →</button>`:'' }<div class="actions player-panel-tools" style="margin-top:0"><div class="player-tools-left"></div><div class="player-media-controls"><div class="feed-adjustments"><div class="feed-flip-controls"><button type="button" data-axis="x" class="lifebtn feed-flip-button ${p.feedFlipX?'active':''}" onclick="toggleFeedFlip(${i},'x')" aria-pressed="${!!p.feedFlipX}" title="Flip camera left to right" aria-label="Flip horizontally">↔</button><button type="button" data-axis="y" class="lifebtn feed-flip-button ${p.feedFlipY?'active':''}" onclick="toggleFeedFlip(${i},'y')" aria-pressed="${!!p.feedFlipY}" title="Flip camera top to bottom" aria-label="Flip vertically">↕</button></div><label class="feed-zoom-control" title="Zoom this camera feed"><span aria-hidden="true">🔎</span><input type="range" min="1" max="2.5" step="0.1" value="${p.feedZoom||feedZoomLevels[i]||1}" aria-label="Video feed zoom" oninput="setFeedZoom(${i},this.value)"><span class="feed-zoom-value">${(p.feedZoom||feedZoomLevels[i]||1).toFixed(1)}×</span></label><button class="lifebtn magnify-toggle" id="magnifyToggle${i}" onclick="toggleMagnifier(${i},this)" aria-pressed="false" title="Magnify camera feed" aria-label="Magnify camera feed"><span aria-hidden="true">M</span></button></div><button class="compact-media-switch camera-seat-toggle ${p.ownerId===ttUserId&&!!localStream?'is-on':'is-off'}" role="switch" aria-checked="${p.ownerId===ttUserId&&!!localStream?'true':'false'}" aria-label="${localStream?'Disable camera':'Enable camera'}" onclick="toggleCamera()" ${p.ownerId===ttUserId?'':'disabled'}><span class="media-icon" aria-hidden="true">📷</span><span class="mic-switch-track"><span class="mic-switch-thumb"></span></span></button><button class="compact-media-switch mic-switch ${p.ownerId===ttUserId&&ttMicEnabled?'is-on':'is-muted'}" role="switch" aria-checked="${p.ownerId===ttUserId&&ttMicEnabled?'true':'false'}" aria-label="${ttMicEnabled?'Mute microphone':'Unmute microphone'}" onclick="toggleMic()" ${p.ownerId===ttUserId&&localStream?'':'disabled'}><span class="mic-switch-track"><span class="mic-switch-thumb"></span></span><span class="media-icon" aria-hidden="true">🎤</span></button></div></div></div></div></div>`}).join('');
@@ -1749,15 +1797,101 @@ $('createContract').onclick=()=>{let type=$('dealType').value,title=$('contractT
 window.signContract=(i,j)=>{const c=contracts[i];if(!c||!c.signers[j])return;const signer=c.signers[j];if(signer.ownerId&&signer.ownerId!==ttUserId)return;signer.signed=true;let all=c.signers.every(x=>x.signed);c.status=all?'SIGNED':'ACTIVE';const signedPlayerIndex=players.findIndex(p=>p.ownerId===ttUserId);if(signedPlayerIndex>=0){const notice={id:crypto.randomUUID(),playerOwnerId:ttUserId,playerName:players[signedPlayerIndex]?.name||signer.name};dealSignedNotices.push(notice);seenDealSignedNoticeIds.add(notice.id)}renderContracts();renderPlayers();if(signedPlayerIndex>=0)showDealModal(signedPlayerIndex);ttPublish();if(!all)toast('Agreement recorded')};
 window.declineContract=(i,j)=>{const c=contracts[i];if(!c||!c.signers[j])return;const signer=c.signers[j];if(signer.ownerId&&signer.ownerId!==ttUserId)return;signer.declined=true;c.status='DECLINED';renderContracts();renderPlayers();ttPublish();toast('Contract declined')};
 window.cancelContract=i=>{contracts.splice(i,1);renderContracts();toast('Contract cancelled')};
-$('startNewLeague').onclick=()=>{$('leagueHome').classList.add('hidden');$('leagueChoices').classList.remove('hidden');$('leagueSetup').classList.add('hidden')};
-$('backToLeagues').onclick=()=>{$('leagueChoices').classList.add('hidden');$('leagueHome').classList.remove('hidden')};
+
+let ttLeaguesCache=[];
+let ttLeagueEditingId=null;
+let ttLeaguePlayerDraft=[''];
+function ttLeagueEsc(value){return String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))}
+function ttRenderCustomLeaguePlayers(){
+ const host=$('customLeaguePlayers');if(!host)return;
+ host.innerHTML=ttLeaguePlayerDraft.map((name,i)=>'<div class="custom-league-player-row"><span class="custom-player-number">'+(i+1)+'</span><input class="field custom-league-player-input" data-player-index="'+i+'" maxlength="60" value="'+ttLeagueEsc(name)+'" placeholder="Player '+(i+1)+' name" aria-label="Player '+(i+1)+' name">'+(ttLeaguePlayerDraft.length>1?'<button type="button" class="custom-remove-player" data-remove-player="'+i+'" aria-label="Remove player '+(i+1)+'">✕</button>':'')+'</div>').join('');
+ host.querySelectorAll('.custom-league-player-input').forEach(input=>input.addEventListener('input',()=>{ttLeaguePlayerDraft[Number(input.dataset.playerIndex)]=input.value}));
+ host.querySelectorAll('[data-remove-player]').forEach(button=>button.addEventListener('click',()=>{ttLeaguePlayerDraft.splice(Number(button.dataset.removePlayer),1);ttRenderCustomLeaguePlayers()}));
+}
+function ttResetCustomLeagueForm(){
+ ttLeagueEditingId=null;ttLeaguePlayerDraft=[''];ttRenderCustomLeaguePlayers();
+ $('customLeagueName').value='';$('customNotes').value='';
+ document.querySelectorAll('.custom-placement-points').forEach((input,i)=>input.value=5-i);
+ $('saveCustomLeague').textContent='Create custom league';$('customSaved').textContent='Your league will be saved to your Table Tap account and shared with invited viewers.';
+ $('customLeagueInvite').classList.add('hidden');$('customLeagueInvite').innerHTML='';
+}
+function ttReadCustomLeagueForm(){
+ const players=ttLeaguePlayerDraft.map(x=>String(x||'').trim());
+ if(!$('customLeagueName').value.trim())throw new Error('Please enter a league name.');
+ if(!players.length||players.some(x=>!x))throw new Error('Please enter a name for every player. The creator must enter their own name too.');
+ if(new Set(players.map(x=>x.toLocaleLowerCase())).size!==players.length)throw new Error('Each player must have a different name.');
+ const points=Array.from(document.querySelectorAll('.custom-placement-points')).sort((a,b)=>Number(a.dataset.place)-Number(b.dataset.place)).map(x=>Number(x.value));
+ if(points.length!==6||points.some(x=>!Number.isInteger(x)||x<0))throw new Error('Enter a whole-number score of zero or more for every placement.');
+ return {name:$('customLeagueName').value.trim(),players,points,notes:$('customNotes').value.trim()};
+}
+async function ttEnsureLeagueAuth(){await ttConnect();if(!ttSupabase||!ttUserId)throw new Error('Could not connect to your Table Tap account.')}
+async function loadLeagues(){
+ try{
+  await ttEnsureLeagueAuth();
+  const {data,error}=await ttSupabase.from('table_tap_leagues').select('id,name,league_type,placement_points,notes,owner_id,created_at,table_tap_league_players(id,display_name,sort_order)').order('created_at',{ascending:false});
+  if(error)throw error;
+  ttLeaguesCache=data||[];ttRenderLeagueLists();
+ }catch(error){console.warn('Could not load leagues:',error);$('currentLeaguesEmpty').textContent='Could not load leagues. '+(error.message||'Please try again.')}
+}
+function ttRenderLeagueLists(){
+ const current=$('currentLeaguesList'),empty=$('currentLeaguesEmpty');if(!current||!empty)return;
+ current.innerHTML=ttLeaguesCache.map(league=>'<button type="button" class="panel league-list-card" data-open-league="'+league.id+'"><span><strong>'+ttLeagueEsc(league.name)+'</strong><small>'+((league.table_tap_league_players||[]).length)+' players · '+(league.owner_id===ttUserId?'Creator · full access':'Invited viewer · read only')+'</small></span><span class="league-open-arrow">View →</span></button>').join('');
+ empty.classList.toggle('hidden',ttLeaguesCache.length>0);
+ current.querySelectorAll('[data-open-league]').forEach(button=>button.addEventListener('click',()=>ttOpenLeague(button.dataset.openLeague)));
+}
+function ttOpenLeague(leagueId){
+ const league=ttLeaguesCache.find(x=>x.id===leagueId);if(!league)return;
+ const owner=league.owner_id===ttUserId,players=(league.table_tap_league_players||[]).sort((a,b)=>a.sort_order-b.sort_order);
+ const points=Array.isArray(league.placement_points)?league.placement_points:[5,4,3,2,1,0];
+ $('leagueDetail').classList.remove('hidden');
+ $('leagueDetail').innerHTML='<div class="panel league-detail-panel"><div class="top"><div><div class="eyebrow">'+(owner?'League creator':'Invited viewer · read only')+'</div><h2>'+ttLeagueEsc(league.name)+'</h2></div><button type="button" id="closeLeagueDetail">✕ Close</button></div><div class="league-detail-grid"><div><h3>Players</h3><ol class="league-viewer-player-list">'+players.map(p=>'<li>'+ttLeagueEsc(p.display_name)+'</li>').join('')+'</ol></div><div><h3>Points per placement</h3><div class="league-viewer-points">'+points.map((v,i)=>'<div><span>'+(i+1)+(i===0?'st':i===1?'nd':i===2?'rd':'th')+'</span><strong>'+ttLeagueEsc(v)+'</strong></div>').join('')+'</div></div></div>'+(league.notes?'<div class="section"><h3>Additional notes</h3><p class="muted">'+ttLeagueEsc(league.notes)+'</p></div>':'')+(owner?'<div class="actions"><button type="button" class="primary" id="editLeagueDetails">Edit league</button><button type="button" id="createLeagueInvite">Generate invite link</button></div><div id="leagueInviteResult" class="section hidden"></div>':'<div class="section note">You have view-only access. Only the league creator can edit this league or its settings.</div>')+'</div>';
+ $('closeLeagueDetail').onclick=()=>{$('leagueDetail').classList.add('hidden');$('leagueDetail').innerHTML=''};
+ if(owner){
+  $('editLeagueDetails').onclick=()=>ttEditLeague(league);
+  $('createLeagueInvite').onclick=async()=>{const button=$('createLeagueInvite');button.disabled=true;button.textContent='Generating…';try{const {data,error}=await ttSupabase.rpc('create_table_tap_league_invite',{p_league_id:league.id});if(error)throw error;const url=new URL(window.location.href);url.searchParams.set('leagueInvite',data);const link=url.toString();$('leagueInviteResult').classList.remove('hidden');$('leagueInviteResult').innerHTML='<h3>League invite link</h3><p class="muted small">Anyone with this link can join as a viewer. They cannot edit the league.</p><div class="league-invite-link-row"><input class="field" id="leagueInviteUrl" readonly value="'+ttLeagueEsc(link)+'"><button type="button" class="primary" id="copyLeagueInvite">Copy link</button></div>';$('copyLeagueInvite').onclick=async()=>{try{await navigator.clipboard.writeText(link);toast('Invite link copied')}catch(e){$('leagueInviteUrl').select();document.execCommand('copy');toast('Invite link copied')}};}catch(error){toast(error.message||'Could not create invite link')}finally{button.disabled=false;button.textContent='Generate invite link'}};
+ }
+}
+function ttEditLeague(league){
+ ttLeagueEditingId=league.id;ttLeaguePlayerDraft=(league.table_tap_league_players||[]).sort((a,b)=>a.sort_order-b.sort_order).map(p=>p.display_name);if(!ttLeaguePlayerDraft.length)ttLeaguePlayerDraft=[''];
+ $('customLeagueName').value=league.name;$('customNotes').value=league.notes||'';
+ const points=Array.isArray(league.placement_points)?league.placement_points:[5,4,3,2,1,0];
+ document.querySelectorAll('.custom-placement-points').forEach((input,i)=>input.value=points[i]??0);
+ ttRenderCustomLeaguePlayers();$('saveCustomLeague').textContent='Save league changes';$('customSaved').textContent='Editing '+league.name+'. Invited players remain view-only.';
+ $('customLeagueInvite').classList.add('hidden');$('leagueDetail').classList.add('hidden');
+ $('leagueHome').classList.add('hidden');$('leagueChoices').classList.add('hidden');$('leagueSetup').classList.remove('hidden');$('leagueSetupTitle').textContent='Edit Custom League';$('customLeague').classList.remove('hidden');$('presetLeague').classList.add('hidden');
+}
+async function ttHandleLeagueInvite(){
+ const params=new URLSearchParams(window.location.search),token=params.get('leagueInvite');if(!token)return;
+ try{await ttEnsureLeagueAuth();const {data,error}=await ttSupabase.rpc('join_table_tap_league',{p_invite_token:token});if(error)throw error;
+  params.delete('leagueInvite');const cleaned=window.location.pathname+(params.toString()?'?'+params.toString():'')+window.location.hash;window.history.replaceState({},'',cleaned);
+  await loadLeagues();page('tournament');ttOpenLeague(data);toast('League added to your Current Leagues');
+ }catch(error){toast(error.message||'This league invite could not be accepted')}
+}
+$('startNewLeague').onclick=()=>{$('leagueHome').classList.add('hidden');$('leagueChoices').classList.remove('hidden');$('leagueSetup').classList.add('hidden');$('leagueDetail').classList.add('hidden')};
+$('backToLeagues').onclick=()=>{$('leagueChoices').classList.add('hidden');$('leagueHome').classList.remove('hidden');$('leagueSetup').classList.add('hidden');$('leagueDetail').classList.add('hidden');loadLeagues()};
 $('backToLeagueChoices').onclick=()=>{$('leagueSetup').classList.add('hidden');$('leagueChoices').classList.remove('hidden')};
 $('chooseMagicMondays').onclick=()=>{$('leagueChoices').classList.add('hidden');$('leagueSetup').classList.remove('hidden');$('leagueSetupTitle').textContent='Magic Mondays';$('presetLeague').classList.remove('hidden');$('customLeague').classList.add('hidden')};
-$('chooseCustomLeague').onclick=()=>{$('leagueChoices').classList.add('hidden');$('leagueSetup').classList.remove('hidden');$('leagueSetupTitle').textContent='Custom League';$('customLeague').classList.remove('hidden');$('presetLeague').classList.add('hidden')};
-$('saveCustomLeague').onclick=()=>{let name=$('customLeagueName').value.trim()||'My Custom League';let obj={name,first:+$('customFirst').value,second:+$('customSecond').value,third:+$('customThird').value,best:+$('customBest').value,minimum:+$('customMinimum').value,notes:$('customNotes').value};localStorage.setItem('tabletap_custom_league',JSON.stringify(obj));$('customSaved').innerHTML=`<b>${esc(name)}</b> saved in this browser.<br>Scoring: 1st ${obj.first}, 2nd ${obj.second}, 3rd ${obj.third}. Best ${obj.best||'all'} results; minimum ${obj.minimum} games.${obj.notes?'<br>'+esc(obj.notes):''}`;toast('Custom league settings saved')};
-$('resetCustom').onclick=()=>{['customLeagueName','customNotes'].forEach(id=>$(id).value='');$('customFirst').value=3;$('customSecond').value=1;$('customThird').value=0;$('customBest').value=10;$('customMinimum').value=0};
-function restoreCustom(){try{let o=JSON.parse(localStorage.getItem('tabletap_custom_league'));if(!o)return;$('customLeagueName').value=o.name;$('customFirst').value=o.first;$('customSecond').value=o.second;$('customThird').value=o.third;$('customBest').value=o.best;$('customMinimum').value=o.minimum;$('customNotes').value=o.notes||'';$('customSaved').textContent='Saved custom league: '+o.name}catch(e){}}
-
+$('chooseCustomLeague').onclick=()=>{ttResetCustomLeagueForm();$('leagueChoices').classList.add('hidden');$('leagueSetup').classList.remove('hidden');$('leagueSetupTitle').textContent='Custom League';$('customLeague').classList.remove('hidden');$('presetLeague').classList.add('hidden')};
+$('addCustomLeaguePlayer').onclick=()=>{if(ttLeaguePlayerDraft.length>=100){toast('A league can have up to 100 players');return}ttLeaguePlayerDraft.push('');ttRenderCustomLeaguePlayers();$('customLeaguePlayers').lastElementChild?.querySelector('input')?.focus()};
+$('saveCustomLeague').onclick=async()=>{
+ const button=$('saveCustomLeague');button.disabled=true;
+ try{
+  await ttEnsureLeagueAuth();const obj=ttReadCustomLeagueForm();
+  let leagueId=ttLeagueEditingId;
+  if(leagueId){const {error}=await ttSupabase.rpc('update_table_tap_custom_league',{p_league_id:leagueId,p_name:obj.name,p_players:obj.players,p_points:obj.points,p_notes:obj.notes});if(error)throw error}
+  else{const {data,error}=await ttSupabase.rpc('create_table_tap_custom_league',{p_name:obj.name,p_players:obj.players,p_points:obj.points,p_notes:obj.notes});if(error)throw error;leagueId=data}
+  $('customSaved').textContent=ttLeagueEditingId?'League changes saved. Invited players can view the updated data.':'League created and saved to your Table Tap account.';
+  $('customLeagueInvite').classList.remove('hidden');$('customLeagueInvite').innerHTML='<p class="muted small">Your league has been saved. Create an invite link to give other players read-only access.</p><button type="button" id="createInitialLeagueInvite" class="primary">Generate viewer invite link</button><div id="initialLeagueInviteResult"></div>';
+  $('createInitialLeagueInvite').onclick=async()=>{const {data,error}=await ttSupabase.rpc('create_table_tap_league_invite',{p_league_id:leagueId});if(error){toast(error.message||'Could not create invite link');return}const url=new URL(window.location.href);url.searchParams.set('leagueInvite',data);const link=url.toString();$('initialLeagueInviteResult').innerHTML='<div class="league-invite-link-row"><input class="field" id="initialLeagueInviteUrl" readonly value="'+ttLeagueEsc(link)+'"><button type="button" class="primary" id="copyInitialLeagueInvite">Copy link</button></div>';$('copyInitialLeagueInvite').onclick=async()=>{try{await navigator.clipboard.writeText(link);toast('Invite link copied')}catch(e){$('initialLeagueInviteUrl').select();document.execCommand('copy');toast('Invite link copied')}}};
+  const wasEditing=!!ttLeagueEditingId;await loadLeagues();ttLeagueEditingId=null;
+  $('leagueSetup').classList.add('hidden');$('leagueChoices').classList.add('hidden');$('leagueHome').classList.remove('hidden');
+  toast(wasEditing?'League changes saved':'Custom league created');
+  const saved=ttLeaguesCache.find(x=>x.id===leagueId);if(saved)ttOpenLeague(saved);
+ }catch(error){toast(error.message||'Could not save league');$('customSaved').textContent=error.message||'Could not save league.'}
+ finally{button.disabled=false}
+};
+$('resetCustom').onclick=()=>ttResetCustomLeagueForm();
+ttRenderCustomLeaguePlayers();
 
 /* Table Tap shared-room sync */
 const TT_SUPABASE_URL='https://qsynaycoohhsgithytnx.supabase.co';
@@ -2650,6 +2784,7 @@ function confirmScannedCard(i){const c=cardScanCandidates[i];if(!c||!players[i])
 function dismissScannedCard(i){delete cardScanQueues[i];delete cardScanCandidates[i];delete cardScanLastSeen[i];setCardScanOverlay(i,cardScanOverlayMarkup(i))}
 
 
+ttHandleLeagueInvite();
 </script>
 <style id="live-card-recognition">
 .card-scan-overlay{position:absolute;left:8px;right:8px;bottom:8px;z-index:8;display:flex;align-items:center;gap:8px;padding:7px 9px;background:#091321ed;border:1px solid #526d92;border-radius:9px;color:#eef5ff;font-size:11px;pointer-events:auto;max-height:112px;overflow:hidden}

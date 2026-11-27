@@ -31,3 +31,7 @@ Use small, descriptive events such as:
 - `commander.changed`.
 
 Persist the event before applying it locally; subscribers apply committed events from other members. Do not broadcast camera frames through this event stream—video will use a dedicated WebRTC service later.
+
+
+## Custom leagues
+The `002_custom_leagues.sql` migration adds centrally stored custom leagues, manually entered player names, six configurable placement scores, and shareable viewer invites. League creators can update league settings through owner-checked RPC functions. Invitees join through a tokenised link and receive read-only access enforced by Row Level Security; invite tokens are stored as hashes.
