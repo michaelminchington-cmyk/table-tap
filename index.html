@@ -1622,7 +1622,8 @@ $('endRoom').onclick=async()=>{if(!ttIsRoomCreator||!ttRoomId||!ttSupabase)retur
 document.addEventListener('keydown',e=>{if(e.code!=='Space'||e.repeat||e.ctrlKey||e.altKey||e.metaKey)return;const t=e.target;if(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))return;if(!document.getElementById('room')?.classList.contains('hidden')){e.preventDefault();advanceTurn()}});
 
 
-document.querySelectorAll('[data-layout]').forEach(b=>b.onclick=()=>{layout=b.dataset.layout==='big-picture'?'big-picture':'grid';document.querySelectorAll('[data-layout]').forEach(x=>{x.classList.toggle('selected',x.dataset.layout===layout);x.setAttribute('aria-pressed',String(x.dataset.layout===layout))});renderPlayers();ttAttachMedia();requestAnimationFrame(()=>players.forEach((p,i)=>ttPositionFeedTokens(i)));toast(layout==='big-picture'?'Big Picture View selected':'Grid view selected')});
+function setRoomLayout(mode){layout=mode==='big-picture'?'big-picture':'grid';document.querySelectorAll('[data-layout]').forEach(x=>{const selected=x.dataset.layout===layout;x.classList.toggle('selected',selected);x.setAttribute('aria-pressed',String(selected))})}
+document.querySelectorAll('[data-layout]').forEach(b=>b.onclick=()=>{setRoomLayout(b.dataset.layout);renderPlayers();ttAttachMedia();requestAnimationFrame(()=>players.forEach((p,i)=>ttPositionFeedTokens(i)));toast(layout==='big-picture'?'Big Picture View selected':'Grid view selected')});
 async function cameraFor(i){try{if(i<0||!players[i]||players[i].ownerId!==ttUserId)throw new Error('Your camera can only be assigned to your own player seat.');if(!navigator.mediaDevices?.getUserMedia)throw new Error('Camera access requires HTTPS or localhost.');if(localStream)return;localStream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30,max:30}},audio:true});localStream.getAudioTracks().forEach(t=>t.enabled=false);players[i].feed='local';ttSendRtc('*',{type:'camera-ready'});ttMicEnabled=false;Object.entries(ttPeers).forEach(([id,pc])=>{ttAddLocalTracks(pc);if(String(ttUserId)<String(id))ttMakeOffer(id);else ttSendRtc(id,{type:'renegotiate'})});renderPlayers();ttAttachMedia();toast('Camera connected · microphone muted by default')}catch(e){toast(e.message||'Could not access camera')}}
 let cardSearchState={q:'',page:1,hasMore:false},cardSearchTimer=null,lastScryfallRequestAt=0,scryfallQueue=Promise.resolve();
 function scryfallFetch(url){const task=scryfallQueue.then(async()=>{let wait=Math.max(0,550-(Date.now()-lastScryfallRequestAt));if(wait)await new Promise(resolve=>setTimeout(resolve,wait));lastScryfallRequestAt=Date.now();let requestUrl=(location.protocol==='http:'||location.protocol==='https:')?'/api/scryfall?url='+encodeURIComponent(url):url;let response=await fetch(requestUrl,{headers:{'Accept':'application/json;q=0.9,*/*;q=0.8'}});let body=await response.json().catch(()=>({}));if(response.status===429)throw new Error('Scryfall is rate-limiting requests. Please wait a moment and try again.');if(!response.ok)throw new Error(body.details||(response.status===404?'No matching cards found':`Scryfall returned HTTP ${response.status}`));return body});scryfallQueue=task.catch(()=>{});return task}
@@ -1872,6 +1873,7 @@ async function ttSubscribe(roomId){
  const {data:rosterData,error:rosterError}=await ttSupabase.rpc('get_table_tap_room_roster',{target_room:roomId});if(!rosterError&&rosterData)ttApplyRoster(rosterData);
 }
 async function ttCreateRoom(roomCode,hostName,seatCount=4,roomName='Untitled table'){
+ setRoomLayout('grid');
  const sb=await ttConnect();ttIsRoomCreator=true;$('endRoom').hidden=false;ttSeatCount=Math.max(2,Math.min(6,Number(seatCount)||4));tableName=(roomName||'').trim()||'Untitled table';
  $('sidebarTableName').textContent=tableName;$('sidebarTableCode').textContent=roomCode;$('tableSidebar').classList.remove('hidden');
  const {data:roomId,error}=await sb.rpc('create_table_tap_room_with_seats',{room_code:roomCode,requested_seats:ttSeatCount,host_display_name:hostName});if(error)throw error;
@@ -1883,6 +1885,7 @@ async function ttCreateRoom(roomCode,hostName,seatCount=4,roomName='Untitled tab
  renderPlayers();renderTurn();renderContractOptions();renderContracts();page('room');
 }
 async function ttJoinRoom(roomCode,displayName){
+ setRoomLayout('grid');
  ttIsRoomCreator=false;$('endRoom').hidden=true;const sb=await ttConnect();const joiningName=(displayName||'Guest').trim()||'Guest';
  const {data:claim,error}=await sb.rpc('claim_table_tap_room_seat',{room_code:roomCode,requested_name:joiningName});if(error)throw error;
  code=roomCode;$('sidebarTableCode').textContent=code;players=[];ttSpectators=[];ttIsSpectator=false;
