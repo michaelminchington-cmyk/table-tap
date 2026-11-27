@@ -2178,8 +2178,7 @@ async function identifyCardTitleLocally(cardCanvas){
  if(!cardCanvas||!cardCanvas.width||!cardCanvas.height)throw new Error('The isolated card image is unavailable');
  const worker=await getTtOcrWorker(),T=window.Tesseract;
  const W=840,H=1176;
- // Check the complete 360-degree orientation in quarter-turn steps. Repeat
- // every angle mirrored as well, because some camera pipelines reverse text.
+ // Test all four edges as the top edge, with and without mirroring.
  const variants=[
   {label:'0-degrees',rotation:0,mirror:false},
   {label:'90-degrees',rotation:90,mirror:false},
@@ -2201,8 +2200,7 @@ async function identifyCardTitleLocally(cardCanvas){
    if(variant.rotation===90){oc.translate(H,0);oc.rotate(Math.PI/2)}
    else if(variant.rotation===180){oc.translate(W,H);oc.rotate(Math.PI)}
    else if(variant.rotation===270){oc.translate(0,W);oc.rotate(-Math.PI/2)}
-   oc.drawImage(cardCanvas,0,0,W,H);
-   oc.restore();
+   oc.drawImage(cardCanvas,0,0,W,H);oc.restore();
    if(variant.mirror){
     const mirrored=document.createElement('canvas');mirrored.width=oriented.width;mirrored.height=oriented.height;
     const mc=mirrored.getContext('2d',{willReadFrequently:true});
@@ -2210,56 +2208,60 @@ async function identifyCardTitleLocally(cardCanvas){
     oriented.width=mirrored.width;oriented.height=mirrored.height;
     oriented.getContext('2d').drawImage(mirrored,0,0);
    }
-
-   // Read the whole upper half after each rotation. Quarter-turns also handle
-   // cases where the perspective warp has placed the title edge on a side.
-   const upperHalf=document.createElement('canvas');
-   upperHalf.width=1680;upperHalf.height=Math.round(1680*(oriented.height/2)/oriented.width);
-   const uc=upperHalf.getContext('2d',{willReadFrequently:true});
-   uc.imageSmoothingEnabled=true;uc.imageSmoothingQuality='high';
-   uc.drawImage(oriented,0,0,oriented.width,oriented.height/2,0,0,upperHalf.width,upperHalf.height);
-   const pixels=uc.getImageData(0,0,upperHalf.width,upperHalf.height),d=pixels.data;
+   // OCR the entire card, not just the upper half. This lets the position of
+   // every text line be compared against the title-bar position for each
+   // possible top edge, without clipping a title on quarter-turn attempts.
+   const scan=document.createElement('canvas');scan.width=1680;scan.height=Math.round(1680*oriented.height/oriented.width);
+   const sc=scan.getContext('2d',{willReadFrequently:true});
+   sc.imageSmoothingEnabled=true;sc.imageSmoothingQuality='high';
+   sc.drawImage(oriented,0,0,oriented.width,oriented.height,0,0,scan.width,scan.height);
+   const pixels=sc.getImageData(0,0,scan.width,scan.height),d=pixels.data;
+   // Lift shadows and expand local tonal separation while retaining the
+   // complete card layout so the title line can be located geometrically.
    for(let n=0;n<d.length;n+=4){
-    const luminance=d[n]*.299+d[n+1]*.587+d[n+2]*.114;
-    const value=Math.max(0,Math.min(255,(luminance-92)*1.9+152));
+    const lum=d[n]*.299+d[n+1]*.587+d[n+2]*.114;
+    const value=Math.max(0,Math.min(255,(lum-88)*1.95+150));
     d[n]=d[n+1]=d[n+2]=value;
    }
-   uc.putImageData(pixels,0,0);
+   sc.putImageData(pixels,0,0);
    await worker.setParameters({tessedit_pageseg_mode:T.PSM.SPARSE_TEXT,preserve_interword_spaces:'1'});
-   const result=await worker.recognize(upperHalf);
-   const raw=String(result?.data?.text||'');
+   const result=await worker.recognize(scan),raw=String(result?.data?.text||'');
    const lines=(result?.data?.lines||[]).map(line=>{
     const text=cleanOcrCardTitle(line.text||''),box=line.bbox||{};
-    const y=(Number(box.y0||0)+Number(box.y1||0))/2,x=(Number(box.x0||0)+Number(box.x1||0))/2;
-    return {text,raw:String(line.text||''),ocrConfidence:Math.max(0,Math.min(100,Number(line.confidence)||0)),x,y,bbox:box};
+    const x0=Number(box.x0||0),x1=Number(box.x1||0),y0=Number(box.y0||0),y1=Number(box.y1||0);
+    return {text,raw:String(line.text||''),ocrConfidence:Math.max(0,Math.min(100,Number(line.confidence)||0)),
+     x:(x0+x1)/2,y:(y0+y1)/2,width:Math.max(0,x1-x0),height:Math.max(0,y1-y0),bbox:box};
    }).filter(line=>line.text.length>=3);
-   // The title is normally the first readable text line in the upper card
-   // region. Keep a wider vertical window for darker cards where OCR fragments
-   // the title line or detects a little artwork texture as text.
-   const titleLines=lines.filter(line=>line.y<=upperHalf.height*.38&&line.x<=upperHalf.width*.94)
+   // On a Magic card the title is a single text line close to the top edge.
+   // Prefer that band strongly; don't let high-confidence rules text lower
+   // down the card outrank a weaker but correctly positioned title.
+   const titleLines=lines.filter(line=>line.y<=scan.height*.145&&line.x<=scan.width*.97)
     .sort((a,b)=>{
-     const as=a.ocrConfidence-(a.y/upperHalf.height)*34-(a.x/upperHalf.width)*4;
-     const bs=b.ocrConfidence-(b.y/upperHalf.height)*34-(b.x/upperHalf.width)*4;
-     return bs-as;
+     const score=line=>line.ocrConfidence
+      +Math.min(12,(line.width/scan.width)*18)
+      -Math.abs((line.y/scan.height)-.075)*150
+      -(line.x/scan.width)*2;
+     return score(b)-score(a);
     });
-   const chosen=titleLines[0]||lines.sort((a,b)=>b.ocrConfidence-a.ocrConfidence)[0];
+   const chosen=titleLines[0]||lines.filter(line=>line.y<=scan.height*.22)
+    .sort((a,b)=>b.ocrConfidence-a.ocrConfidence)[0];
    const fallback=cleanOcrCardTitle(raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)[0]||raw);
    const title=chosen?.text||fallback;
-   const positionScore=chosen?Math.max(0,1-(chosen.y/upperHalf.height)) * 12:0;
+   const positionScore=chosen?Math.max(0,1-Math.abs((chosen.y/scan.height)-.075)/.145)*18:0;
    results.push({
     title,raw,ocrConfidence:chosen?.ocrConfidence??Math.max(0,Math.min(100,Number(result?.data?.confidence)||0)),
     orientation:variant.label,rotationDegrees:variant.rotation,mirrored:variant.mirror,
-    extractionRegion:'upper-half',titleLineY:chosen?.y??null,titleLineX:chosen?.x??null,
-    detectedTitleLines:titleLines.length,orientationScore:(chosen?.ocrConfidence||0)+positionScore
+    extractionRegion:'full-card-title-band',titleLineY:chosen?.y??null,titleLineX:chosen?.x??null,
+    titleLineWidth:chosen?.width??null,detectedTitleLines:titleLines.length,
+    orientationScore:(chosen?.ocrConfidence||0)+positionScore
    });
   }
  }finally{
-  // Always restore the shared worker even if one orientation fails.
   await worker.setParameters({tessedit_pageseg_mode:T.PSM.SINGLE_LINE,preserve_interword_spaces:'1'});
  }
  const candidates=results.filter(r=>r.title.length>=3)
   .sort((a,b)=>b.orientationScore-a.orientationScore||b.ocrConfidence-a.ocrConfidence);
- if(!candidates.length)throw new Error('Could not read the title in the upper half of the card in any rotation or mirror orientation. Try reducing glare and keeping the short edge visible.');
+ if(!candidates.length)throw new Error('Could not locate readable title text in any card orientation. Try reducing glare and keeping the full card visible.');
  return {...candidates[0],candidates,attempts:results};
 }
 async function resolveOcrTitleWithScryfall(ocr,playerIndex){
