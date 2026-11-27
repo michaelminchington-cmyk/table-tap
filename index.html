@@ -3047,3 +3047,75 @@ function dismissScannedCard(i){delete cardScanQueues[i];delete cardScanCandidate
  #playerGrid .player .player-pass-turn{right:12px!important;bottom:66px!important;padding:8px 14px!important;font-size:12px!important}
 }
 </style>
+<style id="pass-turn-size-and-player-identity-row">
+/* Increase Pass Turn's existing dimensions by 50%; preserve its anchor,
+   gold treatment, translucency and the independent life-total positioning. */
+#playerGrid .player .player-pass-turn{
+ padding:18px 33px!important;
+ min-height:63px!important;
+ font-size:21px!important;
+}
+/* Keep player name first, followed by Commander 1 and Commander 2 on one row. */
+#playerGrid.players.online-room .player-bottom-bar .player-name-area,
+#playerGrid.players.seats-4 .player-bottom-bar .player-name-area{
+ display:flex!important;
+ flex:0 1 auto!important;
+ flex-direction:row!important;
+ flex-wrap:nowrap!important;
+ align-items:center!important;
+ justify-content:flex-start!important;
+ gap:8px!important;
+ width:auto!important;
+ min-width:0!important;
+ max-width:100%!important;
+ overflow:hidden!important;
+}
+#playerGrid.players.online-room .player-bottom-bar .player-name-area>strong,
+#playerGrid.players.seats-4 .player-bottom-bar .player-name-area>strong{
+ display:block!important;
+ flex:0 0 auto!important;
+ width:auto!important;
+ max-width:100px!important;
+ margin:0!important;
+ white-space:nowrap!important;
+ overflow:hidden!important;
+ text-overflow:ellipsis!important;
+}
+#playerGrid.players.online-room .player-bottom-bar .commander-inputs,
+#playerGrid.players.seats-4 .player-bottom-bar .commander-inputs{
+ display:flex!important;
+ flex:0 1 auto!important;
+ flex-direction:row!important;
+ flex-wrap:nowrap!important;
+ align-items:center!important;
+ justify-content:flex-start!important;
+ gap:6px!important;
+ width:auto!important;
+ min-width:0!important;
+ max-width:100%!important;
+ overflow:hidden!important;
+}
+#playerGrid.players.online-room .player-bottom-bar .commander-name-field,
+#playerGrid.players.seats-4 .player-bottom-bar .commander-name-field{
+ display:block!important;
+ flex:0 1 112px!important;
+ width:112px!important;
+ min-width:55px!important;
+ max-width:112px!important;
+ height:32px!important;
+ min-height:32px!important;
+ padding:5px 7px!important;
+ font-size:10px!important;
+ white-space:nowrap!important;
+ overflow:hidden!important;
+}
+@media(max-width:560px){
+ #playerGrid .player .player-pass-turn{padding:12px 21px!important;min-height:48px!important;font-size:16px!important}
+ #playerGrid.players.online-room .player-bottom-bar .player-name-area,
+ #playerGrid.players.seats-4 .player-bottom-bar .player-name-area{gap:5px!important}
+ #playerGrid.players.online-room .player-bottom-bar .player-name-area>strong,
+ #playerGrid.players.seats-4 .player-bottom-bar .player-name-area>strong{max-width:68px!important;font-size:10px!important}
+ #playerGrid.players.online-room .player-bottom-bar .commander-name-field,
+ #playerGrid.players.seats-4 .player-bottom-bar .commander-name-field{flex-basis:76px!important;width:76px!important;min-width:42px!important;height:28px!important;min-height:28px!important}
+}
+</style>
