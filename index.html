@@ -1471,39 +1471,7 @@ textarea.field{resize:vertical}.player.commander-white{border:4px solid #fff0bd}
   display: none !important;
 }
 </style>
-<style id="online-room-four-seat-grid-final">
-/* Explicit four-seat online room geometry. This is intentionally in the document head. */
-#playerGrid.players.online-room.seats-4{
- display:grid!important;
- grid-template-columns:repeat(2,minmax(0,1fr))!important;
- grid-template-rows:repeat(2,minmax(0,1fr))!important;
- grid-auto-flow:row!important;grid-auto-rows:minmax(0,1fr)!important;
- width:100%!important;height:calc(100vh - 164px)!important;min-height:560px!important;max-height:860px!important;
- gap:10px!important;align-items:stretch!important;
-}
-#playerGrid.players.online-room.seats-4>.player{ 
- display:grid!important;grid-template-columns:minmax(0,1fr)!important;
- grid-template-rows:28px minmax(0,1fr) 42px!important;
- width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;
- aspect-ratio:auto!important;overflow:hidden!important;align-self:stretch!important;position:relative!important;
-}
-#playerGrid.players.online-room.seats-4>.player:nth-child(1){grid-area:1/1!important}
-#playerGrid.players.online-room.seats-4>.player:nth-child(2){grid-area:1/2!important}
-#playerGrid.players.online-room.seats-4>.player:nth-child(3){grid-area:2/2!important}
-#playerGrid.players.online-room.seats-4>.player:nth-child(4){grid-area:2/1!important}
-#playerGrid.players.online-room.seats-4>.player>.player-art-backdrop{position:absolute!important;inset:0!important;z-index:0!important;pointer-events:none!important}
-#playerGrid.players.online-room.seats-4>.player>.playerhead{grid-row:1!important;grid-column:1!important;min-height:0!important;margin:0!important;position:relative!important;z-index:2!important}
-#playerGrid.players.online-room.seats-4>.player>.feed{grid-row:2!important;grid-column:1!important;width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;max-height:none!important;aspect-ratio:auto!important;margin:0!important;position:relative!important;z-index:1!important}
-#playerGrid.players.online-room.seats-4>.player>.player-bottom-bar,
-#playerGrid.players.online-room.seats-4>.player>.empty-seat-footer{grid-row:3!important;grid-column:1!important;min-width:0!important;min-height:0!important;align-self:stretch!important;position:relative!important;z-index:3!important}
-#playerGrid.players.online-room.seats-4>.player>.player-bottom-bar{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important}
-@media(max-width:760px){
- #playerGrid.players.online-room.seats-4{height:auto!important;min-height:560px!important;grid-template-rows:repeat(2,minmax(220px,1fr))!important}
-}
-@media(max-width:560px){
- #playerGrid.players.online-room.seats-4{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:repeat(2,minmax(190px,1fr))!important}
-}
-</style></head>
+</head>
 <body>
 <div class="app">
 <aside class="sidebar"><div class="brand"><img class="brand-logo" src="/table-tap-logo.png" alt="Table Tap"></div><div class="nav">
@@ -2830,196 +2798,35 @@ function dismissScannedCard(i){delete cardScanQueues[i];delete cardScanCandidate
 #battleCards .battle-card-name:hover .battle-card-remove,#battleCards .battle-card-name:focus-within .battle-card-remove{opacity:1!important;pointer-events:auto!important}
 </style>
 
-<style id="single-row-player-controls">
-/* Compact, single-line control rail beneath every player's camera. */
-#playerGrid.players.online-room>.player:not(.empty-seat)>.player-bottom-bar,
-#playerGrid.players.seats-4>.player:not(.empty-seat)>.player-bottom-bar{
- display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;
- gap:clamp(3px,.45vw,8px)!important;width:100%!important;min-width:0!important;height:42px!important;min-height:42px!important;
- margin:0!important;padding:0 2px!important;overflow:visible!important;flex-wrap:nowrap!important;
-}
-#playerGrid.players.online-room>.player:not(.empty-seat)>.player-bottom-bar>.player-name-area,
-#playerGrid.players.seats-4>.player:not(.empty-seat)>.player-bottom-bar>.player-name-area{
- display:flex!important;flex:1 1 30%!important;flex-direction:row!important;align-items:center!important;gap:7px!important;
- min-width:0!important;overflow:visible!important;
-}
-#playerGrid .player-bottom-bar .player-name-area>strong{font-size:clamp(10px,.85vw,13px)!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:105px}
-#playerGrid .player-bottom-bar .commander-inputs{display:flex!important;flex:1 1 auto!important;flex-wrap:nowrap!important;gap:4px!important;min-width:0!important}
-#playerGrid .player-bottom-bar .commander-name-field{width:clamp(65px,8vw,125px)!important;min-width:0!important;max-width:125px!important;padding:4px 5px!important;font-size:10px!important}
+<style id="compact-footer-only-preserve-existing-grid">
+/* Only style controls inside the existing footer. No player-grid or player-panel layout rules. */
+#playerGrid .player-bottom-bar{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;flex-wrap:nowrap!important;gap:clamp(3px,.4vw,7px)!important;width:100%!important;min-width:0!important;height:42px!important;min-height:42px!important;margin:0!important;padding:0 2px!important;overflow:visible!important}
+#playerGrid .player-bottom-bar .player-name-area{display:flex!important;flex:1 1 30%!important;flex-direction:row!important;align-items:center!important;gap:6px!important;min-width:0!important;overflow:visible!important}
+#playerGrid .player-bottom-bar .player-name-area>strong{font-size:clamp(9px,.8vw,12px)!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:90px}
+#playerGrid .player-bottom-bar .commander-inputs{display:flex!important;flex:1 1 auto!important;flex-wrap:nowrap!important;gap:3px!important;min-width:0!important}
+#playerGrid .player-bottom-bar .commander-name-field{width:clamp(55px,7.5vw,115px)!important;min-width:0!important;max-width:115px!important;padding:4px 5px!important;font-size:10px!important}
 #playerGrid .player-pass-slot{flex:0 0 auto;min-width:0}
-#playerGrid .player-pass-turn{padding:5px 7px!important;font-size:10px!important;white-space:nowrap!important;min-width:0!important}
-#playerGrid .player-life-actions{display:flex!important;flex:0 0 auto!important;align-items:center!important;justify-content:center!important;gap:3px!important;min-width:0!important}
-#playerGrid .player-life-actions .lifebtn{padding:3px 6px!important;font-size:13px!important;min-width:23px!important}
-#playerGrid .player-life-actions .life{font-size:clamp(16px,1.4vw,22px)!important;line-height:1!important;min-width:22px;text-align:center}
+#playerGrid .player-pass-turn{padding:5px 6px!important;font-size:10px!important;white-space:nowrap!important;min-width:0!important}
+#playerGrid .player-life-actions{display:flex!important;flex:0 0 auto!important;align-items:center!important;justify-content:center!important;gap:2px!important;min-width:0!important}
+#playerGrid .player-life-actions .lifebtn{padding:3px 5px!important;font-size:13px!important;min-width:21px!important}
+#playerGrid .player-life-actions .life{font-size:clamp(15px,1.3vw,21px)!important;line-height:1!important;min-width:20px;text-align:center}
 #playerGrid .player-bottom-bar .feed-flip-controls{display:flex!important;flex:0 0 auto!important;gap:2px!important}
-#playerGrid .player-bottom-bar .feed-flip-button{padding:4px 5px!important;min-width:23px!important;font-size:11px!important}
+#playerGrid .player-bottom-bar .feed-flip-button{padding:4px 5px!important;min-width:22px!important;font-size:11px!important}
 #playerGrid .feed-zoom-wrap{position:relative;display:flex;align-items:center;flex:0 0 auto}
 #playerGrid .feed-zoom-trigger{width:27px;height:27px;padding:2px!important;font-size:19px!important;line-height:1!important}
 #playerGrid .feed-zoom-popover{display:none;position:absolute;left:50%;bottom:calc(100% + 7px);transform:translateX(-50%);z-index:50;flex-direction:column;align-items:center;gap:5px;padding:9px 7px;background:#101b2a;border:1px solid #526782;border-radius:9px;box-shadow:0 5px 18px #000b}
 #playerGrid .feed-zoom-wrap:hover .feed-zoom-popover,#playerGrid .feed-zoom-wrap:focus-within .feed-zoom-popover{display:flex}
 #playerGrid .feed-zoom-popover input{writing-mode:vertical-lr;direction:rtl;width:18px;height:92px;accent-color:#7896ff;cursor:pointer}
-#playerGrid .feed-zoom-value{font-size:10px;min-width:0}
-#playerGrid .player-bottom-bar .magnify-toggle{flex:0 0 auto;width:28px;height:28px;padding:2px!important;font-size:20px!important;line-height:1!important}
-#playerGrid .compact-media-switch{display:inline-flex!important;flex:0 0 auto!important;align-items:center!important;justify-content:center!important;gap:4px!important;width:auto!important;min-width:45px!important;height:28px!important;min-height:28px!important;padding:3px 5px!important;border:1px solid #52657d!important;border-radius:8px!important;background:#26364b!important;color:#eaf1fb!important}
-#playerGrid .compact-media-switch .media-icon{font-size:14px;line-height:1}
+#playerGrid .feed-zoom-value{font-size:10px}
+#playerGrid .player-bottom-bar .magnify-toggle{flex:0 0 auto;width:27px;height:27px;padding:2px!important;font-size:19px!important;line-height:1!important}
+#playerGrid .compact-media-switch{display:inline-flex!important;flex:0 0 auto!important;align-items:center!important;justify-content:center!important;gap:4px!important;width:auto!important;min-width:43px!important;height:27px!important;min-height:27px!important;padding:3px 4px!important;border:1px solid #52657d!important;border-radius:8px!important;background:#26364b!important;color:#eaf1fb!important}
+#playerGrid .compact-media-switch .media-icon{font-size:13px;line-height:1}
 #playerGrid .compact-media-switch .mic-switch-track{width:25px;height:15px;flex:0 0 25px}
 #playerGrid .compact-media-switch .mic-switch-thumb{width:11px;height:11px}
 #playerGrid .compact-media-switch.is-on .mic-switch-thumb{transform:translateX(10px)}
 #playerGrid .compact-media-switch:disabled{opacity:.45}
-#playerGrid.players.online-room.seats-5>.player:not(.empty-seat)>.player-bottom-bar,
-#playerGrid.players.online-room.seats-6>.player:not(.empty-seat)>.player-bottom-bar{gap:2px!important}
-#playerGrid.players.online-room.seats-5 .player-bottom-bar .player-name-area>strong,
-#playerGrid.players.online-room.seats-6 .player-bottom-bar .player-name-area>strong{display:none}
 #playerGrid.players.online-room.seats-5 .player-bottom-bar .commander-name-field,
-#playerGrid.players.online-room.seats-6 .player-bottom-bar .commander-name-field{width:clamp(48px,6vw,82px)!important;font-size:9px!important}
-#playerGrid.players.online-room.seats-5 .player-bottom-bar .feed-flip-button,
-#playerGrid.players.online-room.seats-6 .player-bottom-bar .feed-flip-button{min-width:20px!important;padding:3px!important}
-#playerGrid.players.online-room.seats-5 .compact-media-switch,
-#playerGrid.players.online-room.seats-6 .compact-media-switch{min-width:38px!important;padding:2px 3px!important;gap:2px!important}
-#playerGrid.players.online-room.seats-5 .compact-media-switch .media-icon,
-#playerGrid.players.online-room.seats-6 .compact-media-switch .media-icon{font-size:12px}
-#playerGrid.players.online-room.seats-5 .player-bottom-bar .player-life-actions .lifebtn,
-#playerGrid.players.online-room.seats-6 .player-bottom-bar .player-life-actions .lifebtn{min-width:18px!important;padding:2px 3px!important}
-#playerGrid.players.online-room.seats-5 .player-bottom-bar .player-pass-turn,
-#playerGrid.players.online-room.seats-6 .player-bottom-bar .player-pass-turn{font-size:9px!important;padding:4px!important}
-#playerGrid.players.online-room .player-panel-tools,#playerGrid.players.seats-4 .player-panel-tools,
-#playerGrid.players.online-room .player-bottom-right,#playerGrid.players.seats-4 .player-bottom-right{display:none!important}
-@media(max-width:760px){
- #playerGrid.players.online-room>.player:not(.empty-seat)>.player-bottom-bar{gap:2px!important}
- #playerGrid .player-bottom-bar .player-name-area>strong{display:none}
- #playerGrid .player-bottom-bar .commander-name-field{width:clamp(45px,7vw,75px)!important;font-size:9px!important}
- #playerGrid .player-bottom-bar .player-pass-turn{font-size:9px!important;padding:4px!important}
- #playerGrid .compact-media-switch{min-width:38px!important}
-}
-@media(max-width:560px){
- #playerGrid.players.online-room>.player:not(.empty-seat)>.player-bottom-bar{height:auto!important;min-height:42px!important;flex-wrap:wrap!important}
-}
-</style>
-<style id="sidebar-dice-coin-section">
+#playerGrid.players.online-room.seats-6 .player-bottom-bar .commander-name-field{width:clamp(45px,5vw,75px)!important;font-size:9px!important}
 .table-dice-tools .dice-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .table-dice-tools .dice-actions button{padding:7px 5px;font-size:12px}
-</style>
-
-<style id="restore-clockwise-player-grid-after-compact-controls">
-/* Keep the seat grid independent of the compact footer's internal layout. */
-#playerGrid.players.online-room.seats-4,
-#playerGrid.players.seats-4{
- display:grid!important;
- width:100%!important;
- height:calc(100vh - 170px)!important;
- min-height:560px!important;
- max-height:none!important;
- grid-template-columns:repeat(2,minmax(0,1fr))!important;
- grid-template-rows:repeat(2,minmax(0,1fr))!important;
- grid-auto-flow:row!important;
- grid-auto-rows:minmax(0,1fr)!important;
- gap:10px!important;
- align-items:stretch!important;
-}
-#playerGrid.players.online-room.seats-4>.player,
-#playerGrid.players.seats-4>.player{
- display:grid!important;
- grid-template-columns:minmax(0,1fr)!important;
- grid-template-rows:30px minmax(0,1fr) 42px!important;
- width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;
- aspect-ratio:auto!important;align-self:stretch!important;overflow:hidden!important;
-}
-#playerGrid.players.seats-4>.player:nth-child(1){grid-area:1/1!important}
-#playerGrid.players.seats-4>.player:nth-child(2){grid-area:1/2!important}
-#playerGrid.players.seats-4>.player:nth-child(3){grid-area:2/2!important}
-#playerGrid.players.seats-4>.player:nth-child(4){grid-area:2/1!important}
-#playerGrid.players.seats-4>.player>.playerhead:first-child{grid-row:1!important;min-height:0!important;margin:0!important}
-#playerGrid.players.seats-4>.player>.feed{grid-row:2!important;width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;min-width:0!important;margin:0!important;aspect-ratio:auto!important;justify-self:stretch!important}
-#playerGrid.players.seats-4>.player>.player-bottom-bar,
-#playerGrid.players.seats-4>.player>.empty-seat-footer{grid-row:3!important;min-width:0!important;min-height:0!important;align-self:stretch!important}
-#playerGrid.players.online-room.seats-6,
-#playerGrid.players.seats-6{
- display:grid!important;width:100%!important;height:calc(100vh - 170px)!important;min-height:760px!important;
- grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:repeat(3,minmax(0,1fr))!important;
- grid-auto-flow:row!important;grid-auto-rows:minmax(0,1fr)!important;gap:10px!important;align-items:stretch!important;
-}
-#playerGrid.players.seats-6>.player{display:grid!important;grid-template-rows:30px minmax(0,1fr) 42px!important;width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;aspect-ratio:auto!important;overflow:hidden!important}
-#playerGrid.players.seats-6>.player:nth-child(1){grid-area:1/1!important}
-#playerGrid.players.seats-6>.player:nth-child(2){grid-area:1/2!important}
-#playerGrid.players.seats-6>.player:nth-child(3){grid-area:2/2!important}
-#playerGrid.players.seats-6>.player:nth-child(4){grid-area:3/2!important}
-#playerGrid.players.seats-6>.player:nth-child(5){grid-area:3/1!important}
-#playerGrid.players.seats-6>.player:nth-child(6){grid-area:2/1!important}
-#playerGrid.players.seats-6>.player>.playerhead:first-child{grid-row:1!important;min-height:0!important;margin:0!important}
-#playerGrid.players.seats-6>.player>.feed{grid-row:2!important;width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;margin:0!important}
-#playerGrid.players.seats-6>.player>.player-bottom-bar,
-#playerGrid.players.seats-6>.player>.empty-seat-footer{grid-row:3!important;min-width:0!important;min-height:0!important}
-@media(max-width:760px){
- #playerGrid.players.online-room.seats-4,#playerGrid.players.seats-4{height:auto!important;min-height:560px!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:repeat(2,minmax(220px,1fr))!important}
- #playerGrid.players.online-room.seats-6,#playerGrid.players.seats-6{height:auto!important;min-height:700px!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:repeat(3,minmax(210px,1fr))!important}
-}
-@media(max-width:560px){
- #playerGrid.players.online-room.seats-4,#playerGrid.players.seats-4{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:repeat(2,minmax(190px,1fr))!important}
- #playerGrid.players.online-room.seats-6,#playerGrid.players.seats-6{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:repeat(3,minmax(190px,1fr))!important}
-}
-</style>
-
-<style id="definitive-online-seat-grid">
-/* Online room seat counts must always use the intended multi-column table layout. */
-#playerGrid.players.online-room.seats-3,
-#playerGrid.players.online-room.seats-4,
-#playerGrid.players.online-room.seats-5,
-#playerGrid.players.online-room.seats-6{
- display:grid!important;grid-auto-flow:row!important;grid-auto-rows:minmax(0,1fr)!important;
- width:100%!important;height:calc(100vh - 164px)!important;min-height:560px!important;max-height:860px!important;
- grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important;align-items:stretch!important;
-}
-#playerGrid.players.online-room.seats-3,
-#playerGrid.players.online-room.seats-4{grid-template-rows:repeat(2,minmax(0,1fr))!important}
-#playerGrid.players.online-room.seats-5,
-#playerGrid.players.online-room.seats-6{grid-template-rows:repeat(3,minmax(0,1fr))!important}
-#playerGrid.players.online-room.seats-3>.player:nth-child(3){grid-area:2/1!important;width:50%!important;justify-self:center!important}
-#playerGrid.players.online-room.seats-4>.player:nth-child(1){grid-area:1/1!important}
-#playerGrid.players.online-room.seats-4>.player:nth-child(2){grid-area:1/2!important}
-#playerGrid.players.online-room.seats-4>.player:nth-child(3){grid-area:2/2!important}
-#playerGrid.players.online-room.seats-4>.player:nth-child(4){grid-area:2/1!important}
-#playerGrid.players.online-room.seats-5>.player:nth-child(1){grid-area:1/1!important}
-#playerGrid.players.online-room.seats-5>.player:nth-child(2){grid-area:1/2!important}
-#playerGrid.players.online-room.seats-5>.player:nth-child(3){grid-area:2/2!important}
-#playerGrid.players.online-room.seats-5>.player:nth-child(4){grid-area:3/2!important}
-#playerGrid.players.online-room.seats-5>.player:nth-child(5){grid-area:3/1!important;width:100%!important}
-#playerGrid.players.online-room.seats-6>.player:nth-child(1){grid-area:1/1!important}
-#playerGrid.players.online-room.seats-6>.player:nth-child(2){grid-area:1/2!important}
-#playerGrid.players.online-room.seats-6>.player:nth-child(3){grid-area:2/2!important}
-#playerGrid.players.online-room.seats-6>.player:nth-child(4){grid-area:3/2!important}
-#playerGrid.players.online-room.seats-6>.player:nth-child(5){grid-area:3/1!important}
-#playerGrid.players.online-room.seats-6>.player:nth-child(6){grid-area:2/1!important}
-#playerGrid.players.online-room.seats-3>.player,
-#playerGrid.players.online-room.seats-4>.player,
-#playerGrid.players.online-room.seats-5>.player,
-#playerGrid.players.online-room.seats-6>.player{
- display:grid!important;grid-template-columns:minmax(0,1fr)!important;
- grid-template-rows:30px minmax(0,1fr) 42px!important;
- width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;
- aspect-ratio:auto!important;align-self:stretch!important;overflow:hidden!important;
-}
-#playerGrid.players.online-room.seats-3>.player>.playerhead:first-child,
-#playerGrid.players.online-room.seats-4>.player>.playerhead:first-child,
-#playerGrid.players.online-room.seats-5>.player>.playerhead:first-child,
-#playerGrid.players.online-room.seats-6>.player>.playerhead:first-child{grid-row:1!important;min-height:0!important;margin:0!important}
-#playerGrid.players.online-room.seats-3>.player>.feed,
-#playerGrid.players.online-room.seats-4>.player>.feed,
-#playerGrid.players.online-room.seats-5>.player>.feed,
-#playerGrid.players.online-room.seats-6>.player>.feed{grid-row:2!important;width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;max-height:none!important;margin:0!important;aspect-ratio:auto!important}
-#playerGrid.players.online-room.seats-3>.player>.player-bottom-bar,
-#playerGrid.players.online-room.seats-4>.player>.player-bottom-bar,
-#playerGrid.players.online-room.seats-5>.player>.player-bottom-bar,
-#playerGrid.players.online-room.seats-6>.player>.player-bottom-bar,
-#playerGrid.players.online-room.seats-3>.player>.empty-seat-footer,
-#playerGrid.players.online-room.seats-4>.player>.empty-seat-footer,
-#playerGrid.players.online-room.seats-5>.player>.empty-seat-footer,
-#playerGrid.players.online-room.seats-6>.player>.empty-seat-footer{grid-row:3!important;min-width:0!important;min-height:0!important;align-self:stretch!important}
-@media(max-width:760px){
- #playerGrid.players.online-room.seats-3,#playerGrid.players.online-room.seats-4{height:auto!important;min-height:560px!important;grid-template-rows:repeat(2,minmax(220px,1fr))!important}
- #playerGrid.players.online-room.seats-5,#playerGrid.players.online-room.seats-6{height:auto!important;min-height:700px!important;grid-template-rows:repeat(3,minmax(210px,1fr))!important}
-}
-@media(max-width:560px){
- #playerGrid.players.online-room.seats-3,#playerGrid.players.online-room.seats-4{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:repeat(2,minmax(190px,1fr))!important}
- #playerGrid.players.online-room.seats-5,#playerGrid.players.online-room.seats-6{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:repeat(3,minmax(190px,1fr))!important}
-}
 </style>
