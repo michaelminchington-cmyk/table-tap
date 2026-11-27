@@ -1864,7 +1864,7 @@ function ttEditLeague(league){
 async function ttHandleLeagueInvite(){
  const params=new URLSearchParams(window.location.search),token=params.get('leagueInvite');if(!token)return;
  try{await ttEnsureLeagueAuth();const {data,error}=await ttSupabase.rpc('join_table_tap_league',{p_invite_token:token});if(error)throw error;
-  params.delete('leagueInvite');const cleaned=window.location.pathname+(params.toString()?'?'+params.toString():'')+window.location.hash;history.replaceState({},'',cleaned);
+  params.delete('leagueInvite');const cleaned=window.location.pathname+(params.toString()?'?'+params.toString():'')+window.location.hash;window.history.replaceState({},'',cleaned);
   await loadLeagues();page('tournament');ttOpenLeague(data);toast('League added to your Current Leagues');
  }catch(error){toast(error.message||'This league invite could not be accepted')}
 }
@@ -1884,7 +1884,9 @@ $('saveCustomLeague').onclick=async()=>{
   $('customSaved').textContent=ttLeagueEditingId?'League changes saved. Invited players can view the updated data.':'League created and saved to your Table Tap account.';
   $('customLeagueInvite').classList.remove('hidden');$('customLeagueInvite').innerHTML='<p class="muted small">Your league has been saved. Create an invite link to give other players read-only access.</p><button type="button" id="createInitialLeagueInvite" class="primary">Generate viewer invite link</button><div id="initialLeagueInviteResult"></div>';
   $('createInitialLeagueInvite').onclick=async()=>{const {data,error}=await ttSupabase.rpc('create_table_tap_league_invite',{p_league_id:leagueId});if(error){toast(error.message||'Could not create invite link');return}const url=new URL(window.location.href);url.searchParams.set('leagueInvite',data);const link=url.toString();$('initialLeagueInviteResult').innerHTML='<div class="league-invite-link-row"><input class="field" id="initialLeagueInviteUrl" readonly value="'+ttLeagueEsc(link)+'"><button type="button" class="primary" id="copyInitialLeagueInvite">Copy link</button></div>';$('copyInitialLeagueInvite').onclick=async()=>{try{await navigator.clipboard.writeText(link);toast('Invite link copied')}catch(e){$('initialLeagueInviteUrl').select();document.execCommand('copy');toast('Invite link copied')}}};
-  await loadLeagues();ttLeagueEditingId=leagueId;toast(ttLeagueEditingId?'League saved':'Custom league created');
+  const wasEditing=!!ttLeagueEditingId;await loadLeagues();ttLeagueEditingId=null;
+  $('leagueSetup').classList.add('hidden');$('leagueChoices').classList.add('hidden');$('leagueHome').classList.remove('hidden');
+  toast(wasEditing?'League changes saved':'Custom league created');
   const saved=ttLeaguesCache.find(x=>x.id===leagueId);if(saved)ttOpenLeague(saved);
  }catch(error){toast(error.message||'Could not save league');$('customSaved').textContent=error.message||'Could not save league.'}
  finally{button.disabled=false}
@@ -2783,6 +2785,7 @@ function confirmScannedCard(i){const c=cardScanCandidates[i];if(!c||!players[i])
 function dismissScannedCard(i){delete cardScanQueues[i];delete cardScanCandidates[i];delete cardScanLastSeen[i];setCardScanOverlay(i,cardScanOverlayMarkup(i))}
 
 
+ttHandleLeagueInvite();
 </script>
 <style id="live-card-recognition">
 .card-scan-overlay{position:absolute;left:8px;right:8px;bottom:8px;z-index:8;display:flex;align-items:center;gap:8px;padding:7px 9px;background:#091321ed;border:1px solid #526d92;border-radius:9px;color:#eef5ff;font-size:11px;pointer-events:auto;max-height:112px;overflow:hidden}
