@@ -2136,7 +2136,7 @@ function cleanOcrCardTitle(raw){
 }
 async function identifyCardTitleLocally(cardCanvas){
  if(!cardCanvas||!cardCanvas.width||!cardCanvas.height)throw new Error('The isolated card image is unavailable');
- const worker=await getTtOcrWorker();
+ const worker=await getTtOcrWorker(),T=window.Tesseract;
  const W=840,H=1176,variants=[
   {label:'upright',transform:'normal'},
   {label:'upright-mirrored',transform:'mirror'},
@@ -2145,45 +2145,71 @@ async function identifyCardTitleLocally(cardCanvas){
  ];
  const results=[];
  for(const variant of variants){
-  // Normalize the complete card first, then always sample the title strip
-  // along its short upper edge. This avoids guessing which edge is the title.
   const oriented=document.createElement('canvas');oriented.width=W;oriented.height=H;
   const oc=oriented.getContext('2d',{willReadFrequently:true});
-  if(variant.transform==='mirror'){
-   oc.setTransform(-1,0,0,1,W,0);
-  }else if(variant.transform==='rotate'){
-   oc.setTransform(-1,0,0,-1,W,H);
-  }else if(variant.transform==='rotate-mirror'){
-   // 180-degree rotation plus horizontal mirror is a vertical reflection.
-   oc.setTransform(1,0,0,-1,0,H);
-  }
+  if(variant.transform==='mirror')oc.setTransform(-1,0,0,1,W,0);
+  else if(variant.transform==='rotate')oc.setTransform(-1,0,0,-1,W,H);
+  else if(variant.transform==='rotate-mirror')oc.setTransform(1,0,0,-1,0,H);
   oc.drawImage(cardCanvas,0,0,W,H);
-  // The mana-cost symbols on the right often confuse OCR. Crop the title
-  // band itself, leaving a small safety margin after the longest name area.
-  const titleCrop=document.createElement('canvas');titleCrop.width=1920;titleCrop.height=300;
-  const tc=titleCrop.getContext('2d',{willReadFrequently:true});
-  tc.imageSmoothingEnabled=true;tc.imageSmoothingQuality='high';
-  tc.drawImage(oriented,18,20,680,106,0,0,1920,300);
-  // Lift local contrast while retaining the original colour information.
-  const pixels=tc.getImageData(0,0,titleCrop.width,titleCrop.height),d=pixels.data;
+
+  // Inspect the complete upper half rather than assuming the title is confined
+  // to a narrow fixed strip. The title is expected above the illustration;
+  // OCR line coordinates let us distinguish that title band from the artwork.
+  const upperHalf=document.createElement('canvas');
+  upperHalf.width=1680;upperHalf.height=1176;
+  const uc=upperHalf.getContext('2d',{willReadFrequently:true});
+  uc.imageSmoothingEnabled=true;uc.imageSmoothingQuality='high';
+  uc.drawImage(oriented,0,0,W,H/2,0,0,upperHalf.width,upperHalf.height);
+
+  // Normalize contrast on the broad upper-half image without discarding the
+  // spatial layout or mana-cost context. OCR is allowed to see the full area.
+  const pixels=uc.getImageData(0,0,upperHalf.width,upperHalf.height),d=pixels.data;
   for(let n=0;n<d.length;n+=4){
    const luminance=d[n]*.299+d[n+1]*.587+d[n+2]*.114;
    const value=Math.max(0,Math.min(255,(luminance-104)*1.7+148));
    d[n]=d[n+1]=d[n+2]=value;
   }
-  tc.putImageData(pixels,0,0);
-  const result=await worker.recognize(titleCrop);
+  uc.putImageData(pixels,0,0);
+
+  await worker.setParameters({tessedit_pageseg_mode:T.PSM.SPARSE_TEXT,preserve_interword_spaces:'1'});
+  const result=await worker.recognize(upperHalf);
   const raw=String(result?.data?.text||'');
-  const title=cleanOcrCardTitle(raw.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean)[0]||raw);
+  const lines=(result?.data?.lines||[])
+   .map(line=>{
+    const text=cleanOcrCardTitle(line.text||'');
+    const box=line.bbox||{};
+    const y=(Number(box.y0||0)+Number(box.y1||0))/2;
+    const x=(Number(box.x0||0)+Number(box.x1||0))/2;
+    return {text,raw:String(line.text||''),ocrConfidence:Math.max(0,Math.min(100,Number(line.confidence)||0)),x,y,bbox:box};
+   })
+   .filter(line=>line.text.length>=3);
+
+  // A genuine title sits in the top title bar, before the artwork begins.
+  // Use OCR's text-line geometry to ignore words found deeper in the image,
+  // and discount the far-right mana-cost area when ranking possible titles.
+  const titleLines=lines
+   .filter(line=>line.y<=upperHalf.height*.24&&line.x<=upperHalf.width*.84)
+   .sort((a,b)=>{
+    const aScore=a.ocrConfidence-(a.y/upperHalf.height)*24-(a.x/upperHalf.width)*5;
+    const bScore=b.ocrConfidence-(b.y/upperHalf.height)*24-(b.x/upperHalf.width)*5;
+    return bScore-aScore;
+   });
+  const chosen=titleLines[0]||lines.sort((a,b)=>b.ocrConfidence-a.ocrConfidence)[0];
+  const fallback=cleanOcrCardTitle(raw.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean)[0]||raw);
+  const title=chosen?.text||fallback;
   results.push({
-   title,raw,ocrConfidence:Math.max(0,Math.min(100,Number(result?.data?.confidence)||0)),
-   orientation:variant.label
+   title,raw,ocrConfidence:chosen?.ocrConfidence??Math.max(0,Math.min(100,Number(result?.data?.confidence)||0)),
+   orientation:variant.label,
+   extractionRegion:'upper-half',
+   titleLineY:chosen?.y??null,
+   titleLineX:chosen?.x??null,
+   detectedTitleLines:titleLines.length
   });
  }
- const candidates=results
-  .filter(r=>r.title.length>=3)
-  .sort((a,b)=>b.ocrConfidence-a.ocrConfidence);
- if(!candidates.length)throw new Error('Could not read the card title in any orientation. Try reducing glare and keeping the short edge visible.');
+ // Restore the original one-line mode for any other OCR calls using this worker.
+ await worker.setParameters({tessedit_pageseg_mode:T.PSM.SINGLE_LINE,preserve_interword_spaces:'1'});
+ const candidates=results.filter(r=>r.title.length>=3).sort((a,b)=>b.ocrConfidence-a.ocrConfidence);
+ if(!candidates.length)throw new Error('Could not read the title in the upper half of the card in any orientation. Try reducing glare and keeping the short edge visible.');
  return {...candidates[0],candidates,attempts:results};
 }
 async function resolveOcrTitleWithScryfall(ocr,playerIndex){
