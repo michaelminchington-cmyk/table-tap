@@ -1654,7 +1654,7 @@ textarea.field{resize:vertical}.player.commander-white{border:4px solid #fff0bd}
 </section>
 </main></div>
 <div id="preview" class="preview hidden"></div><div id="toast" class="toast hidden"></div><div id="dealProposalModal" class="deal-modal hidden" role="dialog" aria-modal="true" onclick="if(event.target===this)closeDealProposalModal()"><div class="deal-modal-card deal-proposal-card"><button class="ghost deal-proposal-close" onclick="closeDealProposalModal()" aria-label="Close">✕</button><h2>Propose a deal</h2><label class="label" for="proposalDealType">Deal type</label><select id="proposalDealType" class="field"><option value="non-aggression">Non-aggression pact</option><option value="temporary-alliance">Temporary alliance</option><option value="custom">Custom deal</option></select><div id="customDealTitleWrap" class="custom-deal-title-wrap hidden"><label class="label" for="customDealTitle">Custom deal title</label><input id="customDealTitle" class="field" type="text" maxlength="80" placeholder="Enter a title for this deal"></div><label class="label">Participants</label><div id="proposalParticipants" class="proposal-participants"></div><button class="primary" id="sendProposalDeal" type="button">Send deal for signatures</button></div></div><div id="dealModal" class="deal-signed-banner hidden"><div class="deal-modal-card"><h2 id="dealModalTitle">Deal Signed!</h2></div></div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 <script>
 /* Shared camera zoom state must exist before room creation can render player panels. */
 var feedZoomLevels={};
@@ -2032,9 +2032,35 @@ const TT_SUPABASE_URL='https://qsynaycoohhsgithytnx.supabase.co';
 const TT_SUPABASE_KEY='sb_publishable_LQucZxpTbuyuzZjmjyTxuA_6HL8wLK-';
 let ttSupabase=null,ttRoomId=null,ttChannel=null,ttApplying=false,ttSyncTimer=null,ttUserId=null,ttHeartbeatTimer=null,ttPollingTimer=null,ttLastEventId=0,ttPollingBusy=false,ttIsRoomCreator=false;
 let ttSeatCount=4;
+let ttSupabaseLoader=null;
+async function ttLoadSupabaseClient(){
+ if(window.supabase?.createClient)return window.supabase;
+ if(ttSupabaseLoader)return ttSupabaseLoader;
+ ttSupabaseLoader=(async()=>{
+  const sources=[
+   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2',
+   'https://unpkg.com/@supabase/supabase-js@2'
+  ];
+  const failures=[];
+  for(const src of sources){
+   try{
+    await new Promise((resolve,reject)=>{
+     const script=document.createElement('script');
+     script.src=src;script.async=true;script.crossOrigin='anonymous';
+     script.onload=()=>window.supabase?.createClient?resolve():reject(new Error('Library loaded but createClient was not exposed'));
+     script.onerror=()=>reject(new Error('Could not download '+new URL(src).hostname));
+     document.head.appendChild(script);
+    });
+    if(window.supabase?.createClient)return window.supabase;
+   }catch(error){failures.push(error.message||String(error))}
+  }
+  throw new Error('Could not load the Supabase library from either CDN. Check your connection or browser content blockers, then refresh. '+failures.join(' | '));
+ })();
+ try{return await ttSupabaseLoader}catch(error){ttSupabaseLoader=null;throw error}
+}
 async function ttConnect(){
- if(!window.supabase?.createClient)throw new Error('Supabase client failed to load. Refresh and try again.');
- if(!ttSupabase)ttSupabase=window.supabase.createClient(TT_SUPABASE_URL,TT_SUPABASE_KEY);
+ const supabaseLibrary=await ttLoadSupabaseClient();
+ if(!ttSupabase)ttSupabase=supabaseLibrary.createClient(TT_SUPABASE_URL,TT_SUPABASE_KEY);
  try{
   const {data,error}=await ttSupabase.auth.getSession();if(error)throw error;
   if(!data.session){const signed=await ttSupabase.auth.signInAnonymously();if(signed.error)throw signed.error;}
