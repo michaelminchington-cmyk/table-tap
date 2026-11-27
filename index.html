@@ -1994,7 +1994,7 @@ function detectCardNearClick(video,cv,px,py){
        const ratio=cw/ch,rectArea=cw*ch,fill=area/rectArea,cx=Number(rr.center.x),cy=Number(rr.center.y);
        // Allow imperfect/partially visible borders, while retaining the known
        // portrait geometry of a Magic card as a strong validation signal.
-       if(ratio<.60||ratio>.84||cw<48||ch<68||cw>Math.min(roi.width*.42,900)||ch>Math.min(roi.height*.72,1450)||rectArea<roi.width*roi.height*.00055||rectArea>roi.width*roi.height*.20||fill<.025||fill>1.8)continue;
+       if(ratio<.60||ratio>.84||cw<48||ch<68||cw>Math.min(roi.width*.82,1200)||ch>Math.min(roi.height*.90,1700)||rectArea<roi.width*roi.height*.00055||rectArea>roi.width*roi.height*.65||fill<.025||fill>1.8)continue;
        const ux={x:Math.cos(angle),y:Math.sin(angle)},uy={x:-Math.sin(angle),y:Math.cos(angle)};
        const localPts=[
         {x:cx-ux.x*cw/2-uy.x*ch/2,y:cy-ux.y*cw/2-uy.y*ch/2},
