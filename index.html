@@ -1922,7 +1922,8 @@ function detectCardNearClick(video,cv,px,py){
  // Keep the source pixels untouched: all enhancement is performed on separate
  // grayscale processing copies. The original ROI is used for perspective warp.
  const src=cv.imread(roi),gray=new cv.Mat(),blur=new cv.Mat(),enhanced=new cv.Mat();
- const hierarchy=new cv.Mat();
+ const hierarchy=new cv.Mat(),lab=new cv.Mat(),hsv=new cv.Mat(),labChannels=new cv.MatVector(),hsvChannels=new cv.MatVector(),rgbChannels=new cv.MatVector();
+ const localBackground=new cv.Mat(),localContrast=new cv.Mat(),localContrastEnhanced=new cv.Mat();
  const closeKernel=cv.getStructuringElement(cv.MORPH_RECT,new cv.Size(7,7));
  let clahe=null,best=null;
  try{
@@ -1936,6 +1937,13 @@ function detectCardNearClick(video,cv,px,py){
    gray.copyTo(enhanced);
   }
   const enhancedBlur=new cv.Mat(),sobelX=new cv.Mat(),sobelY=new cv.Mat(),absX=new cv.Mat(),absY=new cv.Mat(),gradient=new cv.Mat(),gradientBinary=new cv.Mat(),adaptive=new cv.Mat();
+  let labReady=false,hsvReady=false;
+  try{cv.cvtColor(src,lab,cv.COLOR_RGBA2Lab);cv.split(lab,labChannels);labReady=labChannels.size()===4}catch(e){console.debug('Lab colour edge pass unavailable',e)}
+  try{cv.cvtColor(src,hsv,cv.COLOR_RGBA2HSV);cv.split(hsv,hsvChannels);hsvReady=hsvChannels.size()===4}catch(e){console.debug('HSV colour edge pass unavailable',e)}
+  try{cv.split(src,rgbChannels)}catch(e){console.debug('RGB channel edge passes unavailable',e)}
+  cv.GaussianBlur(gray,localBackground,new cv.Size(31,31),0);
+  cv.absdiff(gray,localBackground,localContrast);
+  try{if(clahe)clahe.apply(localContrast,localContrastEnhanced);else localContrast.copyTo(localContrastEnhanced)}catch(e){localContrast.copyTo(localContrastEnhanced)}
   try{
    cv.GaussianBlur(enhanced,enhancedBlur,new cv.Size(5,5),0);
    const passes=[
@@ -1953,7 +1961,16 @@ function detectCardNearClick(video,cv,px,py){
     {name:'adaptive-threshold',make:()=>{
       cv.adaptiveThreshold(enhanced,adaptive,255,cv.ADAPTIVE_THRESH_GAUSSIAN_C,cv.THRESH_BINARY_INV,31,5);
       return adaptive.clone();
-    }}
+    }},
+    // Dark card borders may be almost invisible in grayscale. Inspect colour
+    // opponent channels independently so coloured edges remain detectable.
+    {name:'lab-a-chroma',make:()=>{if(!labReady)throw new Error('Lab unavailable');const m=new cv.Mat();cv.Canny(labChannels.get(1),m,8,38);return m}},
+    {name:'lab-b-chroma',make:()=>{if(!labReady)throw new Error('Lab unavailable');const m=new cv.Mat();cv.Canny(labChannels.get(2),m,8,38);return m}},
+    {name:'hsv-saturation',make:()=>{if(!hsvReady)throw new Error('HSV unavailable');const m=new cv.Mat();cv.Canny(hsvChannels.get(1),m,8,42);return m}},
+    {name:'local-background-contrast',make:()=>{const m=new cv.Mat();cv.Canny(localContrastEnhanced,m,5,28);return m}},
+    {name:'rgb-red-channel',make:()=>{if(rgbChannels.size()<3)throw new Error('RGB channels unavailable');const m=new cv.Mat();cv.Canny(rgbChannels.get(0),m,8,42);return m}},
+    {name:'rgb-green-channel',make:()=>{if(rgbChannels.size()<3)throw new Error('RGB channels unavailable');const m=new cv.Mat();cv.Canny(rgbChannels.get(1),m,8,42);return m}},
+    {name:'rgb-blue-channel',make:()=>{if(rgbChannels.size()<3)throw new Error('RGB channels unavailable');const m=new cv.Mat();cv.Canny(rgbChannels.get(2),m,8,42);return m}}
    ];
    const click={x:px-x0,y:py-y0};
    const inside=(p,poly)=>{let yes=false;for(let a=0,b=poly.length-1;a<poly.length;b=a++){const u=poly[a],v=poly[b];if(((u.y>p.y)!==(v.y>p.y))&&(p.x<(v.x-u.x)*(p.y-u.y)/(v.y-u.y)+u.x))yes=!yes}return yes};
@@ -2015,7 +2032,7 @@ function detectCardNearClick(video,cv,px,py){
   }finally{srcPts.delete();dstPts.delete();matrix.delete();warped.delete()}
  }finally{
   if(clahe)clahe.delete();
-  src.delete();gray.delete();blur.delete();enhanced.delete();hierarchy.delete();closeKernel.delete();
+  src.delete();gray.delete();blur.delete();enhanced.delete();hierarchy.delete();closeKernel.delete();lab.delete();hsv.delete();labChannels.delete();hsvChannels.delete();rgbChannels.delete();localBackground.delete();localContrast.delete();localContrastEnhanced.delete();
  }
 }
 function detectCardTitleCrops(video,cv){
