@@ -1639,7 +1639,7 @@ function showCommander(i){showCommanderSlot(i,0)}
 function hidePreview(){$('preview').classList.add('hidden')}
 function commanderClass(identity){let ids=(identity||'').toUpperCase();if(ids.length>1)return 'commander-multicolor';return ({W:'commander-white',U:'commander-blue',B:'commander-black',R:'commander-red',G:'commander-green'})[ids]||''}
 let dealSignedTimer=null,dealSignedNotice=null,seenDealSignedNoticeId=null;
-function showDealModal(playerIndex){const panel=document.querySelector('#playerGrid .player[data-player="'+playerIndex+'"]');if(!panel)return;const banner=$('dealModal');panel.appendChild(banner);$('dealModalTitle').textContent='Deal Signed!';banner.classList.remove('hidden');clearTimeout(dealSignedTimer);dealSignedTimer=setTimeout(closeDealModal,2200)}
+function showDealModal(playerIndex){const panel=document.querySelector('#playerGrid .player[data-player="'+playerIndex+'"]');const feed=panel?.querySelector('.feed');if(!feed)return;const banner=$('dealModal');feed.appendChild(banner);$('dealModalTitle').textContent='Deal Signed!';banner.classList.remove('hidden');clearTimeout(dealSignedTimer);dealSignedTimer=setTimeout(closeDealModal,2200)}
 function closeDealModal(){$('dealModal').classList.add('hidden')}
 function localRoomPlayerIndex(){const localIndex=players.findIndex(p=>p&&!p.emptySeat&&p.ownerId&&p.ownerId===ttUserId);return localIndex>=0?localIndex:(players[active]?active:0)}
 let pendingDealProposerIndex=0;
