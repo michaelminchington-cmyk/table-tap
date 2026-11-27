@@ -1919,35 +1919,87 @@ function detectCardNearClick(video,cv,px,py){
  const rx=Math.min(W*.28,1100),ry=Math.min(H*.38,900),x0=Math.max(0,Math.round(px-rx)),y0=Math.max(0,Math.round(py-ry)),x1=Math.min(W,Math.round(px+rx)),y1=Math.min(H,Math.round(py+ry));
  const roi=document.createElement('canvas');roi.width=x1-x0;roi.height=y1-y0;
  roi.getContext('2d',{willReadFrequently:true}).drawImage(video,x0,y0,roi.width,roi.height,0,0,roi.width,roi.height);
- const src=cv.imread(roi),gray=new cv.Mat(),blur=new cv.Mat(),edges=new cv.Mat(),closed=new cv.Mat(),hierarchy=new cv.Mat(),contours=new cv.MatVector(),kernel=cv.getStructuringElement(cv.MORPH_RECT,new cv.Size(9,9));
- let best=null;
+ // Keep the source pixels untouched: all enhancement is performed on separate
+ // grayscale processing copies. The original ROI is used for perspective warp.
+ const src=cv.imread(roi),gray=new cv.Mat(),blur=new cv.Mat(),enhanced=new cv.Mat();
+ const hierarchy=new cv.Mat(),contours=new cv.MatVector();
+ const closeKernel=cv.getStructuringElement(cv.MORPH_RECT,new cv.Size(7,7));
+ let clahe=null,best=null;
  try{
-  cv.cvtColor(src,gray,cv.COLOR_RGBA2GRAY);cv.GaussianBlur(gray,blur,new cv.Size(5,5),0);cv.Canny(blur,edges,18,78);cv.morphologyEx(edges,closed,cv.MORPH_CLOSE,kernel);cv.findContours(closed,contours,hierarchy,cv.RETR_LIST,cv.CHAIN_APPROX_SIMPLE);
-  const click={x:px-x0,y:py-y0};
-  const inside=(p,poly)=>{let yes=false;for(let a=0,b=poly.length-1;a<poly.length;b=a++){const u=poly[a],v=poly[b];if(((u.y>p.y)!==(v.y>p.y))&&(p.x<(v.x-u.x)*(p.y-u.y)/(v.y-u.y)+u.x))yes=!yes}return yes};
-  for(let k=0;k<contours.size();k++){
-   const contour=contours.get(k);
-   try{
-    const area=Math.abs(cv.contourArea(contour));if(area<Math.max(260,roi.width*roi.height*.00022))continue;
-    const rr=cv.minAreaRect(contour),rw=Number(rr.size.width),rh=Number(rr.size.height);if(!rw||!rh)continue;
-    let cw=Math.min(rw,rh),ch=Math.max(rw,rh),angle=Number(rr.angle)*Math.PI/180;if(rw>rh)angle+=Math.PI/2;
-    const ratio=cw/ch,rectArea=cw*ch,fill=area/rectArea,cx=Number(rr.center.x),cy=Number(rr.center.y);
-    if(ratio<.62||ratio>.79||cw<55||ch<78||cw>Math.min(roi.width*.34,820)||ch>Math.min(roi.height*.62,1320)||rectArea<roi.width*roi.height*.0008||rectArea>roi.width*roi.height*.16||fill<.06||fill>1.45)continue;
-    const ux={x:Math.cos(angle),y:Math.sin(angle)},uy={x:-Math.sin(angle),y:Math.cos(angle)};
-    const localPts=[
-     {x:cx-ux.x*cw/2-uy.x*ch/2,y:cy-ux.y*cw/2-uy.y*ch/2},
-     {x:cx+ux.x*cw/2-uy.x*ch/2,y:cy+ux.y*cw/2-uy.y*ch/2},
-     {x:cx+ux.x*cw/2+uy.x*ch/2,y:cy+ux.y*cw/2+uy.y*ch/2},
-     {x:cx-ux.x*cw/2+uy.x*ch/2,y:cy-ux.y*cw/2+uy.y*ch/2}
-    ];
-    const hit=inside(click,localPts),distance=Math.hypot(cx-click.x,cy-click.y),edgeTolerance=Math.min(24,Math.hypot(cw,ch)*.045);
-    // The clicked point must be inside the card, or just a few native pixels
-    // outside its edge. Never select a neighbouring card by centre proximity.
-    if(!hit&&distance>edgeTolerance)continue;
-    const aspectPenalty=Math.abs(ratio-.715);
-    // Prefer the largest card-shaped contour containing the click. The old\n    // score rewarded compact, high-fill artwork/text boxes, so it often warped\n    // only a small patch of the card instead of the complete card.\n    const score=(hit?1e12:0)+rectArea*(1-aspectPenalty*1.8)+Math.min(1,fill)*rectArea*.08-distance*distance*.15;
-    if(!best||score>best.score)best={localPts,score,fill,rectArea,cx,cy,hit,distance};
-   }catch(e){console.debug('Click-centred contour skipped',e)}finally{contour.delete()}
+  cv.cvtColor(src,gray,cv.COLOR_RGBA2GRAY);
+  cv.GaussianBlur(gray,blur,new cv.Size(5,5),0);
+  try{
+   clahe=cv.createCLAHE(2.4,new cv.Size(8,8));
+   clahe.apply(gray,enhanced);
+  }catch(e){
+   // Older OpenCV builds may not expose CLAHE; the remaining edge passes still run.
+   gray.copyTo(enhanced);
+  }
+  const enhancedBlur=new cv.Mat(),sobelX=new cv.Mat(),sobelY=new cv.Mat(),absX=new cv.Mat(),absY=new cv.Mat(),gradient=new cv.Mat(),gradientBinary=new cv.Mat(),adaptive=new cv.Mat();
+  try{
+   cv.GaussianBlur(enhanced,enhancedBlur,new cv.Size(5,5),0);
+   const passes=[
+    {name:'original-canny',make:()=>{const m=new cv.Mat();cv.Canny(blur,m,18,78);return m}},
+    {name:'clahe-canny',make:()=>{const m=new cv.Mat();cv.Canny(enhancedBlur,m,12,58);return m}},
+    {name:'clahe-canny-strong',make:()=>{const m=new cv.Mat();cv.Canny(enhancedBlur,m,24,92);return m}},
+    {name:'sobel-gradient',make:()=>{
+      cv.Sobel(enhancedBlur,sobelX,cv.CV_16S,1,0,3);
+      cv.Sobel(enhancedBlur,sobelY,cv.CV_16S,0,1,3);
+      cv.convertScaleAbs(sobelX,absX);cv.convertScaleAbs(sobelY,absY);
+      cv.addWeighted(absX,.5,absY,.5,0,gradient);
+      cv.threshold(gradient,gradientBinary,0,255,cv.THRESH_BINARY+cv.THRESH_OTSU);
+      return gradientBinary.clone();
+    }},
+    {name:'adaptive-threshold',make:()=>{
+      cv.adaptiveThreshold(enhanced,adaptive,255,cv.ADAPTIVE_THRESH_GAUSSIAN_C,cv.THRESH_BINARY_INV,31,5);
+      return adaptive.clone();
+    }}
+   ];
+   const click={x:px-x0,y:py-y0};
+   const inside=(p,poly)=>{let yes=false;for(let a=0,b=poly.length-1;a<poly.length;b=a++){const u=poly[a],v=poly[b];if(((u.y>p.y)!==(v.y>p.y))&&(p.x<(v.x-u.x)*(p.y-u.y)/(v.y-u.y)+u.x))yes=!yes}return yes};
+   for(let passIndex=0;passIndex<passes.length;passIndex++){
+    let edge=null,closed=null;
+    try{
+     edge=passes[passIndex].make();closed=new cv.Mat();
+     cv.morphologyEx(edge,closed,cv.MORPH_CLOSE,closeKernel);
+     contours.clear();
+     cv.findContours(closed,contours,hierarchy,cv.RETR_LIST,cv.CHAIN_APPROX_SIMPLE);
+     for(let k=0;k<contours.size();k++){
+      const contour=contours.get(k);
+      try{
+       const area=Math.abs(cv.contourArea(contour));
+       if(area<Math.max(120,roi.width*roi.height*.00008))continue;
+       const rr=cv.minAreaRect(contour),rw=Number(rr.size.width),rh=Number(rr.size.height);
+       if(!rw||!rh)continue;
+       let cw=Math.min(rw,rh),ch=Math.max(rw,rh),angle=Number(rr.angle)*Math.PI/180;
+       if(rw>rh)angle+=Math.PI/2;
+       const ratio=cw/ch,rectArea=cw*ch,fill=area/rectArea,cx=Number(rr.center.x),cy=Number(rr.center.y);
+       // Allow imperfect/partially visible borders, while retaining the known
+       // portrait geometry of a Magic card as a strong validation signal.
+       if(ratio<.60||ratio>.84||cw<48||ch<68||cw>Math.min(roi.width*.42,900)||ch>Math.min(roi.height*.72,1450)||rectArea<roi.width*roi.height*.00055||rectArea>roi.width*roi.height*.20||fill<.025||fill>1.8)continue;
+       const ux={x:Math.cos(angle),y:Math.sin(angle)},uy={x:-Math.sin(angle),y:Math.cos(angle)};
+       const localPts=[
+        {x:cx-ux.x*cw/2-uy.x*ch/2,y:cy-ux.y*cw/2-uy.y*ch/2},
+        {x:cx+ux.x*cw/2-uy.x*ch/2,y:cy+ux.y*cw/2-uy.y*ch/2},
+        {x:cx+ux.x*cw/2+uy.x*ch/2,y:cy+ux.y*cw/2+uy.y*ch/2},
+        {x:cx-ux.x*cw/2+uy.x*ch/2,y:cy-ux.y*cw/2+uy.y*ch/2}
+       ];
+       const hit=inside(click,localPts),distance=Math.hypot(cx-click.x,cy-click.y),edgeTolerance=Math.min(32,Math.hypot(cw,ch)*.06);
+       // Never jump to a neighbouring card: the click must land inside the
+       // candidate or immediately beside its detected edge.
+       if(!hit&&distance>edgeTolerance)continue;
+       const aspectPenalty=Math.abs(ratio-.714);
+       const score=(hit?1e12:0)+rectArea*(1-aspectPenalty*1.8)+Math.min(1,fill)*rectArea*.05-distance*distance*.12+(passes.length-passIndex)*rectArea*.002;
+       if(!best||score>best.score)best={localPts,score,fill,rectArea,cx,cy,hit,distance,method:passes[passIndex].name};
+      }catch(e){console.debug('Click-centred contour skipped',e)}finally{contour.delete()}
+     }
+    }catch(e){console.debug('Card edge pass failed:',passes[passIndex].name,e)}
+    finally{edge?.delete();closed?.delete()}
+    // The first successful, click-containing candidate is retained unless a
+    // later pass finds a materially better/larger complete-card boundary.
+   }
+  }finally{
+   enhancedBlur.delete();sobelX.delete();sobelY.delete();absX.delete();absY.delete();gradient.delete();gradientBinary.delete();adaptive.delete();
   }
   if(!best)return null;
   const srcPts=cv.matFromArray(4,1,cv.CV_32FC2,best.localPts.flatMap(p=>[p.x,p.y])),dstPts=cv.matFromArray(4,1,cv.CV_32FC2,[0,0,840,0,840,1176,0,1176]),matrix=cv.getPerspectiveTransform(srcPts,dstPts),warped=new cv.Mat();
@@ -1957,9 +2009,12 @@ function detectCardNearClick(video,cv,px,py){
    const title=document.createElement('canvas');title.width=1260;title.height=210;const tc=title.getContext('2d');tc.imageSmoothingEnabled=true;tc.imageSmoothingQuality='high';tc.drawImage(cardCanvas,20,24,800,132,0,0,1680,224);
    const im=tc.getImageData(0,0,title.width,title.height),d=im.data;for(let n=0;n<d.length;n+=4){const g=d[n]*.299+d[n+1]*.587+d[n+2]*.114,v=Math.max(0,Math.min(255,(g-116)*1.65+138));d[n]=d[n+1]=d[n+2]=v}tc.putImageData(im,0,0);
    const pts=best.localPts.map(p=>({x:p.x+x0,y:p.y+y0})),xs=pts.map(p=>p.x),ys=pts.map(p=>p.y),box={x:Math.min(...xs),y:Math.min(...ys),w:Math.max(...xs)-Math.min(...xs),h:Math.max(...ys)-Math.min(...ys)};
-   return {canvas:title,cardCanvas,area:best.rectArea,box,pts,score:best.score,rectangularity:best.fill,clickCentred:true,clickInside:best.hit,clickDistance:best.distance};
+   return {canvas:title,cardCanvas,area:best.rectArea,box,pts,score:best.score,rectangularity:best.fill,clickCentred:true,clickInside:best.hit,clickDistance:best.distance,isolationMethod:best.method};
   }finally{srcPts.delete();dstPts.delete();matrix.delete();warped.delete()}
- }finally{src.delete();gray.delete();blur.delete();edges.delete();closed.delete();hierarchy.delete();contours.delete();kernel.delete()}
+ }finally{
+  if(clahe)clahe.delete();
+  src.delete();gray.delete();blur.delete();enhanced.delete();hierarchy.delete();contours.delete();closeKernel.delete();
+ }
 }
 function detectCardTitleCrops(video,cv){
  const maxW=video.videoWidth,scale=Math.min(1,maxW/video.videoWidth),w=Math.round(video.videoWidth*scale),h=Math.round(video.videoHeight*scale),source=document.createElement('canvas');
