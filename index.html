@@ -2878,3 +2878,56 @@ function dismissScannedCard(i){delete cardScanQueues[i];delete cardScanCandidate
 #playerGrid .player-bottom-bar .mic-switch{order:5!important}
 @media(max-width:760px){#playerGrid .player-bottom-bar{grid-template-columns:minmax(0,1fr) auto!important;gap:4px!important}#playerGrid .player-bottom-bar>.player-name-area{grid-column:1!important;grid-row:1!important}#playerGrid .player-bottom-bar>.player-bottom-right{grid-column:2!important;grid-row:1!important;grid-template-columns:auto!important}#playerGrid .player-bottom-bar .player-panel-tools{display:none!important}#playerGrid .player-bottom-bar .commander-name-field{width:clamp(45px,7vw,75px)!important;min-width:38px!important}}
 </style>
+<style id="commander-fields-inline-specificity-fix">
+/* Match the stronger online-room rules already present in the stylesheet.
+   Keep the name and both commander inputs together on one horizontal line. */
+#playerGrid.players.online-room .player-bottom-bar .player-name-area,
+#playerGrid.players.seats-4 .player-bottom-bar .player-name-area{
+ display:flex!important;
+ flex:1 1 auto!important;
+ flex-direction:row!important;
+ flex-wrap:nowrap!important;
+ align-items:center!important;
+ justify-content:flex-start!important;
+ gap:8px!important;
+ width:auto!important;
+ min-width:0!important;
+ overflow:hidden!important;
+}
+#playerGrid.players.online-room .player-bottom-bar .player-name-area>strong,
+#playerGrid.players.seats-4 .player-bottom-bar .player-name-area>strong{
+ flex:0 0 auto!important;
+ width:auto!important;
+ max-width:90px!important;
+ white-space:nowrap!important;
+}
+#playerGrid.players.online-room .player-bottom-bar .commander-inputs,
+#playerGrid.players.seats-4 .player-bottom-bar .commander-inputs{
+ display:flex!important;
+ flex:0 1 auto!important;
+ flex-direction:row!important;
+ flex-wrap:nowrap!important;
+ align-items:center!important;
+ justify-content:flex-start!important;
+ gap:6px!important;
+ width:auto!important;
+ max-width:100%!important;
+ min-width:0!important;
+ overflow:hidden!important;
+}
+#playerGrid.players.online-room .player-bottom-bar .commander-name-field,
+#playerGrid.players.seats-4 .player-bottom-bar .commander-name-field{
+ display:block!important;
+ flex:0 1 112px!important;
+ width:112px!important;
+ min-width:64px!important;
+ max-width:112px!important;
+ height:30px!important;
+ min-height:30px!important;
+ padding:4px 6px!important;
+ font-size:10px!important;
+ white-space:nowrap!important;
+ overflow:hidden!important;
+ text-overflow:clip!important;
+}
+</style>
