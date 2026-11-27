@@ -1672,7 +1672,7 @@ function updatePlayerContractIndicators(){players.forEach((p,i)=>{const target=d
 function renderContracts(){let el=$('contractList');if(!contracts.length){el.textContent='No contracts yet.';$('roomContracts').textContent='No active contracts.';updatePlayerContractIndicators();return}el.innerHTML=contracts.map((c,i)=>`<div class="contract"><div class="playerhead"><strong>${esc(c.title)}</strong><span class="pill">${c.status}</span></div><p class="small">${esc(c.text)}</p><div class="muted small">Proposed by ${esc(c.author)} · Expires: ${esc(c.expiry)}</div><div class="small" style="margin-top:7px">Signatories: ${c.signers.map(x=>esc(x.name)+' — '+(x.signed?'Signed':x.declined?'Declined':'Pending')).join(' · ')}</div><div class="contract-actions">${c.signers.map((x,j)=>!x.signed&&!x.declined?`<button onclick="signContract(${i},${j})">Sign as ${esc(x.name)}</button><button onclick="declineContract(${i},${j})">Decline</button>`:'').join('')}<button class="ghost" onclick="cancelContract(${i})">Cancel</button></div></div>`).join('');$('roomContracts').innerHTML=contracts.map((c,i)=>`<div class="contract${c.status==='ENDED'?' ended':''}"><div class="contract-feed-content"><div class="playerhead"><b>${esc(c.title)}</b></div><div class="small">${c.signers.map(x=>esc(x.name)).join(', ')}</div></div>${c.status==='ENDED'||!canEndContract(c)?'':`<div class="contract-actions"><button class="ghost" onclick="endContract(${i})">End contract</button></div>`}</div>`).join('')||'No contracts yet.';updatePlayerContractIndicators()}
 $('dealType').onchange=applyDealTemplate;
 $('createContract').onclick=()=>{let type=$('dealType').value,title=$('contractTitle').value.trim(),text=$('contractText').value.trim();if(!title||!text){toast('Add deal terms');return}let authorIndex=+$('contractAuthor').value,author=players[authorIndex];let ids=[...document.querySelectorAll('.signer:checked')].map(x=>+x.value);if(!ids.length){toast('Choose at least one participant');return}if(!ids.includes(authorIndex)){toast('Include the proposer as a participant');return}contracts.unshift({title,type,text,author:author?.name||'Player',expiry:$('contractExpiry').value,status:'ACTIVE',signers:ids.map(i=>({name:players[i].name,signed:i===authorIndex,declined:false}))});renderContracts();toast('Deal proposed for signatures')}
-window.signContract=(i,j)=>{const c=contracts[i];if(!c||!c.signers[j])return;const signer=c.signers[j];if(signer.ownerId&&signer.ownerId!==ttUserId)return;signer.signed=true;let all=c.signers.every(x=>x.signed);c.status=all?'SIGNED':'ACTIVE';if(all){const playerIndex=players.findIndex(p=>p.ownerId===ttUserId);dealSignedNotice={id:crypto.randomUUID(),playerOwnerId:ttUserId,playerName:players[playerIndex]?.name||signer.name};seenDealSignedNoticeId=dealSignedNotice.id;if(playerIndex>=0)showDealModal(playerIndex)}renderContracts();renderPlayers();ttPublish();if(!all)toast('Agreement recorded')};
+window.signContract=(i,j)=>{const c=contracts[i];if(!c||!c.signers[j])return;const signer=c.signers[j];if(signer.ownerId&&signer.ownerId!==ttUserId)return;signer.signed=true;let all=c.signers.every(x=>x.signed);c.status=all?'SIGNED':'ACTIVE';let signedPlayerIndex=-1;if(all){signedPlayerIndex=players.findIndex(p=>p.ownerId===ttUserId);dealSignedNotice={id:crypto.randomUUID(),playerOwnerId:ttUserId,playerName:players[signedPlayerIndex]?.name||signer.name};seenDealSignedNoticeId=dealSignedNotice.id}renderContracts();renderPlayers();if(signedPlayerIndex>=0)showDealModal(signedPlayerIndex);ttPublish();if(!all)toast('Agreement recorded')};
 window.declineContract=(i,j)=>{const c=contracts[i];if(!c||!c.signers[j])return;const signer=c.signers[j];if(signer.ownerId&&signer.ownerId!==ttUserId)return;signer.declined=true;c.status='DECLINED';renderContracts();renderPlayers();ttPublish();toast('Contract declined')};
 window.cancelContract=i=>{contracts.splice(i,1);renderContracts();toast('Contract cancelled')};
 $('presetTab').onclick=()=>{$('presetLeague').classList.remove('hidden');$('customLeague').classList.add('hidden');$('presetTab').classList.add('selected');$('customTab').classList.remove('selected')};
@@ -1794,7 +1794,7 @@ function ttApply(payload,replayEffects=true){
  const roomPlayers=payload.players.filter(p=>p&&p.ownerId);
  ttSeatCount=Math.max(2,Math.min(6,Number(payload.seatCount)||4));
  const currentByOwner=new Map(players.filter(p=>p&&p.ownerId).map(p=>[p.ownerId,p]));
- let needsMergePublish=false,freshEffects=[];
+ let needsMergePublish=false,freshEffects=[],dealSignedPlayerToShow=-1;
  ttApplying=true;
  try{
   players=Array.from({length:ttSeatCount},(_,i)=>{
@@ -1815,7 +1815,7 @@ function ttApply(payload,replayEffects=true){
   freshEffects=replayEffects?players.filter(p=>p.lifeEffect?.id&&!ttSeenLifeEffects.has(p.lifeEffect.id)).map(p=>({playerId:p.id,delta:p.lifeEffect.delta,showDelta:!!p.lifeEffect.showDelta,id:p.lifeEffect.id})):[];
   freshEffects.forEach(e=>ttSeenLifeEffects.add(e.id));
   active=Math.min(payload.active||0,Math.max(0,players.filter(p=>p.ownerId).length-1));
-  if(payload.dealSignedNotice){const notice=payload.dealSignedNotice;if(replayEffects&&notice.id&&notice.id!==seenDealSignedNoticeId){const signedIndex=players.findIndex(p=>p.ownerId===notice.playerOwnerId);if(signedIndex>=0)showDealModal(signedIndex)}seenDealSignedNoticeId=notice.id||seenDealSignedNoticeId;dealSignedNotice=notice}
+  if(payload.dealSignedNotice){const notice=payload.dealSignedNotice;if(replayEffects&&notice.id&&notice.id!==seenDealSignedNoticeId){dealSignedPlayerToShow=players.findIndex(p=>p.ownerId===notice.playerOwnerId)}seenDealSignedNoticeId=notice.id||seenDealSignedNoticeId;dealSignedNotice=notice}
   if(Array.isArray(payload.cards))cards=payload.cards;
   if(Array.isArray(payload.contracts)&&typeof contracts!=='undefined')contracts=payload.contracts;
   if(payload.phase)phase=payload.phase;
@@ -1825,6 +1825,7 @@ function ttApply(payload,replayEffects=true){
   if(typeof renderCards==='function')renderCards();
   if(typeof renderContracts==='function')renderContracts();
  }finally{ttApplying=false}
+ if(dealSignedPlayerToShow>=0)showDealModal(dealSignedPlayerToShow);
  freshEffects.forEach(e=>playLifeAnimation(e.playerId,e.delta,e.showDelta));
  if(needsMergePublish)ttPublish();
 }
