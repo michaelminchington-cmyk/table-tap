@@ -2063,34 +2063,52 @@ function cleanOcrCardTitle(raw){
 async function identifyCardTitleLocally(cardCanvas){
  if(!cardCanvas||!cardCanvas.width||!cardCanvas.height)throw new Error('The isolated card image is unavailable');
  const worker=await getTtOcrWorker();
- const variants=[];
- const addCrop=(y,rotate,mirror,label)=>{
-  const c=document.createElement('canvas');c.width=1600;c.height=300;
-  const ctx=c.getContext('2d',{willReadFrequently:true});ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
-  // Transform the crop itself, not the camera feed, so OCR gets readable text
-  // from either card orientation and either mirrored camera configuration.
-  if(rotate&&mirror){ctx.translate(c.width,0);ctx.scale(-1,1);ctx.translate(c.width,c.height);ctx.rotate(Math.PI)}
-  else if(rotate){ctx.translate(c.width,c.height);ctx.rotate(Math.PI)}
-  else if(mirror){ctx.translate(c.width,0);ctx.scale(-1,1)}
-  ctx.drawImage(cardCanvas,18,y,804,150,0,0,1600,300);
-  variants.push({canvas:c,label});
- };
- addCrop(18,false,false,'top');
- addCrop(1008,true,false,'bottom-rotated');
- addCrop(18,false,true,'top-mirrored');
- addCrop(1008,true,true,'bottom-rotated-mirrored');
+ const W=840,H=1176,variants=[
+  {label:'upright',transform:'normal'},
+  {label:'upright-mirrored',transform:'mirror'},
+  {label:'upside-down',transform:'rotate'},
+  {label:'upside-down-mirrored',transform:'rotate-mirror'}
+ ];
  const results=[];
  for(const variant of variants){
-  const result=await worker.recognize(variant.canvas);
+  // Normalize the complete card first, then always sample the title strip
+  // along its short upper edge. This avoids guessing which edge is the title.
+  const oriented=document.createElement('canvas');oriented.width=W;oriented.height=H;
+  const oc=oriented.getContext('2d',{willReadFrequently:true});
+  if(variant.transform==='mirror'){
+   oc.setTransform(-1,0,0,1,W,0);
+  }else if(variant.transform==='rotate'){
+   oc.setTransform(-1,0,0,-1,W,H);
+  }else if(variant.transform==='rotate-mirror'){
+   // 180-degree rotation plus horizontal mirror is a vertical reflection.
+   oc.setTransform(1,0,0,-1,0,H);
+  }
+  oc.drawImage(cardCanvas,0,0,W,H);
+  const titleCrop=document.createElement('canvas');titleCrop.width=1600;titleCrop.height=300;
+  const tc=titleCrop.getContext('2d',{willReadFrequently:true});
+  tc.imageSmoothingEnabled=true;tc.imageSmoothingQuality='high';
+  tc.drawImage(oriented,14,16,812,152,0,0,1600,300);
+  // Lift contrast gently while preserving coloured title bars and fine lettering.
+  const pixels=tc.getImageData(0,0,titleCrop.width,titleCrop.height),d=pixels.data;
+  for(let n=0;n<d.length;n+=4){
+   const luminance=d[n]*.299+d[n+1]*.587+d[n+2]*.114;
+   const value=Math.max(0,Math.min(255,(luminance-112)*1.45+142));
+   d[n]=d[n+1]=d[n+2]=value;
+  }
+  tc.putImageData(pixels,0,0);
+  const result=await worker.recognize(titleCrop);
   const raw=String(result?.data?.text||'');
   const title=cleanOcrCardTitle(raw.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean)[0]||raw);
-  if(title.length>=3)results.push({title,ocrConfidence:Math.max(0,Math.min(100,Number(result?.data?.confidence)||0)),orientation:variant.label});
+  results.push({
+   title,raw,ocrConfidence:Math.max(0,Math.min(100,Number(result?.data?.confidence)||0)),
+   orientation:variant.label
+  });
  }
- const unique=new Map();
- for(const r of results){const key=r.title.toLowerCase();if(!unique.has(key)||unique.get(key).ocrConfidence<r.ocrConfidence)unique.set(key,r)}
- const candidates=[...unique.values()].sort((a,b)=>b.ocrConfidence-a.ocrConfidence);
- if(!candidates.length)throw new Error('Could not read the card title. Try reducing glare and clicking nearer the title bar.');
- return {...candidates[0],candidates};
+ const candidates=results
+  .filter(r=>r.title.length>=3)
+  .sort((a,b)=>b.ocrConfidence-a.ocrConfidence);
+ if(!candidates.length)throw new Error('Could not read the card title in any orientation. Try reducing glare and keeping the short edge visible.');
+ return {...candidates[0],candidates,attempts:results};
 }
 async function resolveOcrTitleWithScryfall(ocr,playerIndex){
  const matches=[],diagnostics=[],seen=new Set();
