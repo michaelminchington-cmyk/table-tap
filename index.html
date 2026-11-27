@@ -2026,41 +2026,79 @@ function detectCardTitleCrops(video,cv){
  }finally{src.delete();gray.delete();blur.delete();edges.delete();closed.delete();hierarchy.delete();contours.delete();kernel.delete()}
  return crops;
 }
-async function identifyCardCropWithVision(cardCanvas){
- if(!cardCanvas||!cardCanvas.width||!cardCanvas.height)throw new Error('The isolated card crop is unavailable');
- const image=cardCanvas.toDataURL('image/jpeg',.94);
- const response=await fetch('/api/identify-card',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image})});
- const body=await response.json().catch(()=>({}));
- if(!response.ok)throw new Error(body.error||'Vision endpoint returned HTTP '+response.status);
- if(!Array.isArray(body.candidates))throw new Error('Vision endpoint returned an invalid candidate list');
- return body;
+let ttOcrWorkerPromise=null;
+async function loadTesseractOcr(){
+ if(window.Tesseract)return window.Tesseract;
+ if(!window.ttTesseractScriptPromise){
+  window.ttTesseractScriptPromise=new Promise((resolve,reject)=>{
+   const script=document.createElement('script');
+   script.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+   script.async=true;
+   script.onload=()=>resolve(window.Tesseract);
+   script.onerror=()=>{window.ttTesseractScriptPromise=null;reject(new Error('Could not load the local OCR engine'))};
+   document.head.appendChild(script);
+  });
+ }
+ return window.ttTesseractScriptPromise;
 }
-async function resolveVisionCandidatesWithScryfall(candidates,playerIndex){
+async function getTtOcrWorker(){
+ if(!ttOcrWorkerPromise){
+  ttOcrWorkerPromise=(async()=>{
+   const T=await loadTesseractOcr();
+   if(!T?.createWorker)throw new Error('OCR engine did not initialise');
+   const worker=await T.createWorker('eng',1,{
+    workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/worker.min.js',
+    corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5',
+    langPath:'https://tessdata.projectnaptha.com/4.0.0'
+   });
+   await worker.setParameters({tessedit_pageseg_mode:T.PSM.SINGLE_LINE,preserve_interword_spaces:'1'});
+   return worker;
+  })().catch(error=>{ttOcrWorkerPromise=null;throw error});
+ }
+ return ttOcrWorkerPromise;
+}
+function cleanOcrCardTitle(raw){
+ return String(raw||'').replace(/[|{}\\[\\]<>]/g,' ').replace(/[^A-Za-z0-9’'.,!?: -]/g,' ').replace(/\\s+/g,' ').trim().replace(/^[^A-Za-z]+|[^A-Za-z]+$/g,'');
+}
+async function identifyCardTitleLocally(titleCanvas){
+ if(!titleCanvas||!titleCanvas.width||!titleCanvas.height)throw new Error('The isolated card title is unavailable');
+ const worker=await getTtOcrWorker();
+ const result=await worker.recognize(titleCanvas);
+ const raw=result?.data?.text||'';
+ const title=cleanOcrCardTitle(raw.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean)[0]||raw);
+ if(title.length<3)throw new Error('Could not read the card title. Try reducing glare and clicking nearer the title bar.');
+ return {title,ocrConfidence:Math.max(0,Math.min(100,Number(result?.data?.confidence)||0))};
+}
+async function resolveOcrTitleWithScryfall(ocr,playerIndex){
+ const query=ocr.title;
  const matches=[],diagnostics=[];
- for(const candidate of (candidates||[]).slice(0,2)){
+ const unique=new Map();
+ try{
+  const data=await scryfallFetch('https://api.scryfall.com/cards/autocomplete?q='+encodeURIComponent(query));
+  for(const name of (data.data||[]))unique.set(name.toLowerCase(),name);
+ }catch(error){diagnostics.push({source:'autocomplete',error:error.message||String(error)})}
+ try{
+  const fuzzy=await scryfallFetch('https://api.scryfall.com/cards/named?fuzzy='+encodeURIComponent(query));
+  if(fuzzy?.name)unique.set(fuzzy.name.toLowerCase(),fuzzy.name);
+ }catch(error){diagnostics.push({source:'fuzzy',error:error.message||String(error)})}
+ const ranked=[...unique.values()].map(name=>({name,similarity:cardEditSimilarity(query,name)})).sort((a,b)=>b.similarity-a.similarity).slice(0,6);
+ for(const candidate of ranked){
+  if(candidate.similarity<.48)continue;
   try{
-   const card=await scryfallFetch('https://api.scryfall.com/cards/named?fuzzy='+encodeURIComponent(candidate.name));
-   const similarity=cardEditSimilarity(candidate.name,card.name);
-   diagnostics.push({vision:candidate.name,scryfall:card.name,similarity,confidence:candidate.confidence});
-   // Scryfall fuzzy search always returns its closest result; reject weak
-   // title agreement so an unrelated card can never be presented as a match.
-   if(similarity<.72)continue;
-   const confidence=Math.max(0,Math.min(100,Number(candidate.confidence)||0))/100;
-   const score=Math.max(0,Math.min(.99,confidence));
+   const card=await scryfallFetch('https://api.scryfall.com/cards/named?exact='+encodeURIComponent(candidate.name));
+   const score=Math.max(0,Math.min(.99,(ocr.ocrConfidence/100)*candidate.similarity));
    matches.push({
     name:card.name,type:card.type_line||'Card',text:cardRules(card),
     image:cardImage(card,'normal')||cardImage(card,'small'),score,
-    evidence:'Vision title '+Math.round(confidence*100)+'% · Scryfall name agreement '+Math.round(similarity*100)+'%',
+    evidence:'OCR '+ocr.ocrConfidence+'% · title match '+Math.round(candidate.similarity*100)+'%',
     owner:players[playerIndex]?.name||'Unknown',scryfallId:card.id,
-    sim:similarity,confidence:Math.round(confidence*100),recognition:'camera-vision',visibleTitle:candidate.visibleTitle||''
+    sim:candidate.similarity,confidence:Math.round(score*100),recognition:'local-ocr',visibleTitle:query
    });
-  }catch(error){
-   diagnostics.push({vision:candidate.name,error:error.message||'No Scryfall match'});
-  }
+  }catch(error){diagnostics.push({candidate:candidate.name,error:error.message||'No Scryfall card'})}
+  if(matches.length>=2)break;
  }
  matches.sort((a,b)=>b.score-a.score);
- const seen=new Set();
- return {matches:matches.filter(m=>{const k=m.name.toLowerCase();if(seen.has(k))return false;seen.add(k);return true}).slice(0,2),diagnostics};
+ return {matches,diagnostics,ocr};
 }
 async function scanCardFeed(i,clickPoint){
  if(!clickPoint||!cardScanEnabled[i]||cardScanBusy[i])return;
@@ -2095,13 +2133,13 @@ async function scanCardFeed(i,clickPoint){
    toast('Could not isolate that card — try clicking nearer its centre');
    return;
   }
-  const vision=await identifyCardCropWithVision(targetCrop.cardCanvas);
-  if(!vision.candidates.length){
-   setCardScanOverlay(i,'<div class="card-scan-overlay card-scan-debug" id="cardScanOverlay'+i+'"><div class="card-scan-copy"><strong>Card not recognised</strong><small>AI could not confidently read this card. Try again with less glare and the card title clearly visible.</small></div></div>');
-   toast('Card not recognised — please try again');
+  const ocr=await identifyCardTitleLocally(targetCrop.canvas);
+  const resolved=await resolveOcrTitleWithScryfall(ocr,i);
+  if(!resolved.matches.length){
+   setCardScanOverlay(i,'<div class="card-scan-overlay card-scan-debug" id="cardScanOverlay'+i+'"><div class="card-scan-copy"><strong>Could not match “'+esc(ocr.title)+'”</strong><small>Try again with the card title sharper, larger and free of glare.</small></div></div>');
+   toast('Read “'+ocr.title+'” but could not find a close Scryfall match');
    return;
   }
-  const resolved=await resolveVisionCandidatesWithScryfall(vision.candidates,i);
   if(!resolved.matches.length){
    setCardScanOverlay(i,'<div class="card-scan-overlay card-scan-debug" id="cardScanOverlay'+i+'"><div class="card-scan-copy"><strong>No verified card suggestions</strong><small>AI suggestions could not be verified against Scryfall. Try again with a clearer view.</small></div></div>');
    toast('No verified card match — please try again');
@@ -2110,9 +2148,9 @@ async function scanCardFeed(i,clickPoint){
   cardScanChoices[i]=resolved.matches.slice(0,2);
   showCardScanChoices(i,cardScanChoices[i],clickPoint);
   setCardScanOverlay(i,cardScanOverlayMarkup(i));
-  toast('Choose the correct card for '+(players[i]?.name||'this player'));
+  toast('Read “'+ocr.title+'” — choose the correct card for '+(players[i]?.name||'this player'));
  }catch(e){
-  console.error('Table Tap AI card recognition failed:',e);
+  console.error('Table Tap local OCR card recognition failed:',e);
   toast('Card recognition failed: '+((e&&e.message)||String(e)||'Unknown error'));
  }finally{
   cardScanBusy[i]=false;cardRecognitionBusyGlobal=false;
@@ -2123,7 +2161,7 @@ function showCardScanProgress(i,point){
  const feed=$('feed'+i);if(!feed)return;
  feed.querySelector('.card-scan-progress')?.remove();
  const marker=document.createElement('div');marker.className='card-scan-progress';marker.style.left=point.x+'px';marker.style.top=point.y+'px';
- marker.innerHTML='<span class="card-scan-progress-icon" aria-hidden="true">🔍</span><small>Recognising…</small>';
+ marker.innerHTML='<span class="card-scan-progress-icon" aria-hidden="true">🔍</span><small>Reading title…</small>';
  feed.appendChild(marker);
 }
 function hideCardScanProgress(i){$('feed'+i)?.querySelector('.card-scan-progress')?.remove()}
@@ -2167,7 +2205,7 @@ function chooseCardScan(i,n){
  renderCards();ttPublish();toast('Added '+c.name+' to '+owner+'’s Recognised Battlefield');
  $('feed'+i)?.querySelector('.card-scan-choice-layer')?.remove();delete cardScanChoices[i];
 }
-function confirmScannedCard(i){const c=cardScanCandidates[i];if(!c||!players[i])return;const owner=players[i].name;if(!cards.some(x=>x.owner===owner&&x.name===c.name)){cards.push({id:'scan-'+crypto.randomUUID(),name:c.name,type:c.type,text:c.text,owner,counters:{},image_uris:{small:c.image,normal:c.image},recognition:'camera-vision'});renderCards();ttPublish();toast('Confirmed '+c.name+' for '+owner)}else toast(c.name+' is already listed for '+owner);delete cardScanCandidates[i];delete cardScanQueues[i];setCardScanOverlay(i,cardScanOverlayMarkup(i))}
+function confirmScannedCard(i){const c=cardScanCandidates[i];if(!c||!players[i])return;const owner=players[i].name;if(!cards.some(x=>x.owner===owner&&x.name===c.name)){cards.push({id:'scan-'+crypto.randomUUID(),name:c.name,type:c.type,text:c.text,owner,counters:{},image_uris:{small:c.image,normal:c.image},recognition:'local-ocr'});renderCards();ttPublish();toast('Confirmed '+c.name+' for '+owner)}else toast(c.name+' is already listed for '+owner);delete cardScanCandidates[i];delete cardScanQueues[i];setCardScanOverlay(i,cardScanOverlayMarkup(i))}
 function dismissScannedCard(i){delete cardScanQueues[i];delete cardScanCandidates[i];delete cardScanLastSeen[i];setCardScanOverlay(i,cardScanOverlayMarkup(i))}
 
 
