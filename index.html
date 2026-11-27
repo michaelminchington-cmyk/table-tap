@@ -2084,15 +2084,17 @@ async function identifyCardTitleLocally(cardCanvas){
    oc.setTransform(1,0,0,-1,0,H);
   }
   oc.drawImage(cardCanvas,0,0,W,H);
-  const titleCrop=document.createElement('canvas');titleCrop.width=1600;titleCrop.height=300;
+  // The mana-cost symbols on the right often confuse OCR. Crop the title
+  // band itself, leaving a small safety margin after the longest name area.
+  const titleCrop=document.createElement('canvas');titleCrop.width=1920;titleCrop.height=300;
   const tc=titleCrop.getContext('2d',{willReadFrequently:true});
   tc.imageSmoothingEnabled=true;tc.imageSmoothingQuality='high';
-  tc.drawImage(oriented,14,16,812,152,0,0,1600,300);
-  // Lift contrast gently while preserving coloured title bars and fine lettering.
+  tc.drawImage(oriented,18,20,680,106,0,0,1920,300);
+  // Lift local contrast while retaining the original colour information.
   const pixels=tc.getImageData(0,0,titleCrop.width,titleCrop.height),d=pixels.data;
   for(let n=0;n<d.length;n+=4){
    const luminance=d[n]*.299+d[n+1]*.587+d[n+2]*.114;
-   const value=Math.max(0,Math.min(255,(luminance-112)*1.45+142));
+   const value=Math.max(0,Math.min(255,(luminance-104)*1.7+148));
    d[n]=d[n+1]=d[n+2]=value;
   }
   tc.putImageData(pixels,0,0);
