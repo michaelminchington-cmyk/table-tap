@@ -35,3 +35,7 @@ Persist the event before applying it locally; subscribers apply committed events
 
 ## Custom leagues
 The `002_custom_leagues.sql` migration adds centrally stored custom leagues, manually entered player names, six configurable placement scores, and shareable viewer invites. League creators can update league settings through owner-checked RPC functions. Invitees join through a tokenised link and receive read-only access enforced by Row Level Security; invite tokens are stored as hashes.
+
+
+## League game results
+The `003_league_game_results.sql` migration adds league game records and participant snapshots (placement plus two optional commanders). League members can read game history; only the league creator can submit results through the owner-checked `record_table_tap_league_game` RPC.
