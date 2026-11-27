@@ -1517,7 +1517,7 @@ textarea.field{resize:vertical}.player.commander-white{border:4px solid #fff0bd}
 <script>
 /* Shared camera zoom state must exist before room creation can render player panels. */
 var feedZoomLevels={};
-const $=id=>document.getElementById(id);var cardScanEnabled={},cardScanCandidates={},cardScanTimers={},cardScanLastSeen={},cardScanBusy={},cardOcrWorkerPromise=null,cardOcrScriptPromise=null;var cardOcrBusyGlobal=false;let code='MT-4821',tableName='Your table',players=[],active=0,phase='Main phase',history=[],layout='grid',localStream=null;
+const $=id=>document.getElementById(id);var cardScanEnabled={},cardScanCandidates={},cardScanTimers={},cardScanLastSeen={},cardScanBusy={},;var cardRecognitionBusyGlobal=false;let code='MT-4821',tableName='Your table',players=[],active=0,phase='Main phase',history=[],layout='grid',localStream=null;
 let ttPeers={},ttRemoteStreams={},ttPendingIce={},ttHelloSeen=new Set(),ttPeerRetryTimers={},ttMicEnabled=false,ttSpectators=[],ttIsSpectator=false,ttOpenSeatAvailable=false;
 let cards=[];
 function toast(t){$('toast').textContent=t;$('toast').classList.remove('hidden');setTimeout(()=>$('toast').classList.add('hidden'),2300)}
@@ -1882,28 +1882,8 @@ function toggleMic(){if(!localStream)return;ttMicEnabled=!ttMicEnabled;localStre
 
 /* Always-on camera card recognition. OCR runs locally; Scryfall validates possible names; players confirm before adding. */
 function cardScanOverlayMarkup(i){const c=cardScanCandidates[i];if(c)return '<div class="card-scan-overlay" onpointerdown="event.stopPropagation()" onmousedown="event.stopPropagation()" onclick="event.stopPropagation()" id="cardScanOverlay'+i+'"><img src="'+esc(c.image||'')+'" alt=""><div class="card-scan-copy"><strong>'+esc(c.name)+'</strong><small>Possible match '+((cardScanQueues[i]||[]).length>1?'· '+cardScanQueues[i].length+' cards waiting':'')+' · '+Math.round(c.score*100)+'% recognition confidence</small><small>'+esc(c.evidence||'Name recognised — compare the image before confirming')+'</small></div><div class="card-scan-actions"><button class="primary" onclick="confirmScannedCard('+i+')">Confirm</button><button onclick="dismissScannedCard('+i+')">Dismiss</button></div></div>';return '<div class="card-scan-overlay" onpointerdown="event.stopPropagation()" onmousedown="event.stopPropagation()" onclick="event.stopPropagation()" id="cardScanOverlay'+i+'"><div class="card-scan-copy"><strong>Card recognition ready</strong><small>Click a card to identify it</small></div></div>'}
-var cardScanInspectOpen={},cardScanQueues={},cardScanSuppressed={},cardScanChoices={},cardScanClickPoints={},cardScanRequestSeq={};
-function cardScanSetInspect(i,isOpen){cardScanInspectOpen[i]=!!isOpen}
+var cardScanSuppressed={},cardScanChoices={},cardScanClickPoints={};
 function setCardScanOverlay(i,html){const el=document.getElementById('cardScanOverlay'+i);if(!el)return;el.outerHTML=html}
-function loadCardOcrWorker(){if(cardOcrWorkerPromise)return cardOcrWorkerPromise;cardOcrWorkerPromise=new Promise((resolve,reject)=>{const start=()=>{if(!window.Tesseract){reject(new Error('OCR engine did not load'));return}Tesseract.createWorker('eng').then(async worker=>{try{await worker.setParameters({tessedit_pageseg_mode:'11',preserve_interword_spaces:'1'});resolve(worker)}catch(e){reject(e)}}).catch(reject)};if(window.Tesseract){start();return}if(!cardOcrScriptPromise){cardOcrScriptPromise=new Promise((ok,bad)=>{const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';script.onload=ok;script.onerror=()=>bad(new Error('Could not load the OCR engine from the CDN'));document.head.appendChild(script)})}cardOcrScriptPromise.then(start,reject)});return cardOcrWorkerPromise}
-let cardEnglishWordsPromise=null;
-function loadCardEnglishWords(){
- if(cardEnglishWordsPromise)return cardEnglishWordsPromise;
- cardEnglishWordsPromise=fetch('https://cdn.jsdelivr.net/gh/dwyl/english-words@master/words_alpha.txt').then(r=>{if(!r.ok)throw new Error('English word list unavailable');return r.text()}).then(t=>new Set(t.toLowerCase().split(/\s+/).filter(w=>w.length>=2))).catch(e=>{cardEnglishWordsPromise=null;throw e});
- return cardEnglishWordsPromise;
-}
-function cardValidatedSearchPhrases(reads,wordSet){
- const phrases=[],seen=new Set();
- for(const read of reads){
-  const raw=normaliseCardText(read.text).split(' ');
-  const valid=raw.map(w=>/^[a-z]{2,}$/.test(w)&&wordSet.has(w)?w:null);
-  let run=[];
-  const flush=()=>{for(let size=Math.min(4,run.length);size>=2;size--){for(let start=0;start+size<=run.length;start++){const p=run.slice(start,start+size).join(' ');if(p.length>=7&&!seen.has(p)){seen.add(p);phrases.push({phrase:p,source:read.mode,confidence:read.confidence||0})}}}run=[]};
-  for(const w of valid){if(w)run.push(w);else flush()}flush();
- }
- phrases.sort((a,b)=>(b.confidence-a.confidence)||b.phrase.length-a.phrase.length);
- return phrases.slice(0,8);
-}
 function normaliseCardText(t){return String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9+\/-]+/g,' ').replace(/\s+/g,' ').trim()}
 function cardWordNear(a,b){if(a===b)return true;if(Math.abs(a.length-b.length)>1||Math.min(a.length,b.length)<4)return false;let i=0,j=0,d=0;while(i<a.length&&j<b.length){if(a[i]===b[j]){i++;j++}else{d++;if(d>1)return false;if(a.length>=b.length)i++;else j++}}return d+(i<a.length||j<b.length?1:0)<=1}
 function cardNameLineScore(line,name){const a=normaliseCardText(line).split(' ').filter(w=>w.length>2),b=normaliseCardText(name).split(' ').filter(w=>w.length>2);if(!a.length||!b.length)return 0;const hits=b.filter(w=>a.some(x=>cardWordNear(x,w))).length;return hits/b.length}
@@ -2100,251 +2080,71 @@ async function scanCardFeed(i,clickPoint){
  if(!clickPoint||!cardScanEnabled[i]||cardScanBusy[i]){hideCardScanProgress(i);return}
  const video=document.querySelector('#feed'+i+' video.feed-video');
  if(!video||video.readyState<2||!video.videoWidth){hideCardScanProgress(i);toast('Camera feed is not ready yet');return}
- if(cardOcrBusyGlobal){hideCardScanProgress(i);toast('Recognition is busy — click the card again in a moment');return}
+ if(cardRecognitionBusyGlobal){hideCardScanProgress(i);toast('Card recognition is busy — please try again shortly');return}
  cardScanBusy[i]=true;cardOcrBusyGlobal=true;
  cardScanDiag(i,'1 · Click received','Player '+(players[i]?.name||i+1)+' · feed point '+Math.round(clickPoint.x)+', '+Math.round(clickPoint.y)+' · camera '+video.videoWidth+'×'+video.videoHeight);
  try{
-  cardScanDiag(i,'2 · Loading OpenCV','Loading computer-vision engine…');
+  cardScanDiag(i,'2 · Loading card detector','Loading OpenCV computer-vision engine…');
   const cv=await loadCardCv();
-  cardScanDiag(i,'3 · Detecting card shapes','OpenCV ready · analysing the camera frame at native resolution…');
-  const crops=detectCardTitleCrops(video,cv),lines=[],debugRows=[];
-  cardScanDiag(i,'5 · Shape detection complete',crops.length+' candidate crops · '+JSON.stringify(crops.detector||{}));
-  const detector=crops.detector||{width:0,height:0,scale:0,rawCandidates:0,uniqueCandidates:crops.length};
-  const feedElement=document.getElementById('feed'+i),feedRect=feedElement.getBoundingClientRect();
-  const imageBox=ttFeedImageRect(feedElement,i),localX=clickPoint.x,localY=clickPoint.y;
-  const zoom=Math.max(1,Math.min(2.5,Number(players[i]?.feedZoom)||1));
-  // Map through the exact rendered video image box (including object-fit:cover and CSS zoom).
-  // Then undo the player's visible horizontal/vertical camera flips to reach native pixels.
-  let sourceX=(localX-imageBox.left)/Math.max(1,imageBox.width)*video.videoWidth;
-  let sourceY=(localY-imageBox.top)/Math.max(1,imageBox.height)*video.videoHeight;
+  const crops=detectCardTitleCrops(video,cv);
+  const detector=crops.detector||{width:video.videoWidth,height:video.videoHeight,scale:1,rawCandidates:0,uniqueCandidates:crops.length};
+  const feedElement=document.getElementById('feed'+i);
+  const imageBox=ttFeedImageRect(feedElement,i);
+  let sourceX=(clickPoint.x-imageBox.left)/Math.max(1,imageBox.width)*video.videoWidth;
+  let sourceY=(clickPoint.y-imageBox.top)/Math.max(1,imageBox.height)*video.videoHeight;
   const insideRenderedImage=sourceX>=0&&sourceX<=video.videoWidth&&sourceY>=0&&sourceY<=video.videoHeight;
   if(players[i]?.feedFlipX)sourceX=video.videoWidth-sourceX;
   if(players[i]?.feedFlipY)sourceY=video.videoHeight-sourceY;
   const px=sourceX*detector.scale,py=sourceY*detector.scale;
-  cardScanDiag(i,'6 · Click coordinate mapping','Feed '+Math.round(feedRect.width)+'×'+Math.round(feedRect.height)+' · image box '+JSON.stringify({left:Math.round(imageBox.left),top:Math.round(imageBox.top),width:Math.round(imageBox.width),height:Math.round(imageBox.height)})+' · native '+video.videoWidth+'×'+video.videoHeight+' · zoom '+zoom.toFixed(2)+' · flips '+(players[i]?.feedFlipX?'H':'-')+(players[i]?.feedFlipY?'V':'-')+' · in image '+insideRenderedImage+' · source '+Math.round(sourceX)+', '+Math.round(sourceY)+' · detector '+Math.round(px)+', '+Math.round(py));
-  const pointInPolygon=(point,poly)=>{let inside=false;for(let a=0,b=poly.length-1;a<poly.length;b=a++){const pa=poly[a],pb=poly[b];if(((pa.y>point.y)!==(pb.y>point.y))&&(point.x<(pb.x-pa.x)*(point.y-pa.y)/(pb.y-pa.y)+pa.x))inside=!inside}return inside};
-  const distanceToSegment=(p,a,b)=>{const dx=b.x-a.x,dy=b.y-a.y,t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(p.x-(a.x+t*dx),p.y-(a.y+t*dy))};
-  const polygonDistance=(point,poly)=>Math.min(...poly.map((a,n)=>distanceToSegment(point,a,poly[(n+1)%poly.length])));
-  const containing=crops.filter(c=>c.pts?.length===4&&pointInPolygon({x:px,y:py},c.pts));
-  const near=crops.map(c=>({c,d:c.pts?.length===4?polygonDistance({x:px,y:py},c.pts):Infinity})).sort((a,b)=>a.d-b.d)[0];
-  // Click-centred, native-resolution isolation is the primary selection path.
-  // The full-frame detector is retained for diagnostics and as a strict fallback.
+  cardScanDiag(i,'3 · Locating clicked card','Camera '+video.videoWidth+'×'+video.videoHeight+' · '+crops.length+' frame candidates · click maps to '+Math.round(sourceX)+', '+Math.round(sourceY)+' native pixels · inside image '+insideRenderedImage);
   let targetCrop=null,localCrop=null;
   if(insideRenderedImage){
-   cardScanDiag(i,'6b · Click-centred isolation','Searching a native-resolution region around the exact click point first. Full-frame candidates cannot override this selection.');
+   cardScanDiag(i,'4 · Isolating selected card','Searching a native-resolution region around the exact click point…');
    localCrop=detectCardNearClick(video,cv,sourceX,sourceY);
    if(localCrop){
     targetCrop=localCrop;
-    cardScanDiag(i,'6c · Local card isolated','Click-centred contour '+(localCrop.clickInside?'contains click':'within edge tolerance')+' · edge distance '+Math.round(localCrop.clickDistance)+'px · shape fill '+Math.round(localCrop.rectangularity*100)+'% · bounds '+JSON.stringify(localCrop.box));
+    cardScanDiag(i,'5 · Card isolated','Click '+(localCrop.clickInside?'is inside':'is near')+' detected card · edge distance '+Math.round(localCrop.clickDistance)+'px · shape fill '+Math.round(localCrop.rectangularity*100)+'%');
    }else{
-    // Fallback only to a full-frame candidate whose polygon actually contains
-    // the mapped click. Do not substitute the nearest card.
-    targetCrop=containing.sort((a,b)=>b.score-a.score)[0]||null;
-    cardScanDiag(i,'6c · Local isolation '+(targetCrop?'fallback':'failed'),targetCrop?'Using a full-frame external card contour that contains the click.':'No credible card rectangle at the clicked point. OCR will not be run on another card.');
+    // A full-frame contour is acceptable only when it actually contains the click.
+    // Never substitute a neighbouring card based on proximity alone.
+    const pointInPolygon=(point,poly)=>{let inside=false;for(let a=0,b=poly.length-1;a<poly.length;b=a++){const pa=poly[a],pb=poly[b];if(((pa.y>point.y)!==(pb.y>point.y))&&(point.x<(pb.x-pa.x)*(point.y-pa.y)/(pb.y-pa.y)+pa.x))inside=!inside}return inside};
+    targetCrop=crops.filter(c=>c.pts?.length===4&&pointInPolygon({x:px,y:py},c.pts)).sort((a,b)=>b.score-a.score)[0]||null;
+    cardScanDiag(i,'5 · Card isolation '+(targetCrop?'fallback':'not found'),targetCrop?'Using the detected card contour containing the click.':'No reliable card boundary at the clicked position. Try clicking nearer the centre of the card.');
    }
   }
-  const focusedCrops=targetCrop?[targetCrop]:[];
-  cardScanDiag(i,'7 · Card selected',targetCrop?'One selected card polygon only · '+(targetCrop.clickCentred?'click-centred ROI detection':containing.length?'full-frame polygon contains click':'strict 8px edge tolerance')+' · bounds '+JSON.stringify(targetCrop.box)+' · other candidates excluded from OCR':'No detected card polygon at the mapped click · nearest full-frame edge '+(near?Math.round(near.d)+'px':'none')+' · refusing to analyse any other card');
   showCardDetectionOverlay(i,clickPoint,crops,targetCrop,imageBox,video.videoWidth,video.videoHeight,detector);
-  // Vision is the primary identifier. Only the isolated, perspective-corrected
-  // card crop is sent; the live camera feed and neighbouring cards stay local.
-  if(focusedCrops.length){
-   try{
-    cardScanDiag(i,'8 · AI vision identification','Sending the selected 840×1176 card crop to the vision model at original image detail…');
-    const vision=await identifyCardCropWithVision(focusedCrops[0].cardCanvas);
-    cardScanDiag(i,'9 · AI vision result','Model '+vision.model+' · '+(vision.candidates.length?vision.candidates.map(c=>c.name+' ('+c.confidence+'%)').join(' · '):'No sufficiently legible title identified'));
-    if(vision.candidates.length){
-     cardScanDiag(i,'10 · Scryfall verification','Checking the visual title suggestions against official Scryfall card names…');
-     const resolved=await resolveVisionCandidatesWithScryfall(vision.candidates,i);
-     cardScanDiag(i,'11 · Vision candidate ranking',resolved.matches.length+' verified card(s) · '+resolved.matches.map(m=>m.name+' '+Math.round(m.score*100)+'%').join(' · ')+' · '+resolved.diagnostics.map(d=>d.vision+' → '+(d.scryfall||d.error)+' '+(d.similarity!==undefined?Math.round(d.similarity*100)+'%':'')).join(' | '));
-     if(resolved.matches.length){
-      const owner=players[i]?.name||'Unknown';
-      const filtered=resolved.matches.filter(c=>!cardScanSuppressed[owner+'::'+c.name.toLowerCase()]&&!cards.some(x=>x.owner===owner&&x.name.toLowerCase()===c.name.toLowerCase()));
-      if(filtered.length){
-       cardScanChoices[i]=filtered.slice(0,2);
-       showCardScanChoices(i,cardScanChoices[i],clickPoint);
-       toast('Vision identified '+filtered[0].name+' · choose the correct card');
-      }else toast('That card is already on the battlefield or was dismissed');
-      setCardScanOverlay(i,cardScanOverlayMarkup(i));
-      return;
-     }
-    }
-    cardScanDiag(i,'Vision fallback','No sufficiently reliable Scryfall match. Falling back to the existing OCR pipeline for this click.');
-   }catch(visionError){
-    cardScanDiag(i,'Vision unavailable','Falling back to OCR: '+(visionError.message||String(visionError)));
-   }
+  if(!targetCrop){
+   setCardScanOverlay(i,'<div class="card-scan-overlay card-scan-debug" id="cardScanOverlay'+i+'"><div class="card-scan-copy"><strong>Could not isolate the clicked card</strong><small>Try clicking nearer the centre of the card, with all four edges visible. No other card will be analysed.</small></div></div>');
+   toast('Could not isolate that card — try clicking nearer its centre');
+   return;
   }
-  if(focusedCrops.length){
-   cardScanDiag(i,'8b · Loading OCR fallback','Vision did not produce a verified match · loading the existing OCR engine…');
-   const englishWords=await loadCardEnglishWords();
-   const worker=await loadCardOcrWorker();
-   for(let ci=0;ci<focusedCrops.length;ci++){
-    const item=focusedCrops[ci],reads=[];
-    // Use the player's visible camera orientation as the first OCR hypothesis.
-    // Remaining orientations stay available for cards physically rotated on the table.
-    const playerFlipX=!!players[i]?.feedFlipX,playerFlipY=!!players[i]?.feedFlipY;
-    const preferredRotate=playerFlipY?180:0;
-    const preferredMirror=playerFlipX!==playerFlipY;
-    const allOrientations=[
-     {name:'normal',rotate:0,mirror:false},
-     {name:'rotated 90° clockwise',rotate:90,mirror:false},
-     {name:'upside down',rotate:180,mirror:false},
-     {name:'rotated 270° clockwise',rotate:270,mirror:false},
-     {name:'mirrored',rotate:0,mirror:true},
-     {name:'mirrored 90° clockwise',rotate:90,mirror:true},
-     {name:'mirrored upside down',rotate:180,mirror:true},
-     {name:'mirrored 270° clockwise',rotate:270,mirror:true}
-    ];
-    const preferred=allOrientations.find(o=>o.rotate===preferredRotate&&o.mirror===preferredMirror);
-    const orientations=[preferred,...allOrientations.filter(o=>o!==preferred)];
-   cardScanDiag(i,'9 · OCR ready','Tesseract worker ready · native camera '+video.videoWidth+'×'+video.videoHeight+' · card warp 840×1176 · player feed orientation first: '+(playerFlipX?'horizontal flip ':'')+(playerFlipY?'vertical flip ':'')+(!playerFlipX&&!playerFlipY?'unflipped ':'')+'· preferred OCR '+preferred.name+' · 7 fallbacks');
-    // Test all three orientations and two image enhancements. Do not stop on a
-    // single accidental dictionary word: OCR often turns fragments into real words.
-    const enhanceOcr=(input,threshold)=>{
-     const out=document.createElement('canvas');out.width=input.width;out.height=input.height;
-     const ctx=out.getContext('2d',{willReadFrequently:true});ctx.drawImage(input,0,0);
-     const image=ctx.getImageData(0,0,out.width,out.height),d=image.data,hist=new Uint32Array(256);
-     for(let n=0;n<d.length;n+=4){const g=Math.max(0,Math.min(255,Math.round(d[n]*.299+d[n+1]*.587+d[n+2]*.114)));hist[g]++}
-     let lo=0,hi=255,total=d.length/4,acc=0;
-     for(let k=0;k<256;k++){acc+=hist[k];if(acc>total*.025){lo=k;break}}
-     acc=0;for(let k=255;k>=0;k--){acc+=hist[k];if(acc>total*.025){hi=k;break}}
-     const scale=255/Math.max(1,hi-lo);
-     for(let n=0;n<d.length;n+=4){const g=Math.max(0,Math.min(255,Math.round((d[n]*.299+d[n+1]*.587+d[n+2]*.114-lo)*scale)));const v=threshold?(g>145?255:0):g;d[n]=d[n+1]=d[n+2]=v;d[n+3]=255}
-     ctx.putImageData(image,0,0);return out;
-    };
-    for(const orientation of orientations){
-     const quarterTurn=orientation.rotate===90||orientation.rotate===270;
-     const oriented=document.createElement('canvas');oriented.width=quarterTurn?1176:840;oriented.height=quarterTurn?840:1176;
-     const oc=oriented.getContext('2d');oc.save();oc.translate(oriented.width/2,oriented.height/2);oc.rotate(orientation.rotate*Math.PI/180);if(orientation.mirror)oc.scale(-1,1);oc.drawImage(item.cardCanvas,-420,-588,840,1176);oc.restore();
-     let sx=0,sy=0,sw=840,sh=112,turnStrip=0;
-     if(orientation.rotate===180)sy=oriented.height-112;
-     if(orientation.rotate===90){sx=orientation.mirror?0:oriented.width-112;sy=0;sw=112;sh=840;turnStrip=-Math.PI/2}
-     if(orientation.rotate===270){sx=orientation.mirror?oriented.width-112:0;sy=0;sw=112;sh=840;turnStrip=Math.PI/2}
-     const titleRaw=document.createElement('canvas');titleRaw.width=1680;titleRaw.height=224;
-     const trc=titleRaw.getContext('2d');trc.imageSmoothingEnabled=true;trc.imageSmoothingQuality='high';
-     if(turnStrip){const strip=document.createElement('canvas');strip.width=sw;strip.height=sh;strip.getContext('2d').drawImage(oriented,sx,sy,sw,sh,0,0,sw,sh);trc.save();trc.translate(840,112);trc.rotate(turnStrip);trc.drawImage(strip,-sh/2,-sw/2,sh,sw);trc.restore()}
-     else trc.drawImage(oriented,sx,sy,sw,sh,0,0,1680,224);
-     const variants=[{name:'enhanced',canvas:enhanceOcr(titleRaw,false)},{name:'threshold',canvas:enhanceOcr(titleRaw,true)}];
-     for(const variant of variants){
-      await worker.setParameters({tessedit_pageseg_mode:'7',user_defined_dpi:'300',preserve_interword_spaces:'1',tessedit_char_whitelist:"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz ,'-"});
-      const result=await worker.recognize(variant.canvas),tt=String(result.data&&result.data.text||'').replace(/\\s+/g,' ').trim();
-      const read={text:tt||'(no text returned)',confidence:Number(result.data&&result.data.confidence)||0,mode:'title',orientation:orientation.name,titleMode:'7',variant:variant.name,canvas:variant.canvas,orientedCanvas:oriented};
-      reads.push(read);
-      cardScanDiag(i,'10 · Title OCR · '+orientation.name+' · '+variant.name,'Confidence '+Math.round(read.confidence)+'% · '+(tt||'(empty)'));
-     }
-    }
-    const orientationRanks=orientations.map(o=>{
-     const variants=reads.filter(r=>r.mode==='title'&&r.orientation===o.name).map(titleRead=>{
-      // Ignore short OCR fragments ("I", "a", "u") and require meaningful
-      // dictionary evidence before allowing a rotation to beat the camera's
-      // natural orientation. Low-confidence gibberish used to win this ranking.
-      const words=normaliseCardText(titleRead.text).split(' ').filter(w=>w.length>=4&&/^[a-z]+$/.test(w));
-      const dictionaryWords=words.filter(w=>englishWords.has(w));
-      const dictionaryChars=dictionaryWords.reduce((n,w)=>n+w.length,0);
-      const gibberish=words.filter(w=>!englishWords.has(w)).length;
-      const letters=(String(titleRead.text||'').match(/[a-z]/gi)||[]).length;
-      const score=titleRead.confidence*.15+dictionaryWords.length*22+dictionaryChars*2.2-gibberish*24+Math.min(letters,40)*.1;
-      return {...titleRead,score,dictionaryWords:dictionaryWords.length,dictionaryChars};
-     }).sort((a,b)=>b.score-a.score);
-     const titleRead=variants[0]||{text:'',confidence:0,score:0,dictionaryWords:0,dictionaryChars:0};
-     return {...o,titleRead,score:titleRead.score,hasMeaningfulWords:titleRead.dictionaryWords>0};
-    }).sort((a,b)=>Number(b.hasMeaningfulWords)-Number(a.hasMeaningfulWords)||b.score-a.score);
-    // If none of the eight title passes produced a real word, do not let
-    // random OCR noise rotate the full-card crop. Keep the player's camera
-    // orientation as the deterministic fallback.
-    const meaningfulOrientation=orientationRanks.find(x=>x.hasMeaningfulWords);
-    const chosen=meaningfulOrientation||orientationRanks.find(x=>x.name===preferred.name)||orientationRanks[0]||orientations[0],bestRead=chosen.titleRead;
-    // Always read the actual rules-text box, even when the title is already strong.
-    // The old fallback only OCR'd the full card when the title failed, so successful
-    // title recognition could leave the card text completely unread.
-    const bodyBase=document.createElement('canvas');bodyBase.width=chosen.titleRead.orientedCanvas.width;bodyBase.height=chosen.titleRead.orientedCanvas.height;
-    const bctx=bodyBase.getContext('2d');bctx.imageSmoothingEnabled=true;bctx.imageSmoothingQuality='high';bctx.drawImage(chosen.titleRead.orientedCanvas,0,0);
-    const bodyVariants=[{name:'full-card-enhanced',canvas:enhanceOcr(bodyBase,false)}];
-    for(const variant of bodyVariants){
-     for(const mode of ['6','11']){
-      await worker.setParameters({tessedit_pageseg_mode:mode,user_defined_dpi:'300',preserve_interword_spaces:'1'});
-      const br=await worker.recognize(variant.canvas),bt=String(br.data&&br.data.text||'').replace(/\\s+/g,' ').trim();
-      reads.push({text:bt||'(no text returned)',confidence:Number(br.data&&br.data.confidence)||0,mode,orientation:chosen.name,region:'full isolated card',variant:variant.name});
-      cardScanDiag(i,'11 · Full isolated-card OCR · '+variant.name+' · PSM '+mode,'Confidence '+Math.round(Number(br.data&&br.data.confidence)||0)+'% · '+(bt||'(empty)'));
-     }
-    }
-    const combined=reads.filter(x=>x.text!=='(no text returned)').map(x=>x.text).join(' ');
-    if(combined.trim())lines.push({text:combined,confidence:bestRead?.confidence||0,orientation:chosen.name,reads});
-    let thumb='',cardThumb='';
-    try{thumb=bestRead?.canvas?.toDataURL('image/jpeg',.86)||item.canvas.toDataURL('image/jpeg',.86);cardThumb=bestRead?.orientedCanvas?.toDataURL('image/jpeg',.82)||item.cardCanvas.toDataURL('image/jpeg',.82)}catch(e){}
-    debugRows.push({index:ci+1,thumb,cardThumb,reads,chosenOrientation:chosen.name,orientationRanks:orientationRanks.map(x=>({name:x.name,score:Math.round(x.score),title:x.titleRead.text,confidence:x.titleRead.confidence})),box:item.box,rectangularity:item.rectangularity});
-   }
+  cardScanDiag(i,'6 · AI vision identification','Sending only the isolated card image to AI vision…');
+  const vision=await identifyCardCropWithVision(targetCrop.cardCanvas);
+  cardScanDiag(i,'7 · AI vision result',vision.candidates.length?vision.candidates.map(c=>c.name+' ('+c.confidence+'%)').join(' · '):'No sufficiently legible card identified');
+  if(!vision.candidates.length){
+   setCardScanOverlay(i,'<div class="card-scan-overlay card-scan-debug" id="cardScanOverlay'+i+'"><div class="card-scan-copy"><strong>Card not recognised</strong><small>AI could not confidently read this card. Try again with less glare and the card title clearly visible.</small></div></div>');
+   toast('Card not recognised — please try again');
+   return;
   }
-  let best=null,matchDiagnostics=[],matches=[];
-  for(let li=0;li<lines.length;li++){
-   let cropBest=null,cropBestScore=0;
-   const line=lines[li],ocrCorpus=line.text;
-   const tokens=[...new Set(normaliseCardText(ocrCorpus).split(' ').filter(w=>w.length>=4&&!['this','that','with','from','your','when','then','they','have','each','target','creature','instant','sorcery','artifact','enchantment','legendary','battlefield','graveyard','player','opponent','permanent','card','mana','cost','until','whenever','return','draw','life','flying','trample','first','strike','tapped','untap','search','library','cast','spell','damage','control','choose'].includes(w)))];
-   const candidateMap=new Map();
-   var titleOcrReads=line.reads.filter(x=>x.mode==='title'&&x.text&&x.text!=='(no text returned)');
-   cardScanDiag(i,'12 · Building Scryfall candidates','Title OCR passes: '+titleOcrReads.length+' · reads '+titleOcrReads.map(r=>r.orientation+': '+r.text).join(' | '));
-   const titleEvidence=[];
-   const titlePhraseMap=new Map(),titleWordMap=new Map();
-   for(const read of titleOcrReads){
-    const validWords=normaliseCardText(read.text).split(' ').filter(w=>/^[a-z]{5,}$/.test(w)&&englishWords.has(w));
-    const phrases=cardValidatedSearchPhrases([read],englishWords);
-    titleEvidence.push({orientation:read.orientation,mode:read.titleMode,text:read.text,words:validWords,phrases:phrases.map(p=>p.phrase),confidence:read.confidence});
-    phrases.forEach(p=>{if(!titlePhraseMap.has(p.phrase))titlePhraseMap.set(p.phrase,{...p,orientation:read.orientation})});
-    validWords.forEach(w=>{if(!titleWordMap.has(w))titleWordMap.set(w,{word:w,orientation:read.orientation,confidence:read.confidence})});
-   }
-   const titlePhrases=[...titlePhraseMap.values()].sort((a,b)=>b.confidence-a.confidence||b.phrase.length-a.phrase.length).slice(0,2);
-   for(const item of titlePhrases){cardScanDiag(i,'13 · Scryfall fuzzy lookup','Query: '+item.phrase);try{const c=await scryfallFetch('https://api.scryfall.com/cards/named?fuzzy='+encodeURIComponent(item.phrase));candidateMap.set(c.id,c);matchDiagnostics.push({source:'title '+item.orientation+' phrase',ocr:item.phrase,matched:c.name});cardScanDiag(i,'14 · Scryfall response','Matched '+c.name)}catch(e){matchDiagnostics.push({source:'title '+item.orientation+' phrase',ocr:item.phrase,error:e.message||'No match'});cardScanDiag(i,'14 · Scryfall response','No match: '+(e.message||'unknown error'))}}
-   const titleWords=[...titleWordMap.values()].filter(x=>x.word.length>=5).sort((a,b)=>b.confidence-a.confidence).slice(0,1);
-   for(const item of titleWords){try{const data=await scryfallFetch('https://api.scryfall.com/cards/search?q='+encodeURIComponent('name:'+item.word)+'&unique=cards&order=relevance');(data.data||[]).slice(0,30).forEach(c=>candidateMap.set(c.id,c));matchDiagnostics.push({source:'title '+item.orientation+' word',ocr:item.word,matched:(data.data||[]).length+' candidates'})}catch(e){matchDiagnostics.push({source:'title '+item.orientation+' word',ocr:item.word,error:e.message||'No candidates'})}}
-   // Fallback: if the narrow title strip is unreadable, use isolated words from full-card OCR to retrieve candidates.
-   const bodyReads=line.reads.filter(x=>(x.mode==='6'||x.mode==='11')&&x.text&&x.text!=='(no text returned)');
-   const bodyCorpus=bodyReads.map(x=>x.text).join(' ');
-   const ignoredNameWords=new Set('creature legendary planeswalker instant sorcery artifact enchantment battle land token when this that with from your have each target until other each opponent player card flying trample deathtouch'.split(' '));
-   const bodyNameWords=[...new Set(normaliseCardText(bodyCorpus).split(' ').filter(w=>w.length>=5&&/^[a-z]+$/.test(w)&&!ignoredNameWords.has(w)))].sort((a,b)=>b.length-a.length).slice(0,2);
-   for(const word of bodyNameWords){
-    try{const data=await scryfallFetch('https://api.scryfall.com/cards/search?q='+encodeURIComponent('name:'+word)+'&unique=cards&order=relevance');(data.data||[]).slice(0,35).forEach(c=>candidateMap.set(c.id,c));matchDiagnostics.push({source:'full-card fallback word',ocr:word,matched:(data.data||[]).length+' candidates'})}catch(e){matchDiagnostics.push({source:'full-card fallback word',ocr:word,error:e.message||'No candidates'})}
-   }
-   const cropRanked=[];
-   for(const c of candidateMap.values()){
-    let titleScore=0,winningRead=null;
-    for(const read of titleOcrReads){
-     const score=Math.max(cardNameLineScore(read.text,c.name),cardEditSimilarity(read.text,c.name)*.85);
-     if(score>titleScore){titleScore=score;winningRead=read}
-    }
-    const bodyMatch=cardTextMatch(bodyCorpus,c),bodyScore=bodyMatch.nameScore,evidenceScore=bodyMatch.evidenceScore;
-    const score=titleScore,titleStrong=titleScore>0;
-    matchDiagnostics.push({source:'ranked title-only crop '+(li+1),ocr:'title '+Math.round(titleScore*100)+'% · full-card name '+Math.round(bodyScore*100)+'% · text '+Math.round(evidenceScore*100)+'%',matched:c.name,score,accepted:titleStrong});
-    if(titleStrong){
-     const bodyRead=bodyReads.slice().sort((a,b)=>cardNameLineScore(b.text,c.name)-cardNameLineScore(a.text,c.name))[0];
-     const chosenRead=winningRead||bodyRead;
-     cropRanked.push({name:c.name,type:c.type_line||'Card',text:c.oracle_text||c.card_faces?.map(f=>f.oracle_text||'').join(' // ')||'',image:cardImage(c,'normal')||cardImage(c,'small'),score,evidence:'Title match '+Math.round(titleScore*100)+'% · orientation '+(chosenRead?.orientation||'unknown'),owner:players[i]?.name||'Unknown',scryfallId:c.id,sim:Math.max(titleScore,bodyScore),cropIndex:li,orientation:chosenRead?.orientation||'unknown',titleText:winningRead?.text||bodyRead?.text||''});
-    }
-   }
-   cropRanked.sort((a,b)=>b.score-a.score);
-   const seenNames=new Set(),topMatches=[];
-   for(const candidate of cropRanked){const key=candidate.name.toLowerCase();if(seenNames.has(key))continue;seenNames.add(key);topMatches.push(candidate);if(topMatches.length===2)break}
-   matches.push(...topMatches);
-
+  cardScanDiag(i,'8 · Scryfall verification','Checking the AI suggestions against official Scryfall card names…');
+  const resolved=await resolveVisionCandidatesWithScryfall(vision.candidates,i);
+  cardScanDiag(i,'9 · Verified candidates',resolved.matches.length+' verified match(es) · '+resolved.matches.map(m=>m.name+' '+Math.round(m.score*100)+'%').join(' · '));
+  const owner=players[i]?.name||'Unknown';
+  const filtered=resolved.matches.filter(c=>!cardScanSuppressed[owner+'::'+c.name.toLowerCase()]&&!cards.some(x=>x.owner===owner&&x.name.toLowerCase()===c.name.toLowerCase()));
+  if(!filtered.length){
+   setCardScanOverlay(i,'<div class="card-scan-overlay card-scan-debug" id="cardScanOverlay'+i+'"><div class="card-scan-copy"><strong>No new verified card suggestions</strong><small>'+(resolved.matches.length?'The suggested card is already on this player’s recognised battlefield or was dismissed.':'AI suggestions could not be verified against Scryfall. Try again with a clearer view.')+'</small></div></div>');
+   toast(resolved.matches.length?'That card is already listed or was dismissed':'No verified card match — please try again');
+   return;
   }
-  matches.sort((a,b)=>b.score-a.score);
-  cardScanDiag(i,'15 · Candidate ranking','OCR lines '+lines.length+' · Scryfall candidates '+matchDiagnostics.length+' · ranked matches '+matches.length+' · '+matches.slice(0,2).map(m=>m.name+' '+Math.round(m.score*100)+'%').join(' | '));
-  if(matches.length){
-   const owner=players[i]?.name||'Unknown';
-   const filtered=matches.filter(c=>!cardScanSuppressed[owner+'::'+c.name.toLowerCase()]&&!cards.some(x=>x.owner===owner&&x.name.toLowerCase()===c.name.toLowerCase()));
-   if(filtered.length){cardScanChoices[i]=filtered.slice(0,2);showCardScanChoices(i,cardScanChoices[i],clickPoint);toast('Choose the correct card for '+owner)}else toast('That card is already on the battlefield or was dismissed');
-   setCardScanOverlay(i,cardScanOverlayMarkup(i));
-  }else{
-   const rawSummary=debugRows.map(x=>'Crop '+x.index+': '+x.reads.map(r=>'PSM '+r.mode+' ('+Math.round(r.confidence)+'%): '+r.text).join(' | ')).join(' ; ');
-
-   const debugHtml=debugRows.map(x=>'<div class="card-debug-row">'+(x.cardThumb?'<img class="card-debug-full" src="'+x.cardThumb+'" alt="Detected full card">':'')+(x.thumb?'<img src="'+x.thumb+'" alt="OCR title crop">':'')+'<div><b>Card '+x.index+' · '+Math.round((x.rectangularity||0)*100)+'% shape fill · '+esc(x.chosenOrientation||'orientation unknown')+'</b><small>Orientation scores: '+(x.orientationRanks||[]).map(o=>esc(o.name)+' '+o.score).join(' · ')+'</small><small>Box '+Math.round(x.box.x)+','+Math.round(x.box.y)+' · '+Math.round(x.box.w)+'×'+Math.round(x.box.h)+'</small>'+x.reads.map(r=>'<small>PSM '+r.mode+' · '+Math.round(r.confidence)+'% · '+esc(r.text)+'</small>').join('')+'</div></div>').join('');
-   setCardScanOverlay(i,'<div class="card-scan-overlay card-scan-debug" onpointerdown="event.stopPropagation()" onmousedown="event.stopPropagation()" onclick="event.stopPropagation()" id="cardScanOverlay'+i+'"><div class="card-scan-copy"><strong>'+(crops.length?'Card detection · OCR diagnostics':'No card candidates detected')+'</strong><small>Camera '+video.videoWidth+'×'+video.videoHeight+' · detector '+detector.width+'×'+detector.height+' · candidates '+detector.rawCandidates+' · unique cards '+detector.uniqueCandidates+'</small><details ontoggle="cardScanSetInspect('+i+',this.open)"><summary>Inspect full-card crops, title crops and OCR</summary><div class="card-debug-list">'+(debugHtml||'<small>'+ (crops.length?'Detected '+crops.length+' card shape(s), but the click did not land close enough to any detected card. Click nearer the card centre.':'No card shapes detected. Detection thresholds or edge extraction need adjustment.')+' Click position: '+Math.round(px)+', '+Math.round(py)+'. '+crops.map((c,n)=>'Card '+(n+1)+' centre '+Math.round(c.box.x+c.box.w/2)+', '+Math.round(c.box.y+c.box.h/2)).join(' · ')+'</small>')+'</div>'+(matchDiagnostics.length?'<div class="card-debug-matches"><b>Scryfall checks</b>'+matchDiagnostics.map(m=>'<small>'+esc(m.ocr)+' → '+esc(m.matched||m.error||'No match')+' '+(m.similarity!==undefined?Math.round(m.similarity*100)+'%':'')+'</small>').join('')+'</div>':'')+'</details></div></div>');
-   console.debug('Table Tap card diagnostics',{player:i,cameraWidth:video.videoWidth,cameraHeight:video.videoHeight,detector,cropCount:crops.length,ocr:rawSummary,matches:matchDiagnostics});
-  }
+  cardScanChoices[i]=filtered.slice(0,2);
+  showCardScanChoices(i,cardScanChoices[i],clickPoint);
+  setCardScanOverlay(i,cardScanOverlayMarkup(i));
+  toast('Choose the correct card for '+owner);
  }catch(e){
   const errText=(e&&e.stack)||((e&&e.message)||String(e)||'Unknown error');
-  cardScanDiag(i,'ERROR · Recognition stopped',errText);
-  console.error('Table Tap card recognition failed:',e);
-  toast('Card recognition stopped: '+((e&&e.message)||String(e)||'Unknown error'));
+  cardScanDiag(i,'ERROR · Card recognition stopped',errText);
+  console.error('Table Tap AI card recognition failed:',e);
+  toast('Card recognition failed: '+((e&&e.message)||String(e)||'Unknown error'));
  }finally{
   cardScanBusy[i]=false;cardOcrBusyGlobal=false;
   hideCardScanProgress(i);
@@ -2392,12 +2192,12 @@ function chooseCardScan(i,n){
  const c=(cardScanChoices[i]||[])[n];if(!c||!players[i])return;
  const owner=players[i].name;
  if(!cards.some(x=>x.owner===owner&&x.name.toLowerCase()===c.name.toLowerCase())){
-  cards.push({id:'scan-'+crypto.randomUUID(),name:c.name,type:c.type,text:c.text,owner,counters:{},image_uris:{small:c.image,normal:c.image},recognition:c.recognition||'camera-ocr',scryfallId:c.scryfallId});
+  cards.push({id:'scan-'+crypto.randomUUID(),name:c.name,type:c.type,text:c.text,owner,counters:{},image_uris:{small:c.image,normal:c.image},recognition:c.recognition||'camera-vision',scryfallId:c.scryfallId});
   renderCards();ttPublish();toast('Added '+c.name+' to '+owner+'’s Recognised Battlefield');
  }else toast(c.name+' is already listed for '+owner);
  $('feed'+i)?.querySelector('.card-scan-choice-layer')?.remove();delete cardScanChoices[i];
 }
-function confirmScannedCard(i){const c=cardScanCandidates[i];if(!c||!players[i])return;const owner=players[i].name;if(!cards.some(x=>x.owner===owner&&x.name===c.name)){cards.push({id:'scan-'+crypto.randomUUID(),name:c.name,type:c.type,text:c.text,owner,counters:{},image_uris:{small:c.image,normal:c.image},recognition:'camera-ocr'});renderCards();ttPublish();toast('Confirmed '+c.name+' for '+owner)}else toast(c.name+' is already listed for '+owner);delete cardScanCandidates[i];delete cardScanQueues[i];setCardScanOverlay(i,cardScanOverlayMarkup(i))}
+function confirmScannedCard(i){const c=cardScanCandidates[i];if(!c||!players[i])return;const owner=players[i].name;if(!cards.some(x=>x.owner===owner&&x.name===c.name)){cards.push({id:'scan-'+crypto.randomUUID(),name:c.name,type:c.type,text:c.text,owner,counters:{},image_uris:{small:c.image,normal:c.image},recognition:'camera-vision'});renderCards();ttPublish();toast('Confirmed '+c.name+' for '+owner)}else toast(c.name+' is already listed for '+owner);delete cardScanCandidates[i];delete cardScanQueues[i];setCardScanOverlay(i,cardScanOverlayMarkup(i))}
 function dismissScannedCard(i){delete cardScanQueues[i];delete cardScanCandidates[i];delete cardScanLastSeen[i];setCardScanOverlay(i,cardScanOverlayMarkup(i))}
 
 
