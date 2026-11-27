@@ -1957,7 +1957,7 @@ function detectCardTitleCrops(video,cv){
   const selected=[];
   const overlap=(a,b)=>{const x1=Math.max(a.x,b.x),y1=Math.max(a.y,b.y),x2=Math.min(a.x+a.w,b.x+b.w),y2=Math.min(a.y+a.h,b.y+b.h),inter=Math.max(0,x2-x1)*Math.max(0,y2-y1),areaA=a.w*a.h,areaB=b.w*b.h;return {iou:inter/(areaA+areaB-inter||1),contained:inter/(Math.min(areaA,areaB)||1)}};
   for(const p of rawCandidates){
-   if(selected.some(q=>{const o=overlap(p.box,q.box);return o.iou>.25||o.contained>.72}))continue;
+   if(selected.some(q=>{const o=overlap(p.box,q.box);return o.iou>.12||o.contained>.48}))continue;
    selected.push(p);if(selected.length>=12)break;
   }
   for(const p of selected){
@@ -2093,13 +2093,25 @@ async function scanCardFeed(i,clickPoint){
     }
     const orientationRanks=orientations.map(o=>{
      const variants=reads.filter(r=>r.mode==='title'&&r.orientation===o.name).map(titleRead=>{
-      const words=normaliseCardText(titleRead.text).split(' ').filter(w=>w.length>=3),dictionaryWords=words.filter(w=>englishWords.has(w)),dictionaryChars=dictionaryWords.reduce((n,w)=>n+w.length,0),gibberish=words.filter(w=>!englishWords.has(w)).length,letters=(String(titleRead.text||'').match(/[a-z]/gi)||[]).length;
-      return {...titleRead,score:titleRead.confidence*.25+dictionaryWords.length*28+dictionaryChars*2.5+letters*.1-gibberish*16};
+      // Ignore short OCR fragments ("I", "a", "u") and require meaningful
+      // dictionary evidence before allowing a rotation to beat the camera's
+      // natural orientation. Low-confidence gibberish used to win this ranking.
+      const words=normaliseCardText(titleRead.text).split(' ').filter(w=>w.length>=4&&/^[a-z]+$/.test(w));
+      const dictionaryWords=words.filter(w=>englishWords.has(w));
+      const dictionaryChars=dictionaryWords.reduce((n,w)=>n+w.length,0);
+      const gibberish=words.filter(w=>!englishWords.has(w)).length;
+      const letters=(String(titleRead.text||'').match(/[a-z]/gi)||[]).length;
+      const score=titleRead.confidence*.15+dictionaryWords.length*22+dictionaryChars*2.2-gibberish*24+Math.min(letters,40)*.1;
+      return {...titleRead,score,dictionaryWords:dictionaryWords.length,dictionaryChars};
      }).sort((a,b)=>b.score-a.score);
-     const titleRead=variants[0]||{text:'',confidence:0,score:0};
-     return {...o,titleRead,score:titleRead.score};
-    }).sort((a,b)=>b.score-a.score);
-    const chosen=orientationRanks[0]||orientations[0],bestRead=chosen.titleRead;
+     const titleRead=variants[0]||{text:'',confidence:0,score:0,dictionaryWords:0,dictionaryChars:0};
+     return {...o,titleRead,score:titleRead.score,hasMeaningfulWords:titleRead.dictionaryWords>0};
+    }).sort((a,b)=>Number(b.hasMeaningfulWords)-Number(a.hasMeaningfulWords)||b.score-a.score);
+    // If none of the eight title passes produced a real word, do not let
+    // random OCR noise rotate the full-card crop. Keep the player's camera
+    // orientation as the deterministic fallback.
+    const meaningfulOrientation=orientationRanks.find(x=>x.hasMeaningfulWords);
+    const chosen=meaningfulOrientation||orientationRanks.find(x=>x.name===preferred.name)||orientationRanks[0]||orientations[0],bestRead=chosen.titleRead;
     // Always read the actual rules-text box, even when the title is already strong.
     // The old fallback only OCR'd the full card when the title failed, so successful
     // title recognition could leave the card text completely unread.
