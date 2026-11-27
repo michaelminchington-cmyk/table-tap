@@ -2830,3 +2830,52 @@ function dismissScannedCard(i){delete cardScanQueues[i];delete cardScanCandidate
 .table-dice-tools .dice-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .table-dice-tools .dice-actions button{padding:7px 5px;font-size:12px}
 </style>
+<style id="fix-four-seat-grid-with-compact-footer">
+/* Four-seat online table: keep all four seats in the original clockwise 2x2 grid. */
+#playerGrid.players.online-room.seats-4{
+ display:grid!important;
+ grid-template-columns:repeat(2,minmax(0,1fr))!important;
+ grid-template-rows:repeat(2,minmax(0,1fr))!important;
+ grid-auto-flow:row!important;
+ grid-auto-rows:minmax(0,1fr)!important;
+ height:calc(100vh - 164px)!important;
+ min-height:560px!important;
+ max-height:860px!important;
+ width:100%!important;
+ gap:10px!important;
+ align-items:stretch!important;
+}
+#playerGrid.players.online-room.seats-4>.player:nth-child(1){grid-area:1/1!important}
+#playerGrid.players.online-room.seats-4>.player:nth-child(2){grid-area:1/2!important}
+#playerGrid.players.online-room.seats-4>.player:nth-child(3){grid-area:2/2!important}
+#playerGrid.players.online-room.seats-4>.player:nth-child(4){grid-area:2/1!important}
+#playerGrid.players.online-room.seats-4>.player{
+ box-sizing:border-box!important;width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;
+ aspect-ratio:auto!important;align-self:stretch!important;overflow:hidden!important;
+}
+/* Occupied seats now have just two direct layout children: the camera feed and the compact footer. */
+#playerGrid.players.online-room.seats-4>.player:not(.empty-seat){
+ display:grid!important;grid-template-columns:minmax(0,1fr)!important;
+ grid-template-rows:minmax(0,1fr) 42px!important;gap:4px!important;
+}
+#playerGrid.players.online-room.seats-4>.player:not(.empty-seat)>.feed{
+ grid-column:1!important;grid-row:1!important;width:100%!important;height:100%!important;min-height:0!important;
+ max-height:none!important;aspect-ratio:auto!important;margin:0!important;justify-self:stretch!important;align-self:stretch!important;
+}
+#playerGrid.players.online-room.seats-4>.player:not(.empty-seat)>.player-bottom-bar{
+ grid-column:1!important;grid-row:2!important;width:100%!important;height:42px!important;min-height:42px!important;
+}
+#playerGrid.players.online-room.seats-4>.player.empty-seat{
+ display:grid!important;grid-template-columns:minmax(0,1fr)!important;
+ grid-template-rows:30px minmax(0,1fr) 0px!important;gap:4px!important;
+}
+#playerGrid.players.online-room.seats-4>.player.empty-seat>.playerhead{grid-column:1!important;grid-row:1!important;min-height:0!important;margin:0!important}
+#playerGrid.players.online-room.seats-4>.player.empty-seat>.feed{grid-column:1!important;grid-row:2!important;width:100%!important;height:100%!important;min-height:0!important;margin:0!important;aspect-ratio:auto!important}
+#playerGrid.players.online-room.seats-4>.player.empty-seat>.empty-seat-footer{grid-column:1!important;grid-row:3!important;min-height:0!important;height:0!important}
+@media(max-width:760px){
+ #playerGrid.players.online-room.seats-4{height:auto!important;min-height:560px!important;grid-template-rows:repeat(2,minmax(250px,1fr))!important}
+}
+@media(max-width:560px){
+ #playerGrid.players.online-room.seats-4{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:repeat(2,minmax(210px,1fr))!important}
+}
+</style>
