@@ -2243,7 +2243,7 @@ async function identifyCardTitleLocally(cardCanvas){
      return bs-as;
     });
    const chosen=titleLines[0]||lines.sort((a,b)=>b.ocrConfidence-a.ocrConfidence)[0];
-   const fallback=cleanOcrCardTitle(raw.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean)[0]||raw);
+   const fallback=cleanOcrCardTitle(raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)[0]||raw);
    const title=chosen?.text||fallback;
    const positionScore=chosen?Math.max(0,1-(chosen.y/upperHalf.height)) * 12:0;
    results.push({
