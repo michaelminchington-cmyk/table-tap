@@ -1876,7 +1876,7 @@ function toggleMic(){if(!localStream)return;ttMicEnabled=!ttMicEnabled;localStre
 
 
 /* Always-on camera card recognition. OCR runs locally; Scryfall validates possible names; players confirm before adding. */
-function cardScanOverlayMarkup(i){const c=cardScanCandidates[i];if(c)return '<div class="card-scan-overlay" onpointerdown="event.stopPropagation()" onmousedown="event.stopPropagation()" onclick="event.stopPropagation()" id="cardScanOverlay'+i+'"><img src="'+esc(c.image||'')+'" alt=""><div class="card-scan-copy"><strong>'+esc(c.name)+'</strong><small>Possible match '+((cardScanQueues[i]||[]).length>1?'· '+cardScanQueues[i].length+' cards waiting':'')+' · '+Math.round(c.score*100)+'% recognition confidence</small><small>'+esc(c.evidence||'Name recognised — compare the image before confirming')+'</small></div><div class="card-scan-actions"><button class="primary" onclick="confirmScannedCard('+i+')">Confirm</button><button onclick="dismissScannedCard('+i+')">Dismiss</button></div></div>';return '<div class="card-scan-overlay" onpointerdown="event.stopPropagation()" onmousedown="event.stopPropagation()" onclick="event.stopPropagation()" id="cardScanOverlay'+i+'"><div class="card-scan-copy"><strong>Card recognition ready</strong><small>Click a card to identify it</small></div></div>'}
+function cardScanOverlayMarkup(i){return ''}
 var cardScanSuppressed={},cardScanChoices={},cardScanClickPoints={};
 function setCardScanOverlay(i,html){const el=document.getElementById('cardScanOverlay'+i);if(!el)return;el.outerHTML=html}
 function normaliseCardText(t){return String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9+\/-]+/g,' ').replace(/\s+/g,' ').trim()}
@@ -2425,15 +2425,15 @@ async function scanCardFeed(i,clickPoint){
   hideCardScanProgress(i);
  }
 }
-function showCardNotRecognisedSearch(i,point,message){
+function showCardSearchDropdown(i,point){
  const feed=$('feed'+i);if(!feed||!players[i])return;
- feed.querySelector('.card-scan-choice-layer')?.remove();
- feed.querySelector('.card-manual-search-layer')?.remove();
+ document.querySelectorAll('.card-manual-search-layer').forEach(el=>el.remove());
+ hidePreview();
  const layer=document.createElement('div');layer.className='card-manual-search-layer';
  const left=Math.max(8,Math.min(feed.clientWidth-310,point.x+14));
- const top=Math.max(8,Math.min(feed.clientHeight-190,point.y+14));
- layer.style.cssText='position:absolute;z-index:35;left:'+left+'px;top:'+top+'px;width:min(290px,calc(100% - 16px));max-height:190px;overflow:visible;padding:10px;background:#091321f5;border:1px solid #7188a8;border-radius:10px;box-shadow:0 8px 26px #000b;color:#eef5ff;pointer-events:auto';
- layer.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px"><strong style="font-size:12px">Card not recognised</strong><button type="button" class="card-manual-search-close" aria-label="Close" style="padding:2px 7px">×</button></div><div style="font-size:10px;color:#b8c8dc;margin-bottom:7px">'+esc(message||'Search for the card and select it to add it to '+players[i].name+'’s Battlefield Reference.')+'</div><input class="card-manual-search-input" type="search" autocomplete="off" placeholder="Search Magic cards…" style="width:100%;box-sizing:border-box;padding:8px;border:1px solid #536984;border-radius:6px;background:#101d2d;color:#fff;font-size:12px"><div class="card-manual-search-results" style="max-height:100px;overflow:auto;margin-top:6px"></div>';
+ const top=Math.max(8,Math.min(feed.clientHeight-205,point.y+14));
+ layer.style.cssText='position:absolute;z-index:35;left:'+left+'px;top:'+top+'px;width:min(290px,calc(100% - 16px));max-height:205px;overflow:visible;padding:10px;background:#091321f5;border:1px solid #7188a8;border-radius:10px;box-shadow:0 8px 26px #000b;color:#eef5ff;pointer-events:auto';
+ layer.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px"><strong style="font-size:12px">Search for a card</strong><button type="button" class="card-manual-search-close" aria-label="Close" style="padding:2px 7px">×</button></div><input class="card-manual-search-input" type="search" autocomplete="off" placeholder="Search Magic cards…" style="width:100%;box-sizing:border-box;padding:8px;border:1px solid #536984;border-radius:6px;background:#101d2d;color:#fff;font-size:12px"><div class="card-manual-search-results" style="max-height:145px;overflow:auto;margin-top:6px"></div>';
  feed.appendChild(layer);
  const input=layer.querySelector('.card-manual-search-input'),results=layer.querySelector('.card-manual-search-results');
  let timer;
@@ -2447,14 +2447,22 @@ function showCardNotRecognisedSearch(i,point,message){
   const option=e.target.closest('[data-manual-card-name]');
   if(option)addCameraSearchCard(i,option.dataset.manualCardName,layer);
  };
- layer.querySelector('.card-manual-search-close').onclick=()=>layer.remove();
+ results.onpointerover=e=>{
+  const option=e.target.closest('[data-manual-card-name]');
+  if(option&&results.contains(option))showPreviewByName(option.dataset.manualCardName,e);
+ };
+ results.onpointerout=e=>{
+  const option=e.target.closest('[data-manual-card-name]');
+  if(option&&(!e.relatedTarget||!option.contains(e.relatedTarget)))hidePreview();
+ };
+ layer.querySelector('.card-manual-search-close').onclick=()=>{layer.remove();hidePreview()};
  input.focus();
 }
 async function searchCameraCardNames(query,results){
  try{
   const d=await scryfallFetch('https://api.scryfall.com/cards/autocomplete?q='+encodeURIComponent(query));
   if(!results.isConnected)return;
-  results.innerHTML=(d.data||[]).slice(0,8).map(name=>'<button type="button" data-manual-card-name="'+esc(name)+'" style="display:block;width:100%;text-align:left;padding:6px 8px;border:0;border-bottom:1px solid #26384d;background:transparent;color:#eef5ff;font-size:11px;cursor:pointer">'+esc(name)+'</button>').join('')||'<div class="muted small">No matching cards found.</div>';
+  results.innerHTML=(d.data||[]).slice(0,10).map(name=>'<button type="button" data-manual-card-name="'+esc(name)+'" style="display:block;width:100%;text-align:left;padding:7px 8px;border:0;border-bottom:1px solid #26384d;background:transparent;color:#eef5ff;font-size:11px;cursor:pointer">'+esc(name)+'</button>').join('')||'<div class="muted small">No matching cards found.</div>';
  }catch(error){if(results.isConnected)results.innerHTML='<div class="muted small">Search failed. Try again.</div>'}
 }
 async function addCameraSearchCard(i,name,layer){
@@ -2470,10 +2478,11 @@ async function addCameraSearchCard(i,name,layer){
   cards.push({id:'manual-'+crypto.randomUUID(),name:d.name,type:d.type_line||'Card',
    text:d.oracle_text||d.card_faces?.map(face=>face.oracle_text||'').join(' // ')||'',
    owner,counters:{},image_uris:d.image_uris||null,card_faces:d.card_faces||null,manual:true});
-  renderCards();ttPublish();layer.remove();
+  renderCards();ttPublish();layer.remove();hidePreview();
   toast(d.name+' added to '+owner+'’s Battlefield Reference');
  }catch(error){results.innerHTML='<div class="muted small">Could not add that card. Try another search.</div>'}
 }
+
 function showCardScanProgress(i,point){
  const feed=$('feed'+i);if(!feed)return;
  feed.querySelector('.card-scan-progress')?.remove();
@@ -2494,17 +2503,15 @@ function showCardDetectionOverlay(i,clickPoint,crops,target,imageBox,videoW,vide
  feed.appendChild(layer);
 }
 function requestCardScan(e,i){
- if(e.target.closest('button,.feed-token,.feed-rolls,.card-scan-choice,.card-scan-progress'))return;
- if(cardScanBusy[i]||cardRecognitionBusyGlobal){toast('Card recognition is already running — please wait');return}
- const feed=$('feed'+i);if(!feed)return;const r=feed.getBoundingClientRect();
- cardScanEnabled[i]=true;
- cardScanChoices[i]=null;
- feed.querySelector('.card-scan-choice-layer')?.remove();
- const point={x:e.clientX-r.left,y:e.clientY-r.top};
- cardScanClickPoints[i]=point;
- showCardScanProgress(i,point);
- scanCardFeed(i,point);
+ // Card recognition is intentionally disabled. Any click on the feed opens
+ // Scryfall search for the player who owns that feed; no image analysis runs.
+ if(e.target.closest('button,.feed-token,.feed-rolls,.card-manual-search-layer'))return;
+ const feed=$('feed'+i);if(!feed||!players[i]||players[i].emptySeat)return;
+ const rect=feed.getBoundingClientRect();
+ const point={x:e.clientX-rect.left,y:e.clientY-rect.top};
+ showCardSearchDropdown(i,point);
 }
+
 function showCardScanChoices(i,choices,point){
  const feed=$('feed'+i);if(!feed)return;
  feed.querySelector('.card-scan-choice-layer')?.remove();
