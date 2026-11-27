@@ -2341,6 +2341,46 @@ function dismissScannedCard(i){delete cardScanQueues[i];delete cardScanCandidate
 .card-scan-progress small{padding:3px 6px;border-radius:5px;background:#091321ed;color:#fff;font-size:10px;font-weight:800;white-space:nowrap}
 @keyframes cardScanPulse{from{transform:scale(.88);box-shadow:0 0 0 0 #f6d36b22}to{transform:scale(1.12);box-shadow:0 0 0 7px #f6d36b33}}
 </style>
+
+<style id="player-footer-remove-blue-container-final">
+/* The footer strip comes from the nested actions/control wrappers.
+   Keep all footer layout, but make every wrapper visually disappear. */
+#playerGrid.players.online-room>.player:not(.empty-seat)>.player-bottom-bar,
+#playerGrid.players.seats-4>.player:not(.empty-seat)>.player-bottom-bar,
+#playerGrid.players.online-room .player-bottom-right,
+#playerGrid.players.seats-4 .player-bottom-right,
+#playerGrid.players.online-room .player-life-actions,
+#playerGrid.players.seats-4 .player-life-actions,
+#playerGrid.players.online-room .player-panel-tools,
+#playerGrid.players.seats-4 .player-panel-tools,
+#playerGrid.players.online-room .actions.player-panel-tools,
+#playerGrid.players.seats-4 .actions.player-panel-tools{
+  background:transparent!important;
+  background-color:transparent!important;
+  border:0!important;
+  outline:0!important;
+  box-shadow:none!important;
+  -webkit-box-shadow:none!important;
+}
+#playerGrid.players.online-room .player-bottom-bar::before,
+#playerGrid.players.online-room .player-bottom-bar::after,
+#playerGrid.players.seats-4 .player-bottom-bar::before,
+#playerGrid.players.seats-4 .player-bottom-bar::after,
+#playerGrid.players.online-room .player-bottom-right::before,
+#playerGrid.players.online-room .player-bottom-right::after,
+#playerGrid.players.seats-4 .player-bottom-right::before,
+#playerGrid.players.seats-4 .player-bottom-right::after,
+#playerGrid.players.online-room .player-panel-tools::before,
+#playerGrid.players.online-room .player-panel-tools::after,
+#playerGrid.players.seats-4 .player-panel-tools::before,
+#playerGrid.players.seats-4 .player-panel-tools::after{
+  content:none!important;
+  display:none!important;
+  background:transparent!important;
+  border:0!important;
+  box-shadow:none!important;
+}
+</style>
 </body></html>
 <style id="online-room-layout-fix">
 /* Empty online seats remain visible and invite-ready until claimed. */
