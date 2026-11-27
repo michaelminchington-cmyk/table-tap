@@ -1888,16 +1888,24 @@ function ttRefreshLeagueAccount(){
   if(current.is_anonymous){
    title.textContent='Guest account';status.textContent='This browser currently holds your guest identity.';
    upgrade.classList.remove('hidden');login.classList.remove('hidden');
+   $('leagueAccountPasswordSetup').classList.add('hidden');
    msg.textContent='Add an email to secure this existing account. Your current leagues and results will remain attached to it.';
   }else{
    title.textContent=current.email||'Registered account';status.textContent='Your account is secured and can be used on other devices.';
-   upgrade.classList.add('hidden');login.classList.add('hidden');
-   msg.textContent='You are signed in. Your leagues and results are linked to this account.';
+   login.classList.add('hidden');
+   const pending=localStorage.getItem('ttAccountUpgradePending');
+   if(pending&&current.email&&pending.toLowerCase()===current.email.toLowerCase()){
+    upgrade.classList.remove('hidden');$('leagueAccountEmail').value=current.email;$('leagueAccountEmail').disabled=true;
+    $('leagueAccountSendVerification').classList.add('hidden');$('leagueAccountPasswordSetup').classList.remove('hidden');
+    msg.textContent='Email verified. Create a password to finish securing your account.';
+   }else{
+    upgrade.classList.add('hidden');msg.textContent='You are signed in. Your leagues and results are linked to this account.';
+   }
   }
  }).catch(e=>console.warn('Account status check failed',e));
  return user;
 }
-$('leagueAccountToggle')?.addEventListener('click',()=>{$('leagueAccountTools').classList.toggle('hidden');ttRefreshLeagueAccount()});
+$('leagueAccountToggle')?.addEventListener('click',async()=>{$('leagueAccountTools').classList.toggle('hidden');try{await ttEnsureLeagueAuth();ttRefreshLeagueAccount()}catch(e){toast(e.message||'Could not load account status')}});
 $('leagueAccountSendVerification')?.addEventListener('click',async()=>{
  const email=$('leagueAccountEmail').value.trim(),button=$('leagueAccountSendVerification');
  if(!email||!/^\S+@\S+\.\S+$/.test(email)){toast('Enter a valid email address');return}
@@ -1906,6 +1914,7 @@ $('leagueAccountSendVerification')?.addEventListener('click',async()=>{
   await ttEnsureLeagueAuth();
   const {data,error}=await ttSupabase.auth.updateUser({email},{emailRedirectTo:window.location.origin+window.location.pathname});
   if(error)throw error;
+  localStorage.setItem('ttAccountUpgradePending',email);
   $('leagueAccountMessage').textContent='Verification email sent to '+email+'. Open the message and confirm the address, then return to Table Tap and set your password.';
   toast('Verification email sent');
  }catch(e){$('leagueAccountMessage').textContent=e.message||'Could not send verification email';toast(e.message||'Could not send verification email')}
@@ -1920,6 +1929,7 @@ $('leagueAccountSetPassword')?.addEventListener('click',async()=>{
   const {data,error}=await ttSupabase.auth.updateUser({password:a});if(error)throw error;
   $('leagueAccountMessage').textContent='Password saved. Your account is now secured and can be used on other devices.';
   $('leagueAccountNewPassword').value='';$('leagueAccountConfirmPassword').value='';
+  localStorage.removeItem('ttAccountUpgradePending');$('leagueAccountPasswordSetup').classList.add('hidden');$('leagueAccountEmail').disabled=false;$('leagueAccountSendVerification').classList.remove('hidden');
   await ttRefreshLeagueAccount();toast('Account secured');
  }catch(e){toast(e.message||'Could not save password')}
  finally{button.disabled=false;button.textContent='Save password'}
@@ -1945,7 +1955,7 @@ $('leagueAccountResetPassword')?.addEventListener('click',async()=>{
 async function ttEnsureLeagueAuth(){await ttConnect();if(!ttSupabase||!ttUserId)throw new Error('Could not connect to your Table Tap account.')}
 async function loadLeagues(){
  try{
-  await ttEnsureLeagueAuth();
+  await ttEnsureLeagueAuth();ttRefreshLeagueAccount();
   const {data,error}=await ttSupabase.from('table_tap_leagues').select('id,name,league_type,placement_points,notes,owner_id,created_at,table_tap_league_players(id,display_name,sort_order)').order('created_at',{ascending:false});
   if(error)throw error;
   ttLeaguesCache=data||[];ttRenderLeagueLists();
