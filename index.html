@@ -2931,3 +2931,31 @@ function dismissScannedCard(i){delete cardScanQueues[i];delete cardScanCandidate
  text-overflow:clip!important;
 }
 </style>
+<style id="pass-turn-feed-overlay">
+/* Put the active player's Pass Turn control over the lower-right of their feed.
+   This is an overlay only; it does not participate in the player/grid layout. */
+#playerGrid .player:has(.player-pass-turn){position:relative!important}
+#playerGrid .player .player-pass-turn{
+ position:absolute!important;
+ right:18px!important;
+ bottom:48px!important;
+ z-index:40!important;
+ margin:0!important;
+ padding:8px 16px!important;
+ border:1px solid rgba(255,211,78,.78)!important;
+ border-radius:999px!important;
+ color:#fff8df!important;
+ background:rgba(22,31,45,.88)!important;
+ box-shadow:0 0 7px rgba(255,211,78,.38),0 0 15px rgba(255,211,78,.20),inset 0 0 7px rgba(255,211,78,.08)!important;
+ text-shadow:0 0 5px rgba(255,220,130,.28)!important;
+ backdrop-filter:blur(4px)!important;
+}
+#playerGrid .player .player-pass-turn:hover{
+ border-color:#ffe08a!important;
+ box-shadow:0 0 9px rgba(255,211,78,.55),0 0 19px rgba(255,211,78,.30)!important;
+ background:rgba(45,39,25,.94)!important;
+}
+@media(max-width:560px){
+ #playerGrid .player .player-pass-turn{right:10px!important;bottom:46px!important;padding:6px 11px!important;font-size:10px!important}
+}
+</style>
