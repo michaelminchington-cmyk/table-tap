@@ -2433,19 +2433,6 @@ async function ttJoinRoom(roomCode,displayName){
  renderPlayers();renderTurn();renderContractOptions();renderContracts();renderSpectatorRoster();page('room');
  toast(claim.is_spectator?'Table is full — you joined as a spectator':'Joined table in seat '+(Number(claim.seat_index)+1));
 }
-function ttWatchRender(fn){return function(...args){const out=fn.apply(this,args);ttPublish();return out}}
-renderPlayers=ttWatchRender(renderPlayers);
-renderCards=ttWatchRender(renderCards);
-renderTurn=ttWatchRender(renderTurn);
-renderContracts=ttWatchRender(renderContracts);
-$('emptyCreateTable').onclick=()=>{page('home');$('hostName').focus()};$('emptyJoinTable').onclick=()=>{page('home');$('joinCode').focus()};
-$('createRoom').onclick=async()=>{const roomCode='MT-'+Math.floor(1000+Math.random()*9000);try{const signedUser=ttSupabase?(await ttSupabase.auth.getUser()).data?.user:null;const hostName=$('hostName').value.trim()||(signedUser?.user_metadata?.username||'Player 1');await ttCreateRoom(roomCode,hostName,Number($('tablePlayerCount')?.value||4),$('tableNameInput')?.value||'')}catch(e){toast('Could not create online room: '+(e.message||e))}};
-function ttInviteUrl(roomCode){return 'https://tabletapverceldeploy.vercel.app/?join='+encodeURIComponent(roomCode)}
-async function copySeatInvite(){const url=ttInviteUrl(code);try{await navigator.clipboard.writeText(url);toast('Invite link copied — send it to your player')}catch(e){toast('Invite link: '+url)}}
-$('copyCode').onclick=copySeatInvite;
-$('joinRoom').onclick=()=>{const roomCode=$('joinCode').value.trim().toUpperCase();if(!roomCode){toast('Enter a room code first');return}ttBeginJoinFlow(roomCode)};
-
-makePlayers(['Mike','Chloe','Matt']);renderCards();renderTurn();renderContractOptions();renderContracts();restoreCustom();
 let ttPendingInviteCode=null;
 function ttBeginJoinFlow(roomCode){ttPendingInviteCode=roomCode.toUpperCase();$('joinCode').value=ttPendingInviteCode;$('joinChoiceModal').classList.remove('hidden');$('joinChoiceActions').classList.remove('hidden');$('joinNameStep').classList.add('hidden');$('joinChoiceIntro').textContent='Choose whether to sign in or continue with a guest name.';ttEnsureLeagueAuth().then(async()=>{const {data}=await ttSupabase.auth.getUser();const signed=!!data?.user&&!data.user.is_anonymous;$('joinChoiceSignIn').classList.toggle('hidden',signed);$('joinChoiceGuest').textContent=signed?'Continue to table':'Continue as guest';}).catch(e=>toast(e.message||'Could not check sign-in status'))}
 function ttShowJoinNameStep(afterSignIn=false){$('joinChoiceActions').classList.add('hidden');$('joinNameStep').classList.remove('hidden');$('joinChoiceIntro').textContent=afterSignIn?'You are signed in. Choose the name other players will see at the table.':'Enter the player name you want displayed during the game.';ttEnsureLeagueAuth().then(async()=>{const {data}=await ttSupabase.auth.getUser();const username=data?.user?.user_metadata?.username||data?.user?.email?.split('@')[0]||'';if(!$('joinDisplayName').value)$('joinDisplayName').value=username;$('joinDisplayName').focus()}).catch(()=>$('joinDisplayName').focus())}
@@ -2460,6 +2447,21 @@ if(ttInviteCode){
  $('joinCode').value=ttSavedSession.code;$('joinName').value=ttSavedSession.name||'Guest';
  ttJoinRoom(ttSavedSession.code,ttSavedSession.name||'Guest').catch(e=>{localStorage.removeItem('tableTapRoomSession');toast('Could not restore your room: '+(e.message||e))});
 }
+
+function ttWatchRender(fn){return function(...args){const out=fn.apply(this,args);ttPublish();return out}}
+renderPlayers=ttWatchRender(renderPlayers);
+renderCards=ttWatchRender(renderCards);
+renderTurn=ttWatchRender(renderTurn);
+renderContracts=ttWatchRender(renderContracts);
+$('emptyCreateTable').onclick=()=>{page('home');$('hostName').focus()};$('emptyJoinTable').onclick=()=>{page('home');$('joinCode').focus()};
+$('createRoom').onclick=async()=>{const roomCode='MT-'+Math.floor(1000+Math.random()*9000);try{const signedUser=ttSupabase?(await ttSupabase.auth.getUser()).data?.user:null;const hostName=$('hostName').value.trim()||(signedUser?.user_metadata?.username||'Player 1');await ttCreateRoom(roomCode,hostName,Number($('tablePlayerCount')?.value||4),$('tableNameInput')?.value||'')}catch(e){toast('Could not create online room: '+(e.message||e))}};
+function ttInviteUrl(roomCode){return 'https://tabletapverceldeploy.vercel.app/?join='+encodeURIComponent(roomCode)}
+async function copySeatInvite(){const url=ttInviteUrl(code);try{await navigator.clipboard.writeText(url);toast('Invite link copied — send it to your player')}catch(e){toast('Invite link: '+url)}}
+$('copyCode').onclick=copySeatInvite;
+$('joinRoom').onclick=()=>{const roomCode=$('joinCode').value.trim().toUpperCase();if(!roomCode){toast('Enter a room code first');return}ttBeginJoinFlow(roomCode)};
+
+makePlayers(['Mike','Chloe','Matt']);renderCards();renderTurn();renderContractOptions();renderContracts();restoreCustom();
+
 
 const TT_RTC_CONFIG={iceServers:[{urls:'stun:stun.l.google.com:19302'}]};
 function ttPlayerForOwner(id){return players.findIndex(p=>p.ownerId===id)}
