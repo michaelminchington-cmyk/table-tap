@@ -1924,10 +1924,10 @@ function detectCardNearClick(video,cv,px,py){
  const rx=Math.min(W*.28,1100),ry=Math.min(H*.38,900),x0=Math.max(0,Math.round(px-rx)),y0=Math.max(0,Math.round(py-ry)),x1=Math.min(W,Math.round(px+rx)),y1=Math.min(H,Math.round(py+ry));
  const roi=document.createElement('canvas');roi.width=x1-x0;roi.height=y1-y0;
  roi.getContext('2d',{willReadFrequently:true}).drawImage(video,x0,y0,roi.width,roi.height,0,0,roi.width,roi.height);
- const src=cv.imread(roi),gray=new cv.Mat(),blur=new cv.Mat(),edges=new cv.Mat(),closed=new cv.Mat(),hierarchy=new cv.Mat(),contours=new cv.MatVector(),kernel=cv.getStructuringElement(cv.MORPH_RECT,new cv.Size(5,5));
+ const src=cv.imread(roi),gray=new cv.Mat(),blur=new cv.Mat(),edges=new cv.Mat(),closed=new cv.Mat(),hierarchy=new cv.Mat(),contours=new cv.MatVector(),kernel=cv.getStructuringElement(cv.MORPH_RECT,new cv.Size(9,9));
  let best=null;
  try{
-  cv.cvtColor(src,gray,cv.COLOR_RGBA2GRAY);cv.GaussianBlur(gray,blur,new cv.Size(5,5),0);cv.Canny(blur,edges,18,78);cv.morphologyEx(edges,closed,cv.MORPH_CLOSE,kernel);cv.findContours(closed,contours,hierarchy,cv.RETR_EXTERNAL,cv.CHAIN_APPROX_SIMPLE);
+  cv.cvtColor(src,gray,cv.COLOR_RGBA2GRAY);cv.GaussianBlur(gray,blur,new cv.Size(5,5),0);cv.Canny(blur,edges,18,78);cv.morphologyEx(edges,closed,cv.MORPH_CLOSE,kernel);cv.findContours(closed,contours,hierarchy,cv.RETR_LIST,cv.CHAIN_APPROX_SIMPLE);
   const click={x:px-x0,y:py-y0};
   const inside=(p,poly)=>{let yes=false;for(let a=0,b=poly.length-1;a<poly.length;b=a++){const u=poly[a],v=poly[b];if(((u.y>p.y)!==(v.y>p.y))&&(p.x<(v.x-u.x)*(p.y-u.y)/(v.y-u.y)+u.x))yes=!yes}return yes};
   for(let k=0;k<contours.size();k++){
@@ -1937,7 +1937,7 @@ function detectCardNearClick(video,cv,px,py){
     const rr=cv.minAreaRect(contour),rw=Number(rr.size.width),rh=Number(rr.size.height);if(!rw||!rh)continue;
     let cw=Math.min(rw,rh),ch=Math.max(rw,rh),angle=Number(rr.angle)*Math.PI/180;if(rw>rh)angle+=Math.PI/2;
     const ratio=cw/ch,rectArea=cw*ch,fill=area/rectArea,cx=Number(rr.center.x),cy=Number(rr.center.y);
-    if(ratio<.60||ratio>.82||cw<55||ch<78||rectArea<roi.width*roi.height*.001||fill<.08||fill>1.35)continue;
+    if(ratio<.62||ratio>.79||cw<55||ch<78||cw>Math.min(roi.width*.34,820)||ch>Math.min(roi.height*.62,1320)||rectArea<roi.width*roi.height*.0008||rectArea>roi.width*roi.height*.16||fill<.06||fill>1.45)continue;
     const ux={x:Math.cos(angle),y:Math.sin(angle)},uy={x:-Math.sin(angle),y:Math.cos(angle)};
     const localPts=[
      {x:cx-ux.x*cw/2-uy.x*ch/2,y:cy-ux.y*cw/2-uy.y*ch/2},
@@ -1945,11 +1945,11 @@ function detectCardNearClick(video,cv,px,py){
      {x:cx+ux.x*cw/2+uy.x*ch/2,y:cy+ux.y*cw/2+uy.y*ch/2},
      {x:cx-ux.x*cw/2+uy.x*ch/2,y:cy-ux.y*cw/2+uy.y*ch/2}
     ];
-    const hit=inside(click,localPts),distance=Math.hypot(cx-click.x,cy-click.y),edgeTolerance=Math.min(18,Math.hypot(cw,ch)*.035);
+    const hit=inside(click,localPts),distance=Math.hypot(cx-click.x,cy-click.y),edgeTolerance=Math.min(24,Math.hypot(cw,ch)*.045);
     // The clicked point must be inside the card, or just a few native pixels
     // outside its edge. Never select a neighbouring card by centre proximity.
     if(!hit&&distance>edgeTolerance)continue;
-    const score=(hit?1e9:0)+rectArea*Math.min(1,fill)-distance*distance*1.5;
+    const aspectPenalty=Math.abs(ratio-.715);\n    // Prefer the largest card-shaped contour containing the click. The old\n    // score rewarded compact, high-fill artwork/text boxes, so it often warped\n    // only a small patch of the card instead of the complete card.\n    const score=(hit?1e12:0)+rectArea*(1-aspectPenalty*1.8)+Math.min(1,fill)*rectArea*.08-distance*distance*.15;
     if(!best||score>best.score)best={localPts,score,fill,rectArea,cx,cy,hit,distance};
    }catch(e){console.debug('Click-centred contour skipped',e)}finally{contour.delete()}
   }
@@ -2130,7 +2130,7 @@ async function scanCardFeed(i,clickPoint){
   const resolved=await resolveVisionCandidatesWithScryfall(vision.candidates,i);
   cardScanDiag(i,'9 · Verified candidates',resolved.matches.length+' verified match(es) · '+resolved.matches.map(m=>m.name+' '+Math.round(m.score*100)+'%').join(' · '));
   const owner=players[i]?.name||'Unknown';
-  const filtered=resolved.matches.filter(c=>!cardScanSuppressed[owner+'::'+c.name.toLowerCase()]&&!cards.some(x=>x.owner===owner&&x.name.toLowerCase()===c.name.toLowerCase()));
+  const filtered=resolved.matches;
   if(!filtered.length){
    setCardScanOverlay(i,'<div class="card-scan-overlay card-scan-debug" id="cardScanOverlay'+i+'"><div class="card-scan-copy"><strong>No new verified card suggestions</strong><small>'+(resolved.matches.length?'The suggested card is already on this player’s recognised battlefield or was dismissed.':'AI suggestions could not be verified against Scryfall. Try again with a clearer view.')+'</small></div></div>');
    toast(resolved.matches.length?'That card is already listed or was dismissed':'No verified card match — please try again');
@@ -2191,10 +2191,10 @@ function showCardScanChoices(i,choices,point){
 function chooseCardScan(i,n){
  const c=(cardScanChoices[i]||[])[n];if(!c||!players[i])return;
  const owner=players[i].name;
- if(!cards.some(x=>x.owner===owner&&x.name.toLowerCase()===c.name.toLowerCase())){
-  cards.push({id:'scan-'+crypto.randomUUID(),name:c.name,type:c.type,text:c.text,owner,counters:{},image_uris:{small:c.image,normal:c.image},recognition:c.recognition||'camera-vision',scryfallId:c.scryfallId});
-  renderCards();ttPublish();toast('Added '+c.name+' to '+owner+'’s Recognised Battlefield');
- }else toast(c.name+' is already listed for '+owner);
+ // Duplicate entries are intentionally permitted; players can clean these up
+ // themselves in the Recognised Battlefield panel.
+ cards.push({id:'scan-'+crypto.randomUUID(),name:c.name,type:c.type,text:c.text,owner,counters:{},image_uris:{small:c.image,normal:c.image},recognition:c.recognition||'camera-vision',scryfallId:c.scryfallId});
+ renderCards();ttPublish();toast('Added '+c.name+' to '+owner+'’s Recognised Battlefield');
  $('feed'+i)?.querySelector('.card-scan-choice-layer')?.remove();delete cardScanChoices[i];
 }
 function confirmScannedCard(i){const c=cardScanCandidates[i];if(!c||!players[i])return;const owner=players[i].name;if(!cards.some(x=>x.owner===owner&&x.name===c.name)){cards.push({id:'scan-'+crypto.randomUUID(),name:c.name,type:c.type,text:c.text,owner,counters:{},image_uris:{small:c.image,normal:c.image},recognition:'camera-vision'});renderCards();ttPublish();toast('Confirmed '+c.name+' for '+owner)}else toast(c.name+' is already listed for '+owner);delete cardScanCandidates[i];delete cardScanQueues[i];setCardScanOverlay(i,cardScanOverlayMarkup(i))}
