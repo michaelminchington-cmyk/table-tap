@@ -1904,17 +1904,29 @@ function ttReadCustomLeagueForm(){
 
 let ttAccountModalMode='create';
 const TT_DASHBOARD_AUTH_KEY='tableTapPermanentAccount';
-function ttUpdateDashboardAccountUI(user){
- const guest=!user||user.is_anonymous;
- const username=user?.user_metadata?.username||user?.email?.split("@")[0]||"Player";
- // Persist only a confirmed permanent-account state. A guest or sign-out clears it.
- try{if(guest)localStorage.removeItem(TT_DASHBOARD_AUTH_KEY);else localStorage.setItem(TT_DASHBOARD_AUTH_KEY,JSON.stringify({username}))}catch(e){console.warn('Could not persist dashboard account display state',e)}
- const usernameEl=$("dashboardSignedInUsername");if(usernameEl){usernameEl.textContent=username;usernameEl.classList.toggle("hidden",guest)}
- const host=$("hostName");if(!guest&&host&&(!host.value.trim()||host.value==="Player 1"||host.dataset.autoUsername==="true")){host.value=username;host.dataset.autoUsername="true"}
- $('dashboardSignIn')?.classList.toggle('hidden',!guest);
- $('dashboardCreateAccount')?.classList.toggle('hidden',!guest);
- $('dashboardAccountSettings')?.classList.toggle('hidden',guest);
- $('dashboardSignOut')?.classList.toggle('hidden',guest);
+function ttUpdateDashboardAccountUI(user,options={}){
+ const clearSaved=options.clearSaved===true;
+ let saved=null;
+ try{
+  if(clearSaved)localStorage.removeItem(TT_DASHBOARD_AUTH_KEY);
+  saved=JSON.parse(localStorage.getItem(TT_DASHBOARD_AUTH_KEY)||'null');
+ }catch(e){console.warn('Could not read dashboard account display state',e)}
+ const confirmedPermanent=!!user&&!user.is_anonymous;
+ if(confirmedPermanent){
+  const username=user.user_metadata?.username||user.email?.split("@")[0]||saved?.username||"Player";
+  try{localStorage.setItem(TT_DASHBOARD_AUTH_KEY,JSON.stringify({username}))}catch(e){console.warn('Could not persist dashboard account display state',e)}
+  saved={username};
+ }
+ // A missing session during INITIAL_SESSION or a transient refresh is not a logout.
+ // Keep the last confirmed account display until the user explicitly signs out.
+ const showAccount=confirmedPermanent||(!clearSaved&&!!saved?.username);
+ const username=confirmedPermanent?(user.user_metadata?.username||user.email?.split("@")[0]||"Player"):(saved?.username||"Player");
+ const usernameEl=$("dashboardSignedInUsername");if(usernameEl){usernameEl.textContent=username;usernameEl.classList.toggle("hidden",!showAccount)}
+ const host=$("hostName");if(showAccount&&host&&(!host.value.trim()||host.value==="Player 1"||host.dataset.autoUsername==="true")){host.value=username;host.dataset.autoUsername="true"}
+ $('dashboardSignIn')?.classList.toggle('hidden',showAccount);
+ $('dashboardCreateAccount')?.classList.toggle('hidden',showAccount);
+ $('dashboardAccountSettings')?.classList.toggle('hidden',!showAccount);
+ $('dashboardSignOut')?.classList.toggle('hidden',!showAccount);
 }
 function ttRestoreDashboardAccountUI(){
  try{const saved=JSON.parse(localStorage.getItem(TT_DASHBOARD_AUTH_KEY)||'null');if(saved?.username)ttUpdateDashboardAccountUI({user_metadata:{username:saved.username},is_anonymous:false})}catch(e){localStorage.removeItem(TT_DASHBOARD_AUTH_KEY)}
@@ -1979,6 +1991,7 @@ $('dashboardSignOut')?.addEventListener('click',async()=>{
  try{
   await ttEnsureLeagueAuth();
   const {error}=await ttSupabase.auth.signOut();if(error)throw error;
+  ttUpdateDashboardAccountUI(null,{clearSaved:true});
   ttUserId=null;
   await ttConnect();
   await loadLeagues();
@@ -2222,7 +2235,7 @@ ttRenderCustomLeaguePlayers();
 /* Table Tap shared-room sync */
 const TT_SUPABASE_URL='https://qsynaycoohhsgithytnx.supabase.co';
 const TT_SUPABASE_KEY='sb_publishable_LQucZxpTbuyuzZjmjyTxuA_6HL8wLK-';
-let ttSupabase=null,ttRoomId=null,ttChannel=null,ttApplying=false,ttSyncTimer=null,ttUserId=null,ttHeartbeatTimer=null,ttPollingTimer=null,ttLastEventId=0,ttPollingBusy=false,ttIsRoomCreator=false;
+let ttSupabase=null,ttRoomId=null,ttChannel=null,ttApplying=false,ttSyncTimer=null,ttUserId=null,ttHeartbeatTimer=null,ttPollingTimer=null,ttLastEventId=0,ttPollingBusy=false,ttIsRoomCreator=false,ttConnectPromise=null;
 let ttAuthListenerRegistered=false;
 let ttSeatCount=4;
 let ttSupabaseLoader=null;
@@ -2252,25 +2265,34 @@ async function ttLoadSupabaseClient(){
  try{return await ttSupabaseLoader}catch(error){ttSupabaseLoader=null;throw error}
 }
 async function ttConnect(){
- const supabaseLibrary=await ttLoadSupabaseClient();
- if(!ttSupabase)ttSupabase=supabaseLibrary.createClient(TT_SUPABASE_URL,TT_SUPABASE_KEY);
- if(!ttAuthListenerRegistered){
-  ttAuthListenerRegistered=true;
-  ttSupabase.auth.onAuthStateChange((event,session)=>{
-   // Keep dashboard controls in sync with the persisted Supabase session on refresh and auth changes.
-   ttUpdateDashboardAccountUI(session?.user||null);
+ // The dashboard initialiser runs on both normal load and pageshow. Share one
+ // in-flight connection so concurrent calls cannot race anonymous sign-ins or token refreshes.
+ if(ttConnectPromise)return ttConnectPromise;
+ ttConnectPromise=(async()=>{
+  const supabaseLibrary=await ttLoadSupabaseClient();
+  if(!ttSupabase)ttSupabase=supabaseLibrary.createClient(TT_SUPABASE_URL,TT_SUPABASE_KEY,{
+   auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:window.localStorage,storageKey:'table-tap-auth-v1'}
   });
- }
- try{
-  const {data,error}=await ttSupabase.auth.getSession();if(error)throw error;
-  if(!data.session){const signed=await ttSupabase.auth.signInAnonymously();if(signed.error)throw signed.error;}
-  const {data:userData,error:userError}=await ttSupabase.auth.getUser();if(userError)throw userError;
-  if(!userData?.user)throw new Error('Supabase did not return a guest session. Please refresh and try again.');
-  ttUserId=userData.user.id;
-  // Apply the confirmed persisted user directly; do not rely solely on the auth event callback.
-  ttUpdateDashboardAccountUI(userData.user);
-  return ttSupabase;
- }catch(e){ttSupabase=null;ttUserId=null;throw e}
+  if(!ttAuthListenerRegistered){
+   ttAuthListenerRegistered=true;
+   ttSupabase.auth.onAuthStateChange((event,session)=>{
+    if(session?.user)ttUpdateDashboardAccountUI(session.user);
+    else if(event==='SIGNED_OUT')ttUpdateDashboardAccountUI(null,{clearSaved:true});
+    // INITIAL_SESSION with no session is not a user-requested logout.
+   });
+  }
+  try{
+   const {data,error}=await ttSupabase.auth.getSession();if(error)throw error;
+   if(!data.session){const signed=await ttSupabase.auth.signInAnonymously();if(signed.error)throw signed.error;}
+   const {data:userData,error:userError}=await ttSupabase.auth.getUser();if(userError)throw userError;
+   if(!userData?.user)throw new Error('Supabase did not return a guest session. Please refresh and try again.');
+   ttUserId=userData.user.id;
+   ttUpdateDashboardAccountUI(userData.user);
+   return ttSupabase;
+  }catch(e){ttUserId=null;throw e}
+ })();
+ try{return await ttConnectPromise}
+ finally{ttConnectPromise=null}
 }
 async function ttTouchRoom(roomId=ttRoomId){
  if(!ttSupabase||!roomId||!ttUserId)return;
