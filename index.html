@@ -1947,7 +1947,7 @@ function detectCardNearClick(video,cv,px,py){
  const src=cv.imread(roi),gray=new cv.Mat(),blur=new cv.Mat(),edges=new cv.Mat(),closed=new cv.Mat(),hierarchy=new cv.Mat(),contours=new cv.MatVector(),kernel=cv.getStructuringElement(cv.MORPH_RECT,new cv.Size(5,5));
  let best=null;
  try{
-  cv.cvtColor(src,gray,cv.COLOR_RGBA2GRAY);cv.GaussianBlur(gray,blur,new cv.Size(5,5),0);cv.Canny(blur,edges,18,78);cv.morphologyEx(edges,closed,cv.MORPH_CLOSE,kernel);cv.findContours(closed,contours,hierarchy,cv.RETR_LIST,cv.CHAIN_APPROX_SIMPLE);
+  cv.cvtColor(src,gray,cv.COLOR_RGBA2GRAY);cv.GaussianBlur(gray,blur,new cv.Size(5,5),0);cv.Canny(blur,edges,18,78);cv.morphologyEx(edges,closed,cv.MORPH_CLOSE,kernel);cv.findContours(closed,contours,hierarchy,cv.RETR_EXTERNAL,cv.CHAIN_APPROX_SIMPLE);
   const click={x:px-x0,y:py-y0};
   const inside=(p,poly)=>{let yes=false;for(let a=0,b=poly.length-1;a<poly.length;b=a++){const u=poly[a],v=poly[b];if(((u.y>p.y)!==(v.y>p.y))&&(p.x<(v.x-u.x)*(p.y-u.y)/(v.y-u.y)+u.x))yes=!yes}return yes};
   for(let k=0;k<contours.size();k++){
@@ -1957,7 +1957,7 @@ function detectCardNearClick(video,cv,px,py){
     const rr=cv.minAreaRect(contour),rw=Number(rr.size.width),rh=Number(rr.size.height);if(!rw||!rh)continue;
     let cw=Math.min(rw,rh),ch=Math.max(rw,rh),angle=Number(rr.angle)*Math.PI/180;if(rw>rh)angle+=Math.PI/2;
     const ratio=cw/ch,rectArea=cw*ch,fill=area/rectArea,cx=Number(rr.center.x),cy=Number(rr.center.y);
-    if(ratio<.54||ratio>.88||cw<45||ch<70||rectArea<roi.width*roi.height*.001||fill<.025||fill>1.5)continue;
+    if(ratio<.60||ratio>.82||cw<55||ch<78||rectArea<roi.width*roi.height*.001||fill<.08||fill>1.35)continue;
     const ux={x:Math.cos(angle),y:Math.sin(angle)},uy={x:-Math.sin(angle),y:Math.cos(angle)};
     const localPts=[
      {x:cx-ux.x*cw/2-uy.x*ch/2,y:cy-ux.y*cw/2-uy.y*ch/2},
@@ -1965,8 +1965,10 @@ function detectCardNearClick(video,cv,px,py){
      {x:cx+ux.x*cw/2+uy.x*ch/2,y:cy+ux.y*cw/2+uy.y*ch/2},
      {x:cx-ux.x*cw/2+uy.x*ch/2,y:cy-ux.y*cw/2+uy.y*ch/2}
     ];
-    const hit=inside(click,localPts),distance=Math.hypot(cx-click.x,cy-click.y),maxDistance=Math.hypot(cw,ch)*.68;
-    if(!hit&&distance>maxDistance)continue;
+    const hit=inside(click,localPts),distance=Math.hypot(cx-click.x,cy-click.y),edgeTolerance=Math.min(18,Math.hypot(cw,ch)*.035);
+    // The clicked point must be inside the card, or just a few native pixels
+    // outside its edge. Never select a neighbouring card by centre proximity.
+    if(!hit&&distance>edgeTolerance)continue;
     const score=(hit?1e9:0)+rectArea*Math.min(1,fill)-distance*distance*1.5;
     if(!best||score>best.score)best={localPts,score,fill,rectArea,cx,cy,hit,distance};
    }catch(e){console.debug('Click-centred contour skipped',e)}finally{contour.delete()}
@@ -1993,7 +1995,7 @@ function detectCardTitleCrops(video,cv){
   cv.GaussianBlur(gray,blur,new cv.Size(5,5),0);
   cv.Canny(blur,edges,22,92);
   cv.morphologyEx(edges,closed,cv.MORPH_CLOSE,kernel);
-  cv.findContours(closed,contours,hierarchy,cv.RETR_LIST,cv.CHAIN_APPROX_SIMPLE);
+  cv.findContours(closed,contours,hierarchy,cv.RETR_EXTERNAL,cv.CHAIN_APPROX_SIMPLE);
   for(let k=0;k<contours.size();k++){
    const contour=contours.get(k);
    try{
@@ -2007,7 +2009,7 @@ function detectCardTitleCrops(video,cv){
     // Card-sized portrait rectangles only: merged neighbouring cards are generally
     // too wide, too tall, or too large to pass these bounds.
     if(cardW<48||cardH<76||cardW>Math.min(w*.32,960)||cardH>Math.min(h*.72,1440))continue;
-    if(ratio<.56||ratio>.86||rectangularity<.09||rectArea<w*h*.0014||rectArea>w*h*.105)continue;
+    if(ratio<.60||ratio>.82||rectangularity<.16||rectArea<w*h*.0014||rectArea>w*h*.105)continue;
     const cx=Number(rr.center.x),cy=Number(rr.center.y),ux={x:Math.cos(angle),y:Math.sin(angle)},uy={x:-Math.sin(angle),y:Math.cos(angle)};
     const pts=[
      {x:cx-ux.x*cardW/2-uy.x*cardH/2,y:cy-ux.y*cardW/2-uy.y*cardH/2},
@@ -2091,12 +2093,21 @@ async function scanCardFeed(i,clickPoint){
   const polygonDistance=(point,poly)=>Math.min(...poly.map((a,n)=>distanceToSegment(point,a,poly[(n+1)%poly.length])));
   const containing=crops.filter(c=>c.pts?.length===4&&pointInPolygon({x:px,y:py},c.pts));
   const near=crops.map(c=>({c,d:c.pts?.length===4?polygonDistance({x:px,y:py},c.pts):Infinity})).sort((a,b)=>a.d-b.d)[0];
-  let targetCrop=insideRenderedImage?(containing.sort((a,b)=>b.score-a.score)[0]||((near&&near.d<=8)?near.c:null)):null;
-  if(!targetCrop&&insideRenderedImage){
-   cardScanDiag(i,'6b · Click-centred isolation','No full-frame polygon contains the click. Searching a native-resolution region around the exact click point; neighbouring cards will be rejected.');
-   const localCrop=detectCardNearClick(video,cv,sourceX,sourceY);
-   if(localCrop){targetCrop=localCrop;cardScanDiag(i,'6c · Local card isolated','Click-centred contour '+(localCrop.clickInside?'contains click':'near click')+' · edge distance '+Math.round(localCrop.clickDistance)+'px · shape fill '+Math.round(localCrop.rectangularity*100)+'% · bounds '+JSON.stringify(localCrop.box))}
-   else cardScanDiag(i,'6c · Local isolation failed','No credible Magic-card rectangle around the clicked point. OCR will not be run on another card.');
+  // Click-centred, native-resolution isolation is the primary selection path.
+  // The full-frame detector is retained for diagnostics and as a strict fallback.
+  let targetCrop=null,localCrop=null;
+  if(insideRenderedImage){
+   cardScanDiag(i,'6b · Click-centred isolation','Searching a native-resolution region around the exact click point first. Full-frame candidates cannot override this selection.');
+   localCrop=detectCardNearClick(video,cv,sourceX,sourceY);
+   if(localCrop){
+    targetCrop=localCrop;
+    cardScanDiag(i,'6c · Local card isolated','Click-centred contour '+(localCrop.clickInside?'contains click':'within edge tolerance')+' · edge distance '+Math.round(localCrop.clickDistance)+'px · shape fill '+Math.round(localCrop.rectangularity*100)+'% · bounds '+JSON.stringify(localCrop.box));
+   }else{
+    // Fallback only to a full-frame candidate whose polygon actually contains
+    // the mapped click. Do not substitute the nearest card.
+    targetCrop=containing.sort((a,b)=>b.score-a.score)[0]||null;
+    cardScanDiag(i,'6c · Local isolation '+(targetCrop?'fallback':'failed'),targetCrop?'Using a full-frame external card contour that contains the click.':'No credible card rectangle at the clicked point. OCR will not be run on another card.');
+   }
   }
   const focusedCrops=targetCrop?[targetCrop]:[];
   cardScanDiag(i,'7 · Card selected',targetCrop?'One selected card polygon only · '+(targetCrop.clickCentred?'click-centred ROI detection':containing.length?'full-frame polygon contains click':'strict 8px edge tolerance')+' · bounds '+JSON.stringify(targetCrop.box)+' · other candidates excluded from OCR':'No detected card polygon at the mapped click · nearest full-frame edge '+(near?Math.round(near.d)+'px':'none')+' · refusing to analyse any other card');
