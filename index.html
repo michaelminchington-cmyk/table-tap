@@ -1517,7 +1517,7 @@ textarea.field{resize:vertical}.player.commander-white{border:4px solid #fff0bd}
 <script>
 /* Shared camera zoom state must exist before room creation can render player panels. */
 var feedZoomLevels={};
-const $=id=>document.getElementById(id);var cardScanEnabled={},cardScanCandidates={},cardScanTimers={},cardScanLastSeen={},cardScanBusy={},;var cardRecognitionBusyGlobal=false;let code='MT-4821',tableName='Your table',players=[],active=0,phase='Main phase',history=[],layout='grid',localStream=null;
+const $=id=>document.getElementById(id);var cardScanEnabled={},cardScanCandidates={},cardScanTimers={},cardScanLastSeen={},cardScanBusy={};var cardRecognitionBusyGlobal=false;let code='MT-4821',tableName='Your table',players=[],active=0,phase='Main phase',history=[],layout='grid',localStream=null;
 let ttPeers={},ttRemoteStreams={},ttPendingIce={},ttHelloSeen=new Set(),ttPeerRetryTimers={},ttMicEnabled=false,ttSpectators=[],ttIsSpectator=false,ttOpenSeatAvailable=false;
 let cards=[];
 function toast(t){$('toast').textContent=t;$('toast').classList.remove('hidden');setTimeout(()=>$('toast').classList.add('hidden'),2300)}
@@ -2060,13 +2060,13 @@ async function resolveVisionCandidatesWithScryfall(candidates,playerIndex){
    // title agreement so an unrelated card can never be presented as a match.
    if(similarity<.72)continue;
    const confidence=Math.max(0,Math.min(100,Number(candidate.confidence)||0))/100;
-   const score=Math.max(0,Math.min(.99,confidence*similarity));
+   const score=Math.max(0,Math.min(.99,confidence));
    matches.push({
     name:card.name,type:card.type_line||'Card',text:cardRules(card),
     image:cardImage(card,'normal')||cardImage(card,'small'),score,
     evidence:'Vision title '+Math.round(confidence*100)+'% · Scryfall name agreement '+Math.round(similarity*100)+'%',
     owner:players[playerIndex]?.name||'Unknown',scryfallId:card.id,
-    sim:similarity,recognition:'camera-vision',visibleTitle:candidate.visibleTitle||''
+    sim:similarity,confidence:Math.round(confidence*100),recognition:'camera-vision',visibleTitle:candidate.visibleTitle||''
    });
   }catch(error){
    diagnostics.push({vision:candidate.name,error:error.message||'No Scryfall match'});
@@ -2081,7 +2081,7 @@ async function scanCardFeed(i,clickPoint){
  const video=document.querySelector('#feed'+i+' video.feed-video');
  if(!video||video.readyState<2||!video.videoWidth){hideCardScanProgress(i);toast('Camera feed is not ready yet');return}
  if(cardRecognitionBusyGlobal){hideCardScanProgress(i);toast('Card recognition is busy — please try again shortly');return}
- cardScanBusy[i]=true;cardOcrBusyGlobal=true;
+ cardScanBusy[i]=true;cardRecognitionBusyGlobal=true;
  cardScanDiag(i,'1 · Click received','Player '+(players[i]?.name||i+1)+' · feed point '+Math.round(clickPoint.x)+', '+Math.round(clickPoint.y)+' · camera '+video.videoWidth+'×'+video.videoHeight);
  try{
   cardScanDiag(i,'2 · Loading card detector','Loading OpenCV computer-vision engine…');
@@ -2146,7 +2146,7 @@ async function scanCardFeed(i,clickPoint){
   console.error('Table Tap AI card recognition failed:',e);
   toast('Card recognition failed: '+((e&&e.message)||String(e)||'Unknown error'));
  }finally{
-  cardScanBusy[i]=false;cardOcrBusyGlobal=false;
+  cardScanBusy[i]=false;cardRecognitionBusyGlobal=false;
   hideCardScanProgress(i);
  }
 }
@@ -2170,7 +2170,7 @@ function showCardDetectionOverlay(i,clickPoint,crops,target,imageBox,videoW,vide
 }
 function requestCardScan(e,i){
  if(e.target.closest('button,.feed-token,.feed-rolls,.card-scan-choice,.card-scan-progress'))return;
- if(cardScanBusy[i]||cardOcrBusyGlobal){toast('Card recognition is already running — please wait');return}
+ if(cardScanBusy[i]||cardRecognitionBusyGlobal){toast('Card recognition is already running — please wait');return}
  const feed=$('feed'+i);if(!feed)return;const r=feed.getBoundingClientRect();
  cardScanEnabled[i]=true;
  cardScanChoices[i]=null;
