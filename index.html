@@ -2134,6 +2134,7 @@ function showCardScanProgress(i,point){
 function hideCardScanProgress(i){$('feed'+i)?.querySelector('.card-scan-progress')?.remove()}
 function showCardDetectionOverlay(i,clickPoint,crops,target,imageBox,videoW,videoH,detector){
  const feed=$('feed'+i);if(!feed)return;
+ const previousVisual=feed.querySelector('.card-detection-visual');if(previousVisual)previousVisual.remove();
  const mapPoint=p=>{let x=(p.x/Math.max(1,detector.scale))/videoW,y=(p.y/Math.max(1,detector.scale))/videoH;if(players[i]?.feedFlipX)x=1-x;if(players[i]?.feedFlipY)y=1-y;return {x:imageBox.left+x*imageBox.width,y:imageBox.top+y*imageBox.height}};
  const shapes=target?[{c:target,selected:true}]:[];
  const polys=shapes.map(({c,selected})=>{const pts=(c.pts||[]).map(mapPoint);return '<polygon points="'+pts.map(p=>p.x.toFixed(1)+','+p.y.toFixed(1)).join(' ')+'" fill="'+(selected?'#f4ca4c22':'#8ca2c522')+'" stroke="'+(selected?'#ffd45c':'#9aabc0')+'" stroke-width="'+(selected?'3':'1.5')+'" stroke-dasharray="'+(selected?'none':'7 5')+'"/>'}).join('');
