@@ -1924,7 +1924,9 @@ function detectCardNearClick(video,cv,px,py){
  const src=cv.imread(roi),gray=new cv.Mat(),blur=new cv.Mat(),enhanced=new cv.Mat();
  const hierarchy=new cv.Mat(),lab=new cv.Mat(),hsv=new cv.Mat(),labChannels=new cv.MatVector(),hsvChannels=new cv.MatVector(),rgbChannels=new cv.MatVector();
  const localBackground=new cv.Mat(),localContrast=new cv.Mat(),localContrastEnhanced=new cv.Mat();
- const closeKernel=cv.getStructuringElement(cv.MORPH_RECT,new cv.Size(7,7));
+ // Keep closing deliberately small: a larger kernel can join neighbouring
+ // card borders and create one misleading contour around two cards.
+ const closeKernel=cv.getStructuringElement(cv.MORPH_RECT,new cv.Size(3,3));
  let clahe=null,best=null;
  try{
   cv.cvtColor(src,gray,cv.COLOR_RGBA2GRAY);
@@ -2036,8 +2038,15 @@ function detectCardNearClick(video,cv,px,py){
         const hit=inside(click,localPts),distance=Math.hypot(cx-click.x,cy-click.y),edgeTolerance=Math.min(32,Math.hypot(cw,ch)*.06);
         if(!hit&&distance>edgeTolerance)continue;
         const aspectPenalty=Math.abs(ratio-.714);
-        const quadBonus=candidate.kind==='four-corner-contour'?rectArea*.10:0;
-        const score=(hit?1e12:0)+rectArea*(1-aspectPenalty*1.8)+Math.min(1,fill)*rectArea*.05+quadBonus-distance*distance*.12+(passes.length-passIndex)*rectArea*.002;
+        // Prefer a tight, card-sized contour over a larger contour that happens
+        // to enclose the clicked card and its neighbour. The logarithmic size
+        // penalty avoids making tiny noise contours dominate; the geometry,
+        // click containment and minimum-size checks above remain mandatory.
+        const quadBonus=candidate.kind==='four-corner-contour'?12000:0;
+        const geometryScore=(1-Math.min(1,aspectPenalty*3.2))*1000000;
+        const fillScore=Math.min(1,fill)*12000;
+        const sizePenalty=Math.log(Math.max(1,rectArea))*1800;
+        const score=(hit?1e12:0)+geometryScore+fillScore+quadBonus-sizePenalty-distance*distance*.12+(passes.length-passIndex)*15;
         if(!best||score>best.score)best={localPts,score,fill,rectArea,cx,cy,hit,distance,method:passes[passIndex].name+'-'+candidate.kind};
        }
       }catch(e){console.debug('Click-centred contour skipped',e)}finally{contour.delete()}
