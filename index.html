@@ -1569,9 +1569,9 @@ document.addEventListener('dragover',e=>{if(e.dataTransfer?.types?.includes('app
 document.addEventListener('drop',e=>{let raw=e.dataTransfer?.getData('application/x-tabletap-remove');if(!raw)return;let data;try{data=JSON.parse(raw)}catch{return}let target=e.target.closest('.feed');if(target&&Number(target.id.replace('feed',''))===data.i)return;e.preventDefault();let t=players[data.i]?.feedTokens?.[data.j];if(t){players[data.i].feedTokens.splice(data.j,1);renderPlayers();toast(t.name+' removed from battlefield')}});
 
 let feedGesture=null;
-function feedPointerDown(e,i){if(e.button!==0||e.target.closest('button'))return;let feed=$('feed'+i),r=feed.getBoundingClientRect(),image=ttFeedImageRect(feed,i),el=e.target.closest('.feed-token'),arr=players[i].feedTokens||[];if(el){e.preventDefault();let j=+el.dataset.tokenIndex,t=arr[j];if(!t)return;if(!e.ctrlKey&&!e.metaKey&&!t.selected)arr.forEach(x=>x.selected=false);t.selected=true;feedGesture={kind:'move',i,primary:j,x:e.clientX,y:e.clientY,items:arr.map((v,n)=>({n,x:v.space==='video'?(v.x??.08):((v.x??.08)*r.width-image.left)/Math.max(1,image.width),y:v.space==='video'?(v.y??.08):((v.y??.08)*r.height-image.top)/Math.max(1,image.height)})).filter(o=>arr[o.n].selected),moved:false}}else{if(!e.ctrlKey&&!e.metaKey)arr.forEach(x=>x.selected=false);let box=document.createElement('div');box.className='feed-select-box';box.style.left=(e.clientX-r.left)+'px';box.style.top=(e.clientY-r.top)+'px';feed.appendChild(box);feedGesture={kind:'select',i,feed,box,x:e.clientX,y:e.clientY,bx:e.clientX-r.left,by:e.clientY-r.top}}}
-document.addEventListener('pointermove',e=>{let g=feedGesture;if(!g)return;let feed=$('feed'+g.i),r=feed.getBoundingClientRect(),image=ttFeedImageRect(feed,g.i),dx=e.clientX-g.x,dy=e.clientY-g.y;if(g.kind==='move'){if(Math.abs(dx)+Math.abs(dy)>2)g.moved=true;let minX=Math.min(.5,29/Math.max(1,image.width)),minY=Math.min(.5,29/Math.max(1,image.height));g.items.forEach(o=>{let t=players[g.i].feedTokens[o.n];if(!t)return;t.space='video';t.x=Math.max(minX,Math.min(1-minX,o.x+dx/Math.max(1,image.width)));t.y=Math.max(minY,Math.min(1-minY,o.y+dy/Math.max(1,image.height)));let node=feed.querySelector('[data-token-index="'+o.n+'"]');if(node){node.style.left=(image.left+t.x*image.width-29)+'px';node.style.top=(image.top+t.y*image.height-29)+'px'}})}else{if(Math.abs(dx)+Math.abs(dy)>6)g.moved=true;let l=Math.min(g.bx,e.clientX-r.left),t=Math.min(g.by,e.clientY-r.top);Object.assign(g.box.style,{left:l+'px',top:t+'px',width:Math.abs(dx)+'px',height:Math.abs(dy)+'px'})}});
-document.addEventListener('pointerup',e=>{let g=feedGesture;if(!g)return;feedGesture=null;if(g.kind==='select'){if(g.moved){let b=g.box.getBoundingClientRect();(players[g.i].feedTokens||[]).forEach((t,j)=>{let n=g.feed.querySelector('[data-token-index="'+j+'"]');if(n){let r=n.getBoundingClientRect();if(r.right>=b.left&&r.left<=b.right&&r.bottom>=b.top&&r.top<=b.bottom)t.selected=true}})}g.box.remove();if(g.moved)renderPlayers()}else if(g.moved){let feed=$('feed'+g.i),r=feed.getBoundingClientRect(),outside=e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom;if(outside){let removed=players[g.i].feedTokens.splice(g.primary,1)[0];toast((removed?.name||'Counter')+' removed from battlefield')}renderPlayers()}});
+function feedPointerDown(e,i){if(e.button!==0||e.target.closest('button'))return;let feed=$('feed'+i),r=feed.getBoundingClientRect(),image=ttFeedImageRect(feed,i),el=e.target.closest('.feed-token'),arr=players[i].feedTokens||[];if(!el&&e.target.closest('video.feed-video')){if(cardScanBusy[i]||cardRecognitionBusyGlobal)return;e.preventDefault();e.stopPropagation();let box=document.createElement('div');box.className='card-drag-selection';box.style.cssText='position:absolute;z-index:24;border:2px solid #ffd45c;background:#ffd45c22;box-shadow:0 0 0 9999px #0003;pointer-events:none;border-radius:3px';box.style.left=(e.clientX-r.left)+'px';box.style.top=(e.clientY-r.top)+'px';feed.appendChild(box);feedGesture={kind:'card-region',i,feed,box,x:e.clientX,y:e.clientY,bx:e.clientX-r.left,by:e.clientY-r.top,moved:false};return}if(el){e.preventDefault();let j=+el.dataset.tokenIndex,t=arr[j];if(!t)return;if(!e.ctrlKey&&!e.metaKey&&!t.selected)arr.forEach(x=>x.selected=false);t.selected=true;feedGesture={kind:'move',i,primary:j,x:e.clientX,y:e.clientY,items:arr.map((v,n)=>({n,x:v.space==='video'?(v.x??.08):((v.x??.08)*r.width-image.left)/Math.max(1,image.width),y:v.space==='video'?(v.y??.08):((v.y??.08)*r.height-image.top)/Math.max(1,image.height)})).filter(o=>arr[o.n].selected),moved:false}}else{if(!e.ctrlKey&&!e.metaKey)arr.forEach(x=>x.selected=false);let box=document.createElement('div');box.className='feed-select-box';box.style.left=(e.clientX-r.left)+'px';box.style.top=(e.clientY-r.top)+'px';feed.appendChild(box);feedGesture={kind:'select',i,feed,box,x:e.clientX,y:e.clientY,bx:e.clientX-r.left,by:e.clientY-r.top}}}
+document.addEventListener('pointermove',e=>{let g=feedGesture;if(!g)return;let feed=$('feed'+g.i),r=feed.getBoundingClientRect(),image=ttFeedImageRect(feed,g.i),dx=e.clientX-g.x,dy=e.clientY-g.y;if(g.kind==='card-region'){if(Math.abs(dx)+Math.abs(dy)>8)g.moved=true;let l=Math.min(g.bx,e.clientX-r.left),t=Math.min(g.by,e.clientY-r.top);Object.assign(g.box.style,{left:l+'px',top:t+'px',width:Math.abs(dx)+'px',height:Math.abs(dy)+'px'})}else if(g.kind==='move'){if(Math.abs(dx)+Math.abs(dy)>2)g.moved=true;let minX=Math.min(.5,29/Math.max(1,image.width)),minY=Math.min(.5,29/Math.max(1,image.height));g.items.forEach(o=>{let t=players[g.i].feedTokens[o.n];if(!t)return;t.space='video';t.x=Math.max(minX,Math.min(1-minX,o.x+dx/Math.max(1,image.width)));t.y=Math.max(minY,Math.min(1-minY,o.y+dy/Math.max(1,image.height)));let node=feed.querySelector('[data-token-index="'+o.n+'"]');if(node){node.style.left=(image.left+t.x*image.width-29)+'px';node.style.top=(image.top+t.y*image.height-29)+'px'}})}else{if(Math.abs(dx)+Math.abs(dy)>6)g.moved=true;let l=Math.min(g.bx,e.clientX-r.left),t=Math.min(g.by,e.clientY-r.top);Object.assign(g.box.style,{left:l+'px',top:t+'px',width:Math.abs(dx)+'px',height:Math.abs(dy)+'px'})}});
+document.addEventListener('pointerup',e=>{let g=feedGesture;if(!g)return;feedGesture=null;if(g.kind==='card-region'){let b=g.box.getBoundingClientRect();g.box.remove();if(g.moved&&b.width>=35&&b.height>=45){window.ttCardDragJustUsed=Date.now();const fr=g.feed.getBoundingClientRect(),point={x:(b.left+b.right)/2-fr.left,y:(b.top+b.bottom)/2-fr.top},region={left:b.left-fr.left,top:b.top-fr.top,width:b.width,height:b.height};scanCardFeed(g.i,point,region)}else toast('Drag around the full card, including its edges')}else if(g.kind==='select'){if(g.moved){let b=g.box.getBoundingClientRect();(players[g.i].feedTokens||[]).forEach((t,j)=>{let n=g.feed.querySelector('[data-token-index="'+j+'"]');if(n){let r=n.getBoundingClientRect();if(r.right>=b.left&&r.left<=b.right&&r.bottom>=b.top&&r.top<=b.bottom)t.selected=true}})}g.box.remove();if(g.moved)renderPlayers()}else if(g.moved){let feed=$('feed'+g.i),r=feed.getBoundingClientRect(),outside=e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom;if(outside){let removed=players[g.i].feedTokens.splice(g.primary,1)[0];toast((removed?.name||'Counter')+' removed from battlefield')}renderPlayers()}});
 function showTemporaryResult(i,text,shape){let p=players[i];if(!p)return;let playerId=p.id,token=(p.rollToken||0)+1;p.rollToken=token;p.rollUpdatedAt=Date.now();p.rollResults=[{text,shape}];renderPlayers();setTimeout(()=>{let target=players.find(x=>x.id===playerId);if(target?.rollToken===token){target.rollResults=[];target.rollUpdatedAt=Date.now();renderPlayers()}},5000)}
 function rollFor(i,n){if(ttIsSpectator)return;let v=1+Math.floor(Math.random()*n);showTemporaryResult(i,String(v),n===6?'d6':'d20');toast(players[i].name+' rolled '+v)}
 function flipFor(i){if(ttIsSpectator)return;let v=Math.random()<.5?'H':'T';showTemporaryResult(i,v,'coin');toast(players[i].name+' flipped '+(v==='H'?'Heads':'Tails'))}
@@ -2281,7 +2281,7 @@ async function runIndependentVisualRecognition(cardCanvas,candidates){
  return ranked.sort((a,b)=>b.score-a.score);
 }
 
-async function scanCardFeed(i,clickPoint){
+async function scanCardFeed(i,clickPoint,manualRegion=null){
  if(!clickPoint||!cardScanEnabled[i]||cardScanBusy[i])return;
  const video=document.querySelector('#feed'+i+' video.feed-video');
  if(!video||video.readyState<2||!video.videoWidth){toast('Camera feed is not ready yet');return}
@@ -2296,9 +2296,29 @@ async function scanCardFeed(i,clickPoint){
   const insideRenderedImage=sourceX>=0&&sourceX<=video.videoWidth&&sourceY>=0&&sourceY<=video.videoHeight;
   if(players[i]?.feedFlipX)sourceX=video.videoWidth-sourceX;
   if(players[i]?.feedFlipY)sourceY=video.videoHeight-sourceY;
-  let targetCrop=insideRenderedImage?detectCardNearClick(video,cv,sourceX,sourceY):null;
+  let targetCrop=null;
   let detector={width:video.videoWidth,height:video.videoHeight,scale:1};
   let crops=[];
+  if(manualRegion){
+   // A player-drawn rectangle is authoritative guidance for isolation.
+   // Convert the visible feed rectangle back into source-video coordinates.
+   const feedRect=feedElement.getBoundingClientRect();
+   const xA=Math.max(0,Math.min(video.videoWidth,Math.round((manualRegion.left-imageBox.left)/Math.max(1,imageBox.width)*video.videoWidth)));
+   const yA=Math.max(0,Math.min(video.videoHeight,Math.round((manualRegion.top-imageBox.top)/Math.max(1,imageBox.height)*video.videoHeight)));
+   const xB=Math.max(0,Math.min(video.videoWidth,Math.round((manualRegion.left+manualRegion.width-imageBox.left)/Math.max(1,imageBox.width)*video.videoWidth)));
+   const yB=Math.max(0,Math.min(video.videoHeight,Math.round((manualRegion.top+manualRegion.height-imageBox.top)/Math.max(1,imageBox.height)*video.videoHeight)));
+   const sx=Math.min(xA,xB),sy=Math.min(yA,yB),sw=Math.abs(xB-xA),sh=Math.abs(yB-yA);
+   if(sw>30&&sh>40){
+    const raw=document.createElement('canvas');raw.width=sw;raw.height=sh;
+    raw.getContext('2d',{willReadFrequently:true}).drawImage(video,sx,sy,sw,sh,0,0,sw,sh);
+    const normalized=document.createElement('canvas');normalized.width=840;normalized.height=1176;
+    const nc=normalized.getContext('2d');nc.fillStyle='#777';nc.fillRect(0,0,840,1176);
+    nc.drawImage(raw,0,0,sw,sh,0,0,840,1176);
+    targetCrop={cardCanvas:normalized,pts:[{x:sx,y:sy},{x:sx+sw,y:sy},{x:sx+sw,y:sy+sh},{x:sx,y:sy+sh}],score:1,manual:true};
+   }
+  }else{
+   targetCrop=insideRenderedImage?detectCardNearClick(video,cv,sourceX,sourceY):null;
+  }
   // Full-frame contour detection is a fallback only; avoid scanning every card
   // when the clicked-card detector has already isolated the requested card.
   if(!targetCrop&&insideRenderedImage){
@@ -2347,7 +2367,7 @@ function showCardScanProgress(i,point){
  const feed=$('feed'+i);if(!feed)return;
  feed.querySelector('.card-scan-progress')?.remove();
  const marker=document.createElement('div');marker.className='card-scan-progress';marker.style.left=point.x+'px';marker.style.top=point.y+'px';
- marker.innerHTML='<span class="card-scan-progress-icon" aria-hidden="true">🔍</span><small>Reading title…</small>';
+ marker.innerHTML='<span class="card-scan-progress-icon" aria-hidden="true">🔍</span><small>Analysing selected card…</small>';
  feed.appendChild(marker);
 }
 function hideCardScanProgress(i){$('feed'+i)?.querySelector('.card-scan-progress')?.remove()}
@@ -2363,6 +2383,7 @@ function showCardDetectionOverlay(i,clickPoint,crops,target,imageBox,videoW,vide
  feed.appendChild(layer);
 }
 function requestCardScan(e,i){
+ if(window.ttCardDragJustUsed&&Date.now()-window.ttCardDragJustUsed<500)return;
  if(e.target.closest('button,.feed-token,.feed-rolls,.card-scan-choice,.card-scan-progress'))return;
  if(cardScanBusy[i]||cardRecognitionBusyGlobal){toast('Card recognition is already running — please wait');return}
  const feed=$('feed'+i);if(!feed)return;const r=feed.getBoundingClientRect();
