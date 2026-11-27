@@ -2060,6 +2060,42 @@ function cardScanDiag(i,stage,detail){
  setCardScanOverlay(i,html);
  console.debug('Table Tap scan stage',i,stage,detail);
 }
+async function identifyCardCropWithVision(cardCanvas){
+ if(!cardCanvas||!cardCanvas.width||!cardCanvas.height)throw new Error('The isolated card crop is unavailable');
+ const image=cardCanvas.toDataURL('image/jpeg',.94);
+ const response=await fetch('/api/identify-card',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image})});
+ const body=await response.json().catch(()=>({}));
+ if(!response.ok)throw new Error(body.error||'Vision endpoint returned HTTP '+response.status);
+ if(!Array.isArray(body.candidates))throw new Error('Vision endpoint returned an invalid candidate list');
+ return body;
+}
+async function resolveVisionCandidatesWithScryfall(candidates,playerIndex){
+ const matches=[],diagnostics=[];
+ for(const candidate of (candidates||[]).slice(0,2)){
+  try{
+   const card=await scryfallFetch('https://api.scryfall.com/cards/named?fuzzy='+encodeURIComponent(candidate.name));
+   const similarity=cardEditSimilarity(candidate.name,card.name);
+   diagnostics.push({vision:candidate.name,scryfall:card.name,similarity,confidence:candidate.confidence});
+   // Scryfall fuzzy search always returns its closest result; reject weak
+   // title agreement so an unrelated card can never be presented as a match.
+   if(similarity<.72)continue;
+   const confidence=Math.max(0,Math.min(100,Number(candidate.confidence)||0))/100;
+   const score=Math.max(0,Math.min(.99,confidence*similarity));
+   matches.push({
+    name:card.name,type:card.type_line||'Card',text:cardRules(card),
+    image:cardImage(card,'normal')||cardImage(card,'small'),score,
+    evidence:'Vision title '+Math.round(confidence*100)+'% · Scryfall name agreement '+Math.round(similarity*100)+'%',
+    owner:players[playerIndex]?.name||'Unknown',scryfallId:card.id,
+    sim:similarity,recognition:'camera-vision',visibleTitle:candidate.visibleTitle||''
+   });
+  }catch(error){
+   diagnostics.push({vision:candidate.name,error:error.message||'No Scryfall match'});
+  }
+ }
+ matches.sort((a,b)=>b.score-a.score);
+ const seen=new Set();
+ return {matches:matches.filter(m=>{const k=m.name.toLowerCase();if(seen.has(k))return false;seen.add(k);return true}).slice(0,2),diagnostics};
+}
 async function scanCardFeed(i,clickPoint){
  if(!clickPoint||!cardScanEnabled[i]||cardScanBusy[i]){hideCardScanProgress(i);return}
  const video=document.querySelector('#feed'+i+' video.feed-video');
@@ -2070,9 +2106,7 @@ async function scanCardFeed(i,clickPoint){
  try{
   cardScanDiag(i,'2 · Loading OpenCV','Loading computer-vision engine…');
   const cv=await loadCardCv();
-  cardScanDiag(i,'3 · Loading word list','OpenCV ready · loading English word list…');
-  const englishWords=await loadCardEnglishWords();
-  cardScanDiag(i,'4 · Detecting card shapes','Word list ready ('+englishWords.size.toLocaleString()+' words) · analysing camera frame…');
+  cardScanDiag(i,'3 · Detecting card shapes','OpenCV ready · analysing the camera frame at native resolution…');
   const crops=detectCardTitleCrops(video,cv),lines=[],debugRows=[];
   cardScanDiag(i,'5 · Shape detection complete',crops.length+' candidate crops · '+JSON.stringify(crops.detector||{}));
   const detector=crops.detector||{width:0,height:0,scale:0,rawCandidates:0,uniqueCandidates:crops.length};
@@ -2112,8 +2146,38 @@ async function scanCardFeed(i,clickPoint){
   const focusedCrops=targetCrop?[targetCrop]:[];
   cardScanDiag(i,'7 · Card selected',targetCrop?'One selected card polygon only · '+(targetCrop.clickCentred?'click-centred ROI detection':containing.length?'full-frame polygon contains click':'strict 8px edge tolerance')+' · bounds '+JSON.stringify(targetCrop.box)+' · other candidates excluded from OCR':'No detected card polygon at the mapped click · nearest full-frame edge '+(near?Math.round(near.d)+'px':'none')+' · refusing to analyse any other card');
   showCardDetectionOverlay(i,clickPoint,crops,targetCrop,imageBox,video.videoWidth,video.videoHeight,detector);
+  // Vision is the primary identifier. Only the isolated, perspective-corrected
+  // card crop is sent; the live camera feed and neighbouring cards stay local.
   if(focusedCrops.length){
-   cardScanDiag(i,'8 · Loading OCR','Loading Tesseract OCR worker…');
+   try{
+    cardScanDiag(i,'8 · AI vision identification','Sending the selected 840×1176 card crop to the vision model at original image detail…');
+    const vision=await identifyCardCropWithVision(focusedCrops[0].cardCanvas);
+    cardScanDiag(i,'9 · AI vision result','Model '+vision.model+' · '+(vision.candidates.length?vision.candidates.map(c=>c.name+' ('+c.confidence+'%)').join(' · '):'No sufficiently legible title identified'));
+    if(vision.candidates.length){
+     cardScanDiag(i,'10 · Scryfall verification','Checking the visual title suggestions against official Scryfall card names…');
+     const resolved=await resolveVisionCandidatesWithScryfall(vision.candidates,i);
+     cardScanDiag(i,'11 · Vision candidate ranking',resolved.matches.length+' verified card(s) · '+resolved.matches.map(m=>m.name+' '+Math.round(m.score*100)+'%').join(' · ')+' · '+resolved.diagnostics.map(d=>d.vision+' → '+(d.scryfall||d.error)+' '+(d.similarity!==undefined?Math.round(d.similarity*100)+'%':'')).join(' | '));
+     if(resolved.matches.length){
+      const owner=players[i]?.name||'Unknown';
+      const filtered=resolved.matches.filter(c=>!cardScanSuppressed[owner+'::'+c.name.toLowerCase()]&&!cards.some(x=>x.owner===owner&&x.name.toLowerCase()===c.name.toLowerCase()));
+      if(filtered.length){
+       cardScanChoices[i]=filtered.slice(0,2);
+       showCardScanChoices(i,cardScanChoices[i],clickPoint);
+       toast('Vision identified '+filtered[0].name+' · choose the correct card');
+      }else toast('That card is already on the battlefield or was dismissed');
+      setCardScanOverlay(i,cardScanOverlayMarkup(i));
+      return;
+     }
+    }
+    cardScanDiag(i,'Vision fallback','No sufficiently reliable Scryfall match. Falling back to the existing OCR pipeline for this click.');
+   }catch(visionError){
+    cardScanDiag(i,'Vision unavailable','Falling back to OCR: '+(visionError.message||String(visionError)));
+   }
+  }
+  if(focusedCrops.length){
+   cardScanDiag(i,'8b · Loading OCR fallback','Vision did not produce a verified match · loading the existing OCR engine…');
+   const englishWords=await loadCardEnglishWords();
+   const worker=await loadCardOcrWorker();
    const worker=await loadCardOcrWorker();
    for(let ci=0;ci<focusedCrops.length;ci++){
     const item=focusedCrops[ci],reads=[];
@@ -2329,7 +2393,7 @@ function chooseCardScan(i,n){
  const c=(cardScanChoices[i]||[])[n];if(!c||!players[i])return;
  const owner=players[i].name;
  if(!cards.some(x=>x.owner===owner&&x.name.toLowerCase()===c.name.toLowerCase())){
-  cards.push({id:'scan-'+crypto.randomUUID(),name:c.name,type:c.type,text:c.text,owner,counters:{},image_uris:{small:c.image,normal:c.image},recognition:'camera-ocr',scryfallId:c.scryfallId});
+  cards.push({id:'scan-'+crypto.randomUUID(),name:c.name,type:c.type,text:c.text,owner,counters:{},image_uris:{small:c.image,normal:c.image},recognition:c.recognition||'camera-ocr',scryfallId:c.scryfallId});
   renderCards();ttPublish();toast('Added '+c.name+' to '+owner+'’s Recognised Battlefield');
  }else toast(c.name+' is already listed for '+owner);
  $('feed'+i)?.querySelector('.card-scan-choice-layer')?.remove();delete cardScanChoices[i];
