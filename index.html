@@ -2031,16 +2031,6 @@ function detectCardTitleCrops(video,cv){
  }finally{src.delete();gray.delete();blur.delete();edges.delete();closed.delete();hierarchy.delete();contours.delete();kernel.delete()}
  return crops;
 }
-var cardScanDiagState={};
-function cardScanDiag(i,stage,detail){
- const state=cardScanDiagState[i]||(cardScanDiagState[i]={started:Date.now(),steps:[]});
- state.steps.push({stage,detail:String(detail||''),time:((Date.now()-state.started)/1000).toFixed(1)+'s'});
- if(state.steps.length>35)state.steps.shift();
- const rows=state.steps.map(x=>'<div class="tt-scan-step"><b>'+esc(x.stage)+'</b><small>'+esc(x.detail)+'</small><em>'+x.time+'</em></div>').join('');
- const html='<div class="card-scan-overlay card-scan-debug" id="cardScanOverlay'+i+'" onpointerdown="event.stopPropagation()" onmousedown="event.stopPropagation()" onclick="event.stopPropagation()"><div class="card-scan-copy"><strong>Live card-recognition diagnostics</strong><small>Stage-by-stage trace · '+state.steps.length+' events</small><div class="tt-scan-steps">'+rows+'</div></div></div>';
- setCardScanOverlay(i,html);
- console.debug('Table Tap scan stage',i,stage,detail);
-}
 async function identifyCardCropWithVision(cardCanvas){
  if(!cardCanvas||!cardCanvas.width||!cardCanvas.height)throw new Error('The isolated card crop is unavailable');
  const image=cardCanvas.toDataURL('image/jpeg',.94);
@@ -2078,17 +2068,13 @@ async function resolveVisionCandidatesWithScryfall(candidates,playerIndex){
  return {matches:matches.filter(m=>{const k=m.name.toLowerCase();if(seen.has(k))return false;seen.add(k);return true}).slice(0,2),diagnostics};
 }
 async function scanCardFeed(i,clickPoint){
- if(!clickPoint||!cardScanEnabled[i]||cardScanBusy[i]){hideCardScanProgress(i);return}
+ if(!clickPoint||!cardScanEnabled[i]||cardScanBusy[i])return;
  const video=document.querySelector('#feed'+i+' video.feed-video');
- if(!video||video.readyState<2||!video.videoWidth){hideCardScanProgress(i);toast('Camera feed is not ready yet');return}
- if(cardRecognitionBusyGlobal){hideCardScanProgress(i);toast('Card recognition is busy — please try again shortly');return}
+ if(!video||video.readyState<2||!video.videoWidth){toast('Camera feed is not ready yet');return}
+ if(cardRecognitionBusyGlobal){toast('Card recognition is busy — please try again shortly');return}
  cardScanBusy[i]=true;cardRecognitionBusyGlobal=true;
- cardScanDiag(i,'1 · Click received','Player '+(players[i]?.name||i+1)+' · feed point '+Math.round(clickPoint.x)+', '+Math.round(clickPoint.y)+' · camera '+video.videoWidth+'×'+video.videoHeight);
  try{
-  cardScanDiag(i,'2 · Loading card detector','Loading OpenCV computer-vision engine…');
   const cv=await loadCardCv();
-  const crops=detectCardTitleCrops(video,cv);
-  const detector=crops.detector||{width:video.videoWidth,height:video.videoHeight,scale:1,rawCandidates:0,uniqueCandidates:crops.length};
   const feedElement=document.getElementById('feed'+i);
   const imageBox=ttFeedImageRect(feedElement,i);
   let sourceX=(clickPoint.x-imageBox.left)/Math.max(1,imageBox.width)*video.videoWidth;
@@ -2096,22 +2082,17 @@ async function scanCardFeed(i,clickPoint){
   const insideRenderedImage=sourceX>=0&&sourceX<=video.videoWidth&&sourceY>=0&&sourceY<=video.videoHeight;
   if(players[i]?.feedFlipX)sourceX=video.videoWidth-sourceX;
   if(players[i]?.feedFlipY)sourceY=video.videoHeight-sourceY;
-  const px=sourceX*detector.scale,py=sourceY*detector.scale;
-  cardScanDiag(i,'3 · Locating clicked card','Camera '+video.videoWidth+'×'+video.videoHeight+' · '+crops.length+' frame candidates · click maps to '+Math.round(sourceX)+', '+Math.round(sourceY)+' native pixels · inside image '+insideRenderedImage);
-  let targetCrop=null,localCrop=null;
-  if(insideRenderedImage){
-   cardScanDiag(i,'4 · Isolating selected card','Searching a native-resolution region around the exact click point…');
-   localCrop=detectCardNearClick(video,cv,sourceX,sourceY);
-   if(localCrop){
-    targetCrop=localCrop;
-    cardScanDiag(i,'5 · Card isolated','Click '+(localCrop.clickInside?'is inside':'is near')+' detected card · edge distance '+Math.round(localCrop.clickDistance)+'px · shape fill '+Math.round(localCrop.rectangularity*100)+'%');
-   }else{
-    // A full-frame contour is acceptable only when it actually contains the click.
-    // Never substitute a neighbouring card based on proximity alone.
-    const pointInPolygon=(point,poly)=>{let inside=false;for(let a=0,b=poly.length-1;a<poly.length;b=a++){const pa=poly[a],pb=poly[b];if(((pa.y>point.y)!==(pb.y>point.y))&&(point.x<(pb.x-pa.x)*(point.y-pa.y)/(pb.y-pa.y)+pa.x))inside=!inside}return inside};
-    targetCrop=crops.filter(c=>c.pts?.length===4&&pointInPolygon({x:px,y:py},c.pts)).sort((a,b)=>b.score-a.score)[0]||null;
-    cardScanDiag(i,'5 · Card isolation '+(targetCrop?'fallback':'not found'),targetCrop?'Using the detected card contour containing the click.':'No reliable card boundary at the clicked position. Try clicking nearer the centre of the card.');
-   }
+  let targetCrop=insideRenderedImage?detectCardNearClick(video,cv,sourceX,sourceY):null;
+  let detector={width:video.videoWidth,height:video.videoHeight,scale:1};
+  let crops=[];
+  // Full-frame contour detection is a fallback only; avoid scanning every card
+  // when the clicked-card detector has already isolated the requested card.
+  if(!targetCrop&&insideRenderedImage){
+   crops=detectCardTitleCrops(video,cv);
+   detector=crops.detector||detector;
+   const px=sourceX*detector.scale,py=sourceY*detector.scale;
+   const pointInPolygon=(point,poly)=>{let inside=false;for(let a=0,b=poly.length-1;a<poly.length;b=a++){const pa=poly[a],pb=poly[b];if(((pa.y>point.y)!==(pb.y>point.y))&&(point.x<(pb.x-pa.x)*(point.y-pa.y)/(pb.y-pa.y)+pa.x))inside=!inside}return inside};
+   targetCrop=crops.filter(c=>c.pts?.length===4&&pointInPolygon({x:px,y:py},c.pts)).sort((a,b)=>b.score-a.score)[0]||null;
   }
   showCardDetectionOverlay(i,clickPoint,crops,targetCrop,imageBox,video.videoWidth,video.videoHeight,detector);
   if(!targetCrop){
@@ -2119,31 +2100,23 @@ async function scanCardFeed(i,clickPoint){
    toast('Could not isolate that card — try clicking nearer its centre');
    return;
   }
-  cardScanDiag(i,'6 · AI vision identification','Sending only the isolated card image to AI vision…');
   const vision=await identifyCardCropWithVision(targetCrop.cardCanvas);
-  cardScanDiag(i,'7 · AI vision result',vision.candidates.length?vision.candidates.map(c=>c.name+' ('+c.confidence+'%)').join(' · '):'No sufficiently legible card identified');
   if(!vision.candidates.length){
    setCardScanOverlay(i,'<div class="card-scan-overlay card-scan-debug" id="cardScanOverlay'+i+'"><div class="card-scan-copy"><strong>Card not recognised</strong><small>AI could not confidently read this card. Try again with less glare and the card title clearly visible.</small></div></div>');
    toast('Card not recognised — please try again');
    return;
   }
-  cardScanDiag(i,'8 · Scryfall verification','Checking the AI suggestions against official Scryfall card names…');
   const resolved=await resolveVisionCandidatesWithScryfall(vision.candidates,i);
-  cardScanDiag(i,'9 · Verified candidates',resolved.matches.length+' verified match(es) · '+resolved.matches.map(m=>m.name+' '+Math.round(m.score*100)+'%').join(' · '));
-  const owner=players[i]?.name||'Unknown';
-  const filtered=resolved.matches;
-  if(!filtered.length){
-   setCardScanOverlay(i,'<div class="card-scan-overlay card-scan-debug" id="cardScanOverlay'+i+'"><div class="card-scan-copy"><strong>No new verified card suggestions</strong><small>'+(resolved.matches.length?'The suggested card is already on this player’s recognised battlefield or was dismissed.':'AI suggestions could not be verified against Scryfall. Try again with a clearer view.')+'</small></div></div>');
-   toast(resolved.matches.length?'That card is already listed or was dismissed':'No verified card match — please try again');
+  if(!resolved.matches.length){
+   setCardScanOverlay(i,'<div class="card-scan-overlay card-scan-debug" id="cardScanOverlay'+i+'"><div class="card-scan-copy"><strong>No verified card suggestions</strong><small>AI suggestions could not be verified against Scryfall. Try again with a clearer view.</small></div></div>');
+   toast('No verified card match — please try again');
    return;
   }
-  cardScanChoices[i]=filtered.slice(0,2);
+  cardScanChoices[i]=resolved.matches.slice(0,2);
   showCardScanChoices(i,cardScanChoices[i],clickPoint);
   setCardScanOverlay(i,cardScanOverlayMarkup(i));
-  toast('Choose the correct card for '+owner);
+  toast('Choose the correct card for '+(players[i]?.name||'this player'));
  }catch(e){
-  const errText=(e&&e.stack)||((e&&e.message)||String(e)||'Unknown error');
-  cardScanDiag(i,'ERROR · Card recognition stopped',errText);
   console.error('Table Tap AI card recognition failed:',e);
   toast('Card recognition failed: '+((e&&e.message)||String(e)||'Unknown error'));
  }finally{
@@ -2160,9 +2133,9 @@ function showCardScanProgress(i,point){
 }
 function hideCardScanProgress(i){$('feed'+i)?.querySelector('.card-scan-progress')?.remove()}
 function showCardDetectionOverlay(i,clickPoint,crops,target,imageBox,videoW,videoH,detector){
- const feed=$('feed'+i);if(!feed)return;feed.querySelector('.card-detection-visual')?.remove();
+ const feed=$('feed'+i);if(!feed)return;
  const mapPoint=p=>{let x=(p.x/Math.max(1,detector.scale))/videoW,y=(p.y/Math.max(1,detector.scale))/videoH;if(players[i]?.feedFlipX)x=1-x;if(players[i]?.feedFlipY)y=1-y;return {x:imageBox.left+x*imageBox.width,y:imageBox.top+y*imageBox.height}};
- const shapes=(crops||[]).map(c=>({c,selected:c===target}));if(target&&!shapes.some(x=>x.c===target))shapes.push({c:target,selected:true});
+ const shapes=target?[{c:target,selected:true}]:[];
  const polys=shapes.map(({c,selected})=>{const pts=(c.pts||[]).map(mapPoint);return '<polygon points="'+pts.map(p=>p.x.toFixed(1)+','+p.y.toFixed(1)).join(' ')+'" fill="'+(selected?'#f4ca4c22':'#8ca2c522')+'" stroke="'+(selected?'#ffd45c':'#9aabc0')+'" stroke-width="'+(selected?'3':'1.5')+'" stroke-dasharray="'+(selected?'none':'7 5')+'"/>'}).join('');
  const x=clickPoint.x,y=clickPoint.y;
  const layer=document.createElement('div');layer.className='card-detection-visual';layer.style.cssText='position:absolute;inset:0;z-index:22;pointer-events:none;overflow:hidden';
