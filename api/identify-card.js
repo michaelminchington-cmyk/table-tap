@@ -88,7 +88,10 @@ export default async function handler(req, res) {
         "Content-Type": "application/json"
       },
       body: JSON.stringify({
-        model: "inclusionai/ling-3.0-flash-vl-free",
+        model: "inclusionai/ling-3.0-flash-vl",
+        providerOptions: {
+          gateway: { has: ["free"] }
+        },
         store: false,
         max_output_tokens: 220,
         input: [{
