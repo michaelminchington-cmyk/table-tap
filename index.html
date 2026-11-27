@@ -1903,33 +1903,21 @@ function ttReadCustomLeagueForm(){
 }
 
 let ttAccountModalMode='create';
-const TT_DASHBOARD_AUTH_KEY='tableTapPermanentAccount';
-function ttUpdateDashboardAccountUI(user,options={}){
- const clearSaved=options.clearSaved===true;
- let saved=null;
- try{
-  if(clearSaved)localStorage.removeItem(TT_DASHBOARD_AUTH_KEY);
-  saved=JSON.parse(localStorage.getItem(TT_DASHBOARD_AUTH_KEY)||'null');
- }catch(e){console.warn('Could not read dashboard account display state',e)}
- const confirmedPermanent=!!user&&!user.is_anonymous;
- if(confirmedPermanent){
-  const username=user.user_metadata?.username||user.email?.split("@")[0]||saved?.username||"Player";
-  try{localStorage.setItem(TT_DASHBOARD_AUTH_KEY,JSON.stringify({username}))}catch(e){console.warn('Could not persist dashboard account display state',e)}
-  saved={username};
+// Dashboard account controls are derived only from the current Supabase user.
+// Anonymous guest sessions are not signed-in accounts.
+function ttUpdateDashboardAccountUI(user){
+ const showAccount=!!user&&!user.is_anonymous;
+ const username=showAccount?(user.user_metadata?.username||user.email?.split("@")[0]||"Player"):"";
+ const usernameEl=$("dashboardSignedInUsername");
+ if(usernameEl){usernameEl.textContent=username;usernameEl.classList.toggle("hidden",!showAccount)}
+ const host=$("hostName");
+ if(showAccount&&host&&(!host.value.trim()||host.value==="Player 1"||host.dataset.autoUsername==="true")){
+  host.value=username;host.dataset.autoUsername="true";
  }
- // A missing session during INITIAL_SESSION or a transient refresh is not a logout.
- // Keep the last confirmed account display until the user explicitly signs out.
- const showAccount=confirmedPermanent||(!clearSaved&&!!saved?.username);
- const username=confirmedPermanent?(user.user_metadata?.username||user.email?.split("@")[0]||"Player"):(saved?.username||"Player");
- const usernameEl=$("dashboardSignedInUsername");if(usernameEl){usernameEl.textContent=username;usernameEl.classList.toggle("hidden",!showAccount)}
- const host=$("hostName");if(showAccount&&host&&(!host.value.trim()||host.value==="Player 1"||host.dataset.autoUsername==="true")){host.value=username;host.dataset.autoUsername="true"}
  $('dashboardSignIn')?.classList.toggle('hidden',showAccount);
  $('dashboardCreateAccount')?.classList.toggle('hidden',showAccount);
  $('dashboardAccountSettings')?.classList.toggle('hidden',!showAccount);
  $('dashboardSignOut')?.classList.toggle('hidden',!showAccount);
-}
-function ttRestoreDashboardAccountUI(){
- try{const saved=JSON.parse(localStorage.getItem(TT_DASHBOARD_AUTH_KEY)||'null');if(saved?.username)ttUpdateDashboardAccountUI({user_metadata:{username:saved.username},is_anonymous:false})}catch(e){localStorage.removeItem(TT_DASHBOARD_AUTH_KEY)}
 }
 function ttRefreshLeagueAccount(){
  const title=$('leagueAccountTitle'),status=$('leagueAccountStatus'),upgrade=$('leagueAccountUpgrade'),login=$('leagueAccountLogin'),settings=$('leagueAccountSettings'),msg=$('leagueAccountMessage');
@@ -1991,7 +1979,7 @@ $('dashboardSignOut')?.addEventListener('click',async()=>{
  try{
   await ttEnsureLeagueAuth();
   const {error}=await ttSupabase.auth.signOut();if(error)throw error;
-  ttUpdateDashboardAccountUI(null,{clearSaved:true});
+  ttUpdateDashboardAccountUI(null);
   ttUserId=null;
   await ttConnect();
   await loadLeagues();
@@ -2275,10 +2263,8 @@ async function ttConnect(){
   });
   if(!ttAuthListenerRegistered){
    ttAuthListenerRegistered=true;
-   ttSupabase.auth.onAuthStateChange((event,session)=>{
-    if(session?.user)ttUpdateDashboardAccountUI(session.user);
-    else if(event==='SIGNED_OUT')ttUpdateDashboardAccountUI(null,{clearSaved:true});
-    // INITIAL_SESSION with no session is not a user-requested logout.
+   ttSupabase.auth.onAuthStateChange((_event,session)=>{
+    ttUpdateDashboardAccountUI(session?.user||null);
    });
   }
   try{
@@ -3177,8 +3163,6 @@ function dismissScannedCard(i){delete cardScanQueues[i];delete cardScanCandidate
 
 
 ttHandleLeagueInvite();
-// Show the last confirmed permanent-account state immediately; Supabase then validates or clears it.
-ttRestoreDashboardAccountUI();
 function ttInitialiseDashboardAccount(){ttEnsureLeagueAuth().then(()=>ttRefreshLeagueAccount()).catch(error=>{ttUpdateDashboardAccountUI(null);console.warn('Could not initialise account status:',error)});}
 ttInitialiseDashboardAccount();
 window.addEventListener('pageshow',()=>ttInitialiseDashboardAccount());
