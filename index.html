@@ -2178,7 +2178,6 @@ async function scanCardFeed(i,clickPoint){
    cardScanDiag(i,'8b · Loading OCR fallback','Vision did not produce a verified match · loading the existing OCR engine…');
    const englishWords=await loadCardEnglishWords();
    const worker=await loadCardOcrWorker();
-   const worker=await loadCardOcrWorker();
    for(let ci=0;ci<focusedCrops.length;ci++){
     const item=focusedCrops[ci],reads=[];
     // Use the player's visible camera orientation as the first OCR hypothesis.
