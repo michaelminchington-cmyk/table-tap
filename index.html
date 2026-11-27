@@ -2303,10 +2303,12 @@ async function scanCardFeed(i,clickPoint,manualRegion=null){
    // A player-drawn rectangle is authoritative guidance for isolation.
    // Convert the visible feed rectangle back into source-video coordinates.
    const feedRect=feedElement.getBoundingClientRect();
-   const xA=Math.max(0,Math.min(video.videoWidth,Math.round((manualRegion.left-imageBox.left)/Math.max(1,imageBox.width)*video.videoWidth)));
-   const yA=Math.max(0,Math.min(video.videoHeight,Math.round((manualRegion.top-imageBox.top)/Math.max(1,imageBox.height)*video.videoHeight)));
-   const xB=Math.max(0,Math.min(video.videoWidth,Math.round((manualRegion.left+manualRegion.width-imageBox.left)/Math.max(1,imageBox.width)*video.videoWidth)));
-   const yB=Math.max(0,Math.min(video.videoHeight,Math.round((manualRegion.top+manualRegion.height-imageBox.top)/Math.max(1,imageBox.height)*video.videoHeight)));
+   let xA=Math.max(0,Math.min(video.videoWidth,Math.round((manualRegion.left-imageBox.left)/Math.max(1,imageBox.width)*video.videoWidth)));
+   let yA=Math.max(0,Math.min(video.videoHeight,Math.round((manualRegion.top-imageBox.top)/Math.max(1,imageBox.height)*video.videoHeight)));
+   let xB=Math.max(0,Math.min(video.videoWidth,Math.round((manualRegion.left+manualRegion.width-imageBox.left)/Math.max(1,imageBox.width)*video.videoWidth)));
+   let yB=Math.max(0,Math.min(video.videoHeight,Math.round((manualRegion.top+manualRegion.height-imageBox.top)/Math.max(1,imageBox.height)*video.videoHeight)));
+   if(players[i]?.feedFlipX){xA=video.videoWidth-xA;xB=video.videoWidth-xB}
+   if(players[i]?.feedFlipY){yA=video.videoHeight-yA;yB=video.videoHeight-yB}
    const sx=Math.min(xA,xB),sy=Math.min(yA,yB),sw=Math.abs(xB-xA),sh=Math.abs(yB-yA);
    if(sw>30&&sh>40){
     const raw=document.createElement('canvas');raw.width=sw;raw.height=sh;
