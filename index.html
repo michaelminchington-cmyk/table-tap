@@ -1949,7 +1949,8 @@ function detectCardNearClick(video,cv,px,py){
     // The clicked point must be inside the card, or just a few native pixels
     // outside its edge. Never select a neighbouring card by centre proximity.
     if(!hit&&distance>edgeTolerance)continue;
-    const aspectPenalty=Math.abs(ratio-.715);\n    // Prefer the largest card-shaped contour containing the click. The old\n    // score rewarded compact, high-fill artwork/text boxes, so it often warped\n    // only a small patch of the card instead of the complete card.\n    const score=(hit?1e12:0)+rectArea*(1-aspectPenalty*1.8)+Math.min(1,fill)*rectArea*.08-distance*distance*.15;
+    const aspectPenalty=Math.abs(ratio-.715);
+    // Prefer the largest card-shaped contour containing the click. The old\n    // score rewarded compact, high-fill artwork/text boxes, so it often warped\n    // only a small patch of the card instead of the complete card.\n    const score=(hit?1e12:0)+rectArea*(1-aspectPenalty*1.8)+Math.min(1,fill)*rectArea*.08-distance*distance*.15;
     if(!best||score>best.score)best={localPts,score,fill,rectArea,cx,cy,hit,distance};
    }catch(e){console.debug('Click-centred contour skipped',e)}finally{contour.delete()}
   }
