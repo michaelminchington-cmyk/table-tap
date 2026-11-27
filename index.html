@@ -1641,8 +1641,10 @@ function commanderClass(identity){let ids=(identity||'').toUpperCase();if(ids.le
 let dealSignedTimer=null;
 function showDealModal(){ $('dealModalTitle').textContent='Deal Signed!'; $('dealModal').classList.remove('hidden'); clearTimeout(dealSignedTimer); dealSignedTimer=setTimeout(closeDealModal,1800) }
 function closeDealModal(){clearTimeout(dealSignedTimer);$('dealModal').classList.add('hidden')}
+function localRoomPlayerIndex(){const localIndex=players.findIndex(p=>p&&!p.emptySeat&&p.ownerId&&p.ownerId===ttUserId);return localIndex>=0?localIndex:(players[active]?active:0)}
+let pendingDealProposerIndex=0;
 function openDealProposalModal(){
- const proposer=players[active]?active:0;
+ const proposer=localRoomPlayerIndex();pendingDealProposerIndex=proposer;
  $('proposalParticipants').innerHTML=players.map((p,i)=>'<label class="proposal-participant"><input type="checkbox" class="proposal-signer" value="'+i+'" '+(i===proposer?'checked disabled':'')+'><span>'+esc(p.name)+'</span>'+(i===proposer?'<small>Proposing</small>':'')+'</label>').join('');
  $('proposalDealType').value='non-aggression';
  $('customDealTitle').value='';$('customDealTitleWrap').classList.add('hidden');
@@ -1652,7 +1654,7 @@ function closeDealProposalModal(){$('dealProposalModal').classList.add('hidden')
 function submitDealProposal(){
  const type=$('proposalDealType').value;
  const templates={'non-aggression':{title:'Non-aggression pact',text:'The participating players agree not to attack or target one another for the agreed duration.'},'temporary-alliance':{title:'Temporary alliance',text:'The participating players agree to work together against a common threat for the agreed duration.'},'custom':{title:'Custom deal',text:'The participating players agree to a custom deal for the agreed duration.'}};
- const t=templates[type],authorIndex=players[active]?active:0,ids=Array.from(document.querySelectorAll('.proposal-signer:checked')).map(x=>+x.value);
+ const t=templates[type],authorIndex=pendingDealProposerIndex,ids=Array.from(document.querySelectorAll('.proposal-signer:checked')).map(x=>+x.value);
  if(type==='custom'){const customTitle=$('customDealTitle').value.trim();if(!customTitle){toast('Enter a custom deal title');$('customDealTitle').focus();return}t.title=customTitle;}
  if(!ids.includes(authorIndex))ids.unshift(authorIndex);
  contracts.unshift({id:crypto.randomUUID(),title:t.title,type:type,text:t.text,author:players[authorIndex]?.name||'Player',authorId:players[authorIndex]?.ownerId||null,expiry:'1 round',status:'ACTIVE',signers:ids.map(i=>({name:players[i].name,ownerId:players[i].ownerId||null,signed:i===authorIndex,declined:false}))});
@@ -3253,4 +3255,9 @@ function dismissScannedCard(i){delete cardScanQueues[i];delete cardScanCandidate
 /* Keep the contract hover card directly attached to its trigger so the pointer can enter it. */
 #playerGrid .player-bottom-bar>.player-identity-group>.player-contract-indicator{z-index:100!important}
 #playerGrid .player-bottom-bar>.player-identity-group>.player-contract-indicator .contract-hover-preview{pointer-events:auto;}
+
+/* Contract hover: remove the pointer gap and let the preview escape the player card while hovered. */
+#playerGrid .player:has(.player-contract-indicator:hover),
+#playerGrid .player:has(.player-contract-indicator:focus-within){overflow:visible!important;z-index:200!important}
+#playerGrid .player-bottom-bar>.player-identity-group>.player-contract-indicator .contract-hover-preview{bottom:100%!important;pointer-events:auto!important}
 </style>
