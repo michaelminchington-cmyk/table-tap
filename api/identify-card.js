@@ -49,7 +49,12 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: "Method not allowed" });
   }
 
-  const token = process.env.VERCEL_OIDC_TOKEN || process.env.AI_GATEWAY_API_KEY;
+  // Vercel Functions expose the runtime OIDC token on the incoming request,
+  // not necessarily through process.env. Keep env fallbacks for local/dev use.
+  const requestOidcToken = req.headers?.["x-vercel-oidc-token"];
+  const token = process.env.AI_GATEWAY_API_KEY
+    || process.env.VERCEL_OIDC_TOKEN
+    || (Array.isArray(requestOidcToken) ? requestOidcToken[0] : requestOidcToken);
   if (!token) {
     return res.status(503).json({
       error: "AI Gateway authentication is unavailable in this deployment. Check Vercel OIDC or AI_GATEWAY_API_KEY."
