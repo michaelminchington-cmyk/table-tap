@@ -2263,8 +2263,15 @@ async function ttConnect(){
   });
   if(!ttAuthListenerRegistered){
    ttAuthListenerRegistered=true;
-   ttSupabase.auth.onAuthStateChange((_event,session)=>{
-    ttUpdateDashboardAccountUI(session?.user||null);
+   ttSupabase.auth.onAuthStateChange((event,session)=>{
+    // Supabase can emit INITIAL_SESSION with a null session while persisted auth
+    // is still being restored. Do not let that transient event hide a valid
+    // account after ttConnect() has already confirmed it with getUser().
+    if(session?.user){
+     ttUpdateDashboardAccountUI(session.user);
+    }else if(event==='SIGNED_OUT'){
+     ttUpdateDashboardAccountUI(null);
+    }
    });
   }
   try{
