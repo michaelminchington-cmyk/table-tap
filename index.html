@@ -2271,7 +2271,7 @@ async function ttConnect(){
  ttConnectPromise=(async()=>{
   const supabaseLibrary=await ttLoadSupabaseClient();
   if(!ttSupabase)ttSupabase=supabaseLibrary.createClient(TT_SUPABASE_URL,TT_SUPABASE_KEY,{
-   auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:window.localStorage,storageKey:'table-tap-auth-v1'}
+   auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:window.localStorage}
   });
   if(!ttAuthListenerRegistered){
    ttAuthListenerRegistered=true;
