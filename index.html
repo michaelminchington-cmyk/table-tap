@@ -2217,6 +2217,7 @@ ttRenderCustomLeaguePlayers();
 const TT_SUPABASE_URL='https://qsynaycoohhsgithytnx.supabase.co';
 const TT_SUPABASE_KEY='sb_publishable_LQucZxpTbuyuzZjmjyTxuA_6HL8wLK-';
 let ttSupabase=null,ttRoomId=null,ttChannel=null,ttApplying=false,ttSyncTimer=null,ttUserId=null,ttHeartbeatTimer=null,ttPollingTimer=null,ttLastEventId=0,ttPollingBusy=false,ttIsRoomCreator=false;
+let ttAuthListenerRegistered=false;
 let ttSeatCount=4;
 let ttSupabaseLoader=null;
 async function ttLoadSupabaseClient(){
@@ -2247,6 +2248,13 @@ async function ttLoadSupabaseClient(){
 async function ttConnect(){
  const supabaseLibrary=await ttLoadSupabaseClient();
  if(!ttSupabase)ttSupabase=supabaseLibrary.createClient(TT_SUPABASE_URL,TT_SUPABASE_KEY);
+ if(!ttAuthListenerRegistered){
+  ttAuthListenerRegistered=true;
+  ttSupabase.auth.onAuthStateChange((event,session)=>{
+   // Keep dashboard controls in sync with the persisted Supabase session on refresh and auth changes.
+   ttUpdateDashboardAccountUI(session?.user||null);
+  });
+ }
  try{
   const {data,error}=await ttSupabase.auth.getSession();if(error)throw error;
   if(!data.session){const signed=await ttSupabase.auth.signInAnonymously();if(signed.error)throw signed.error;}
