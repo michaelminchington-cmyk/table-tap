@@ -2260,7 +2260,10 @@ async function ttConnect(){
   if(!data.session){const signed=await ttSupabase.auth.signInAnonymously();if(signed.error)throw signed.error;}
   const {data:userData,error:userError}=await ttSupabase.auth.getUser();if(userError)throw userError;
   if(!userData?.user)throw new Error('Supabase did not return a guest session. Please refresh and try again.');
-  ttUserId=userData.user.id;return ttSupabase;
+  ttUserId=userData.user.id;
+  // Apply the confirmed persisted user directly; do not rely solely on the auth event callback.
+  ttUpdateDashboardAccountUI(userData.user);
+  return ttSupabase;
  }catch(e){ttSupabase=null;ttUserId=null;throw e}
 }
 async function ttTouchRoom(roomId=ttRoomId){
@@ -3146,8 +3149,10 @@ function dismissScannedCard(i){delete cardScanQueues[i];delete cardScanCandidate
 
 
 ttHandleLeagueInvite();
-// Resolve the existing guest or permanent session immediately so the dashboard actions match auth state.
-ttEnsureLeagueAuth().then(()=>ttRefreshLeagueAccount()).catch(error=>console.warn('Could not initialise account status:',error));
+// Resolve the existing session on initial load and when the page is restored from browser cache.
+function ttInitialiseDashboardAccount(){ttEnsureLeagueAuth().then(()=>ttRefreshLeagueAccount()).catch(error=>console.warn('Could not initialise account status:',error));}
+ttInitialiseDashboardAccount();
+window.addEventListener('pageshow',()=>ttInitialiseDashboardAccount());
 </script>
 <style id="live-card-recognition">
 .card-scan-overlay{position:absolute;left:8px;right:8px;bottom:8px;z-index:8;display:flex;align-items:center;gap:8px;padding:7px 9px;background:#091321ed;border:1px solid #526d92;border-radius:9px;color:#eef5ff;font-size:11px;pointer-events:auto;max-height:112px;overflow:hidden}
