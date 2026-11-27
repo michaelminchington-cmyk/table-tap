@@ -88,7 +88,7 @@ export default async function handler(req, res) {
         "Content-Type": "application/json"
       },
       body: JSON.stringify({
-        model: "openai/gpt-5.6-luna",
+        model: "inclusionai/ling-3.0-flash-vl-free",
         store: false,
         max_output_tokens: 220,
         input: [{
@@ -115,7 +115,7 @@ export default async function handler(req, res) {
     const candidates = parseCandidates(outputText);
     return res.status(200).json({
       candidates,
-      model: "openai/gpt-5.6-luna",
+      model: "inclusionai/ling-3.0-flash-vl-free",
       usage: payload.usage || null
     });
   } catch (error) {
