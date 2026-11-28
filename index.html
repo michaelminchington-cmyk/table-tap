@@ -2537,6 +2537,24 @@ function ttBeginJoinFlow(roomCode){ttPendingInviteCode=roomCode.toUpperCase();$(
 function ttShowJoinNameStep(afterSignIn=false){$('joinChoiceActions').classList.add('hidden');$('joinNameStep').classList.remove('hidden');$('joinChoiceIntro').textContent=afterSignIn?'You are signed in. Choose the name other players will see at the table.':'Enter the player name you want displayed during the game.';ttEnsureLeagueAuth().then(async()=>{const {data}=await ttSupabase.auth.getUser();const username=data?.user?.user_metadata?.username||data?.user?.email?.split('@')[0]||'';if(!$('joinDisplayName').value)$('joinDisplayName').value=username;$('joinDisplayName').focus()}).catch(()=>$('joinDisplayName').focus())}
 $('joinChoiceSignIn').onclick=()=>ttOpenAccountModal('signin');$('joinChoiceGuest').onclick=()=>ttShowJoinNameStep(false);$('joinChoiceClose').onclick=()=>{$('joinChoiceModal').classList.add('hidden');ttPendingInviteCode=null};$('joinChoiceModal').addEventListener('click',e=>{if(e.target===$('joinChoiceModal')){$('joinChoiceModal').classList.add('hidden');ttPendingInviteCode=null}});$('joinConfirmName').onclick=async()=>{const name=$('joinDisplayName').value.trim();if(!name){toast('Enter a player name');$('joinDisplayName').focus();return}const room=ttPendingInviteCode;if(!room)return;const button=$('joinConfirmName');button.disabled=true;button.textContent='Joining…';try{await ttJoinRoom(room,name);$('joinChoiceModal').classList.add('hidden');ttPendingInviteCode=null}catch(e){toast('Could not join table: '+(e.message||e))}finally{button.disabled=false;button.textContent='Join table'}};
 const TT_RTC_CONFIG={iceServers:[{urls:'stun:stun.l.google.com:19302'}]};
+function ttRequestPeerVideos(){
+ if(!ttRoomId||ttIsSpectator||!ttUserId)return;
+ const peerIds=players.filter(p=>p&&p.ownerId&&p.ownerId!==ttUserId).map(p=>p.ownerId);
+ peerIds.forEach(id=>{
+  // Create a peer connection immediately so incoming video can be negotiated
+  // even when this player has not enabled their own camera.
+  ttPeer(id);
+  ttSendRtc(id,{type:'hello'});
+  if(String(ttUserId)<String(id))ttMakeOffer(id).catch(e=>console.warn('Initial peer negotiation failed',id,e));
+  [900,2200,4500].forEach(delay=>setTimeout(()=>{
+   if(!ttRoomId||ttIsSpectator||!players.some(p=>p?.ownerId===id))return;
+   ttSendRtc(id,{type:'hello'});
+   if(localStream)ttSendRtc(id,{type:'camera-ready'});
+   if(String(ttUserId)<String(id)&&(!ttPeers[id]?.remoteDescription||ttPeers[id]?.connectionState==='failed'))ttMakeOffer(id).catch(e=>console.warn('Peer negotiation retry failed',id,e));
+  },delay));
+ });
+ if(localStream)ttSendRtc('*',{type:'camera-ready'});
+}
 function ttPlayerForOwner(id){return players.findIndex(p=>p.ownerId===id)}
 function ttSendRtc(to,signal){if(!ttSupabase||!ttRoomId||!ttUserId||ttIsSpectator)return Promise.resolve(false);return ttSupabase.rpc('append_table_tap_event',{target_room:ttRoomId,event_key:crypto.randomUUID(),kind:'rtc.signal',event_payload:{from:ttUserId,to:to,signal:signal}}).then(({error})=>{if(error){console.error('RTC signalling write failed',signal?.type,error);toast('Video signalling failed: '+error.message);return false}return true}).catch(error=>{console.error('RTC signalling request failed',signal?.type,error);toast('Video signalling failed: '+(error.message||error));return false})}
 function toggleFeedFlip(i,axis){const p=players[i];if(!p)return;if(axis==='x')p.feedFlipX=!p.feedFlipX;else if(axis==='y')p.feedFlipY=!p.feedFlipY;p.feedTransformUpdatedAt=Date.now();const video=document.querySelector('#feed'+i+' video.feed-video');if(video){video.style.setProperty('--feed-flip-x',p.feedFlipX?-1:1);video.style.setProperty('--feed-flip-y',p.feedFlipY?-1:1)}const panel=document.querySelector('[data-player="'+i+'"]');if(panel){panel.querySelectorAll('.feed-flip-button').forEach(b=>{const enabled=b.dataset.axis==='x'?!!p.feedFlipX:!!p.feedFlipY;b.classList.toggle('active',enabled);b.setAttribute('aria-pressed',String(enabled))})}ttPublish();toast((axis==='x'?'Horizontal':'Vertical')+' camera flip '+((axis==='x'?p.feedFlipX:p.feedFlipY)?'enabled':'disabled'))}
