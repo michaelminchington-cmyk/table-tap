@@ -1797,7 +1797,18 @@ players.forEach((p,i)=>{p.commanders=[demoCommanders[i].name,''];p.commanderSlot
 renderPlayers();cards=[];renderCards();renderContractOptions();renderContracts();page('room');
 demoCommanders.forEach(async(c,i)=>{try{let d=await scryfallFetch('https://api.scryfall.com/cards/named?exact='+encodeURIComponent(c.name));players[i].commanderSlots[0]={name:d.name,image:d.image_uris?.art_crop||d.image_uris?.normal||d.card_faces?.[0]?.image_uris?.art_crop||'',identity:(d.color_identity||[]).join(''),text:d.oracle_text||'',type:d.type_line||''};updateCommanderIdentity(i);renderPlayers()}catch(e){}});};
 $('joinRoom').onclick=()=>{let c=$('joinCode').value.trim();if(!c){toast('Enter a room code first');return}code=c;$('sidebarTableCode').textContent=code;makePlayers([$('joinName').value||'Guest']);renderContractOptions();renderContracts();page('room');toast('Local preview joined. Multi-device rooms need hosted services.')};
-$('copyCode').onclick=()=>{navigator.clipboard?.writeText(code).then(()=>toast('Room code copied')).catch(()=>toast('Room code: '+code))};
+function ttInviteUrl(roomCode){return window.location.origin+'/?join='+encodeURIComponent(roomCode)}
+async function copySeatInvite(){
+ const roomCode=String(code||$('sidebarTableCode')?.textContent||'').trim();
+ if(!roomCode){toast('No table invite code is available');return}
+ const url=ttInviteUrl(roomCode);
+ try{
+  if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);toast('Invite link copied — send it to your player')}
+  else{const field=document.createElement('textarea');field.value=url;field.style.position='fixed';field.style.opacity='0';document.body.appendChild(field);field.select();const copied=document.execCommand('copy');field.remove();if(!copied)throw new Error('Clipboard access unavailable');toast('Invite link copied — send it to your player')}
+ }catch(error){console.warn('Invite link clipboard failed:',error);toast('Copy failed. Invite link: '+url)}
+}
+$('copyCode').onclick=copySeatInvite;
+
 $('leaveRoom').onclick=async()=>{try{if(ttRoomId&&ttSupabase)await ttSupabase.rpc('leave_table_tap_room',{target_room:ttRoomId})}catch(e){toast('Could not leave table cleanly: '+(e.message||e))}ttStopRoomHeartbeat();localStorage.removeItem('tableTapRoomSession');if(ttChannel){ttSupabase.removeChannel(ttChannel);ttChannel=null}ttRoomId=null;ttIsSpectator=false;ttIsRoomCreator=false;$('endRoom').hidden=true;ttSpectators=[];players=[];page('home')};
 $('endRoom').onclick=async()=>{if(!ttIsRoomCreator||!ttRoomId||!ttSupabase)return;if(!confirm('End this session for everyone? All players and spectators will be returned to the dashboard.'))return;const button=$('endRoom');button.disabled=true;button.textContent='Ending session…';try{const {error}=await ttSupabase.rpc('end_table_tap_room',{target_room:ttRoomId});if(error)throw error;ttHandleRoomClosed({message:'You ended the session'});}catch(e){toast('Could not end session: '+(e.message||e));}finally{button.disabled=false;button.textContent='End current session'}};
 document.addEventListener('keydown',e=>{if(e.code!=='Space'||e.repeat||e.ctrlKey||e.altKey||e.metaKey)return;const t=e.target;if(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))return;if(!document.getElementById('room')?.classList.contains('hidden')){e.preventDefault();advanceTurn()}});
