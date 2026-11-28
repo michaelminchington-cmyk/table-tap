@@ -2489,6 +2489,39 @@ async function ttCreateRoom(roomCode,hostName,seatCount=4,roomName='Untitled tab
  const {error:publishError}=await sb.rpc('append_table_tap_event',{target_room:roomId,event_key:crypto.randomUUID(),kind:'game.snapshot',event_payload:ttSnapshot()});if(publishError)throw publishError;
  renderPlayers();renderTurn();renderContractOptions();renderContracts();page('room');
 }
+function ttGenerateRoomCode(){
+ const bytes=new Uint32Array(1);crypto.getRandomValues(bytes);
+ return 'MT-'+String(bytes[0]%1000000).padStart(6,'0');
+}
+async function ttHandleCreateTable(button){
+ if(button?.disabled)return;
+ const name=($('tableNameInput')?.value||'').trim()||'Untitled table';
+ const host=($('hostName')?.value||'').trim()||'Player 1';
+ const seats=Number($('tablePlayerCount')?.value)||4;
+ if(button){button.disabled=true;button.dataset.originalText=button.textContent;button.textContent='Creating table…'}
+ try{
+  await ttEnsureLeagueAuth();
+  const roomCode=ttGenerateRoomCode();
+  await ttCreateRoom(roomCode,host,seats,name);
+  toast('Table created · Invite code '+roomCode);
+ }catch(error){
+  console.error('Create table failed:',error);
+  toast('Could not create table: '+(error?.message||String(error)));
+ }finally{
+  if(button){button.disabled=false;button.textContent=button.dataset.originalText||'Create table';delete button.dataset.originalText}
+ }
+}
+$('createRoom').addEventListener('click',()=>ttHandleCreateTable($('createRoom')));
+$('emptyCreateTable').addEventListener('click',()=>{
+ page('home');
+ $('tableNameInput').focus();
+ $('tableNameInput').scrollIntoView({behavior:'smooth',block:'center'});
+});
+$('emptyJoinTable').addEventListener('click',()=>{
+ page('home');
+ $('joinCode').focus();
+ $('joinCode').scrollIntoView({behavior:'smooth',block:'center'});
+});
 async function ttJoinRoom(roomCode,displayName){
  setRoomLayout('grid');
  ttIsRoomCreator=false;$('endRoom').hidden=true;const sb=await ttConnect();const joiningName=(displayName||'Guest').trim()||'Guest';
