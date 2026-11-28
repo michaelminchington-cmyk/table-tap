@@ -2081,16 +2081,21 @@ async function ttEnsureLeagueAuth(){await ttConnect();if(!ttSupabase||!ttUserId)
 async function loadLeagues(){
  try{
   await ttEnsureLeagueAuth();ttRefreshLeagueAccount();
-  const {data,error}=await ttSupabase.from('table_tap_leagues').select('id,name,league_type,placement_points,notes,owner_id,created_at,table_tap_league_players(id,display_name,sort_order)').order('created_at',{ascending:false});
+  const {data,error}=await ttSupabase.from('table_tap_leagues').select('id,name,league_type,placement_points,notes,owner_id,created_at,status,ended_at,table_tap_league_players(id,display_name,sort_order)').order('created_at',{ascending:false});
   if(error)throw error;
   ttLeaguesCache=data||[];ttRenderLeagueLists();
  }catch(error){console.warn('Could not load leagues:',error);$('currentLeaguesEmpty').textContent='Could not load leagues. '+(error.message||'Please try again.')}
 }
 function ttRenderLeagueLists(){
- const current=$('currentLeaguesList'),empty=$('currentLeaguesEmpty');if(!current||!empty)return;
- current.innerHTML=ttLeaguesCache.map(league=>'<button type="button" class="panel league-list-card" data-open-league="'+league.id+'"><span><strong>'+ttLeagueEsc(league.name)+'</strong><small>'+((league.table_tap_league_players||[]).length)+' players · '+(league.owner_id===ttUserId?'Creator · full access':'Invited viewer · read only')+'</small></span><span class="league-open-arrow">View →</span></button>').join('');
- empty.classList.toggle('hidden',ttLeaguesCache.length>0);
- current.querySelectorAll('[data-open-league]').forEach(button=>button.addEventListener('click',()=>ttOpenLeague(button.dataset.openLeague)));
+ const current=$('currentLeaguesList'),currentEmpty=$('currentLeaguesEmpty'),past=$('pastLeaguesList'),pastEmpty=$('pastLeaguesEmpty');
+ if(!current||!currentEmpty||!past||!pastEmpty)return;
+ const render=(league,isPast)=>'<button type="button" class="panel league-list-card" data-open-league="'+league.id+'"><span><strong>'+ttLeagueEsc(league.name)+'</strong><small>'+((league.table_tap_league_players||[]).length)+' players · '+(league.owner_id===ttUserId?'Creator · full access':'Invited viewer · read only')+(isPast?' · Ended '+(league.ended_at?new Date(league.ended_at).toLocaleDateString():''):'')+'</small></span><span class="league-open-arrow">View →</span></button>';
+ const activeLeagues=ttLeaguesCache.filter(league=>league.status!=='ended'),pastLeagues=ttLeaguesCache.filter(league=>league.status==='ended');
+ current.innerHTML=activeLeagues.map(league=>render(league,false)).join('');
+ past.innerHTML=pastLeagues.map(league=>render(league,true)).join('');
+ currentEmpty.classList.toggle('hidden',activeLeagues.length>0);
+ pastEmpty.classList.toggle('hidden',pastLeagues.length>0);
+ document.querySelectorAll('[data-open-league]').forEach(button=>button.addEventListener('click',()=>ttOpenLeague(button.dataset.openLeague)));
 }
 
 let ttGameResultDraft=null;
@@ -2192,10 +2197,19 @@ function ttOpenLeague(leagueId){
  const owner=league.owner_id===ttUserId,players=(league.table_tap_league_players||[]).sort((a,b)=>a.sort_order-b.sort_order);
  const points=Array.isArray(league.placement_points)?league.placement_points:[5,4,3,2,1,0];
  $('leagueDetail').classList.remove('hidden');
- $('leagueDetail').innerHTML='<div class="panel league-detail-panel"><div class="top"><div><div class="eyebrow">'+(owner?'League creator':'Invited viewer · read only')+'</div><h2>'+ttLeagueEsc(league.name)+'</h2></div><button type="button" id="closeLeagueDetail">✕ Close</button></div><div class="league-detail-grid"><div><h3>Players</h3><ol class="league-viewer-player-list">'+players.map(p=>'<li>'+ttLeagueEsc(p.display_name)+'</li>').join('')+'</ol></div><div><h3>Points per placement</h3><div class="league-viewer-points">'+points.map((v,i)=>'<div><span>'+(i+1)+(i===0?'st':i===1?'nd':i===2?'rd':'th')+'</span><strong>'+ttLeagueEsc(v)+'</strong></div>').join('')+'</div></div></div>'+(league.notes?'<div class="section"><h3>Additional notes</h3><p class="muted">'+ttLeagueEsc(league.notes)+'</p></div>':'')+(owner?'<div class="league-owner-actions"><button type="button" class="primary" id="editLeagueDetails">Edit league</button><button type="button" class="league-add-game-glow" id="openAddLeagueGame">＋ Add Game Result</button><button type="button" id="createLeagueInvite">Invite players to view this league</button></div><div id="leagueInviteResult" class="section hidden"></div>':'<div class="section note">You have view-only access. Only the league creator can edit this league or its settings.</div>')+'<div id="leagueResultsArea" class="section"></div></div>';
+ const ended=league.status==='ended';
+ $('leagueDetail').innerHTML='<div class="panel league-detail-panel"><div class="top"><div><div class="eyebrow">'+(ended?'Past league':owner?'League creator':'Invited viewer · read only')+'</div><h2>'+ttLeagueEsc(league.name)+'</h2>'+(ended?'<div class="muted small">Ended '+(league.ended_at?new Date(league.ended_at).toLocaleString():'')+'</div>':'')+'</div><button type="button" id="closeLeagueDetail">✕ Close</button></div><div class="league-detail-grid"><div><h3>Players</h3><ol class="league-viewer-player-list">'+players.map(p=>'<li>'+ttLeagueEsc(p.display_name)+'</li>').join('')+'</ol></div><div><h3>Points per placement</h3><div class="league-viewer-points">'+points.map((v,i)=>'<div><span>'+(i+1)+(i===0?'st':i===1?'nd':i===2?'rd':'th')+'</span><strong>'+ttLeagueEsc(v)+'</strong></div>').join('')+'</div></div></div>'+(league.notes?'<div class="section"><h3>Additional notes</h3><p class="muted">'+ttLeagueEsc(league.notes)+'</p></div>':'')+(owner&&!ended?'<div class="league-owner-actions"><button type="button" class="primary" id="editLeagueDetails">Edit league</button><button type="button" class="league-add-game-glow" id="openAddLeagueGame">＋ Add Game Result</button><button type="button" id="createLeagueInvite">Invite players to view this league</button><button type="button" class="danger" id="endLeague">End league</button></div><div id="leagueInviteResult" class="section hidden"></div>':ended?'<div class="section note">This league has ended. Results and game history are available below.</div>':'<div class="section note">You have view-only access. Only the league creator can edit this league or its settings.</div>')+'<div id="leagueResultsArea" class="section"></div></div>';
  $('closeLeagueDetail').onclick=()=>{$('leagueDetail').classList.add('hidden');$('leagueDetail').innerHTML=''};
- if(owner){
+ if(owner&&!ended){
   $('editLeagueDetails').onclick=()=>ttEditLeague(league);
+  $('endLeague').onclick=async()=>{
+   if(!confirm('End "'+league.name+'"? It will move to Past Leagues and can no longer accept new game results or edits.'))return;
+   const button=$('endLeague');button.disabled=true;button.textContent='Ending…';
+   try{
+    const {error}=await ttSupabase.rpc('end_table_tap_league',{p_league_id:league.id});if(error)throw error;
+    await loadLeagues();ttOpenLeague(league.id);toast('League ended and moved to Past Leagues');
+   }catch(error){toast(error.message||'Could not end league');button.disabled=false;button.textContent='End league'}
+  };
   $('openAddLeagueGame').onclick=()=>ttOpenLeagueGameForm(league,players,points);
   $('createLeagueInvite').onclick=async()=>{const button=$('createLeagueInvite');button.disabled=true;button.textContent='Generating…';try{const {data,error}=await ttSupabase.rpc('create_table_tap_league_invite',{p_league_id:league.id});if(error)throw error;const url=new URL(window.location.href);url.searchParams.set('leagueInvite',data);const link=url.toString();$('leagueInviteResult').classList.remove('hidden');$('leagueInviteResult').innerHTML='<h3>League invite link</h3><p class="muted small">Anyone with this link can join as a viewer. They cannot edit the league.</p><div class="league-invite-link-row"><input class="field" id="leagueInviteUrl" readonly value="'+ttLeagueEsc(link)+'"><button type="button" class="primary" id="copyLeagueInvite">Copy link</button></div>';$('copyLeagueInvite').onclick=async()=>{try{await navigator.clipboard.writeText(link);toast('Invite link copied')}catch(e){$('leagueInviteUrl').select();document.execCommand('copy');toast('Invite link copied')}};}catch(error){toast(error.message||'Could not create invite link')}finally{button.disabled=false;button.textContent='Invite players to view this league'}};
  }
