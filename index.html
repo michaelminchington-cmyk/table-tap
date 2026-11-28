@@ -2237,6 +2237,14 @@ function ttEditLeague(league){
  $('customLeagueInvite').classList.add('hidden');$('leagueDetail').classList.add('hidden');
  $('leagueHome').classList.add('hidden');$('leagueChoices').classList.add('hidden');$('leagueSetup').classList.remove('hidden');$('leagueSetupTitle').textContent='Edit Custom League';$('customLeague').classList.remove('hidden');$('presetLeague').classList.add('hidden');
 }
+function ttHandleTableInvite(){
+ const params=new URLSearchParams(window.location.search),roomCode=params.get('join');
+ if(!roomCode)return;
+ params.delete('join');
+ const cleaned=window.location.pathname+(params.toString()?'?'+params.toString():'')+window.location.hash;
+ window.history.replaceState({},'',cleaned);
+ ttBeginJoinFlow(roomCode);
+}
 async function ttHandleLeagueInvite(){
  const params=new URLSearchParams(window.location.search),token=params.get('leagueInvite');if(!token)return;
  try{await ttEnsureLeagueAuth();const {data,error}=await ttSupabase.rpc('join_table_tap_league',{p_invite_token:token});if(error)throw error;
@@ -3240,6 +3248,7 @@ function dismissScannedCard(i){delete cardScanQueues[i];delete cardScanCandidate
 
 
 ttHandleLeagueInvite();
+ttHandleTableInvite();
 ttRestoreDashboardAccountUI();
 function ttInitialiseDashboardAccount(){ttEnsureLeagueAuth().then(()=>ttRefreshLeagueAccount()).catch(error=>{console.warn('Could not initialise account status:',error)});}
 ttInitialiseDashboardAccount();
