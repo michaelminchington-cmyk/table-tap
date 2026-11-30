@@ -669,3 +669,9 @@
 .deal-signed-banner .deal-modal-card{width:auto;max-width:90%;padding:13px 20px;text-align:center;border-color:#f2cc71;background:rgba(18,29,44,.96);box-shadow:0 8px 30px #000b}
 .deal-signed-banner .deal-modal-card h2{margin:0;color:#ffdc82;font-size:clamp(16px,2vw,23px);white-space:nowrap}
 @keyframes dealSignedPop{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:scale(1)}}
+
+/* 5-player table: keep the first four panels the same size as a 4-player table (they fill the screen);
+   the 5th panel sits on a third row and is reached by scrolling down. */
+@media(min-width:561px){
+#playerGrid.players.online-room.grid-view.seats-5{height:auto!important;min-height:0!important;max-height:none!important;grid-template-rows:repeat(3,max(265px,calc((100vh - 122px) / 2)))!important;grid-auto-rows:max(265px,calc((100vh - 122px) / 2))!important}
+}
