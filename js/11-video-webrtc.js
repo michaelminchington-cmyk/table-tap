@@ -6,6 +6,19 @@
 /* ===== end of file header; everything below is the original code, unchanged ===== */
 
 const TT_RTC_CONFIG={iceServers:[{urls:'stun:stun.l.google.com:19302'}]};
+/* Video quality: always full HD (1080p). Each player shares about 9 Mbps of upload between the other players
+   (4 players = 3 others = 3 Mbps each, 2 players = 4 Mbps). These are caps; the browser still adapts down on slow connections. */
+function ttVideoTargets(){const peers=Math.max(1,Object.keys(ttPeers).length);return {kbps:Math.round(Math.min(4000,Math.max(1500,9000/peers)))}}
+async function ttTuneSenders(){
+ const {kbps}=ttVideoTargets();
+ for(const pc of Object.values(ttPeers)){
+  for(const sender of pc.getSenders()){
+   if(!sender.track||sender.track.kind!=='video')continue;
+   try{const p=sender.getParameters();if(!p.encodings||!p.encodings.length)p.encodings=[{}];p.encodings[0].maxBitrate=kbps*1000;p.encodings[0].scaleResolutionDownBy=1;p.encodings[0].maxFramerate=30;p.degradationPreference='maintain-resolution';await sender.setParameters(p)}
+   catch(e){console.warn('Could not tune video quality:',e&&e.message||e)}
+  }
+ }
+}
 function ttRequestPeerVideos(){
  if(!ttRoomId||ttIsSpectator||!ttUserId)return;
  const peerIds=players.filter(p=>p&&p.ownerId&&p.ownerId!==ttUserId).map(p=>p.ownerId);
@@ -23,6 +36,7 @@ function ttRequestPeerVideos(){
   },delay));
  });
  if(localStream)ttSendRtc('*',{type:'camera-ready'});
+ setTimeout(ttTuneSenders,1500);
 }
 function ttPlayerForOwner(id){return players.findIndex(p=>p.ownerId===id)}
 function ttSendRtc(to,signal){if(!ttSupabase||!ttRoomId||!ttUserId||ttIsSpectator)return Promise.resolve(false);return ttSupabase.rpc('append_table_tap_event',{target_room:ttRoomId,event_key:crypto.randomUUID(),kind:'rtc.signal',event_payload:{from:ttUserId,to:to,signal:signal}}).then(({error})=>{if(error){console.error('RTC signalling write failed',signal?.type,error);toast('Video signalling failed: '+error.message);return false}return true}).catch(error=>{console.error('RTC signalling request failed',signal?.type,error);toast('Video signalling failed: '+(error.message||error));return false})}
@@ -32,7 +46,7 @@ function ttAttachMedia(){players.forEach((p,i)=>{const feed=document.getElementB
 window.addEventListener('resize',()=>players.forEach((p,i)=>ttPositionFeedTokens(i)));
 async function ttAddLocalTracks(pc){if(!localStream)return;for(const track of localStream.getTracks()){if(pc.getSenders().some(sender=>sender.track===track))continue;const transceiver=pc.getTransceivers().find(t=>t.receiver.track.kind===track.kind&&!t.sender.track);if(transceiver){await transceiver.sender.replaceTrack(track);if(transceiver.direction==='recvonly'||transceiver.direction==='inactive')transceiver.direction='sendrecv'}else if(pc._ttOfferer||pc.remoteDescription){pc.addTrack(track,localStream)}}}
 const ttSignalChains={};function ttQueueSignal(id,fn){const prev=ttSignalChains[id]||Promise.resolve();const next=prev.catch(()=>{}).then(fn);ttSignalChains[id]=next;return next}
-function ttPeer(id){if(ttPeers[id])return ttPeers[id];const pc=new RTCPeerConnection(TT_RTC_CONFIG);ttPeers[id]=pc;ttPendingIce[id]=[];pc._ttOfferer=String(ttUserId)<String(id);if(pc._ttOfferer){pc.addTransceiver('video',{direction:'sendrecv'});pc.addTransceiver('audio',{direction:'sendrecv'})}ttAddLocalTracks(pc);pc.onicecandidate=e=>{if(e.candidate)ttSendRtc(id,{type:'ice',candidate:e.candidate})};pc.ontrack=e=>{const t=e.track;const attach=()=>{if(ttPeers[id]!==pc)return;let st=ttRemoteStreams[id];if(e.streams&&e.streams[0])st=e.streams[0];else{st=st||new MediaStream();if(!st.getTracks().includes(t))st.addTrack(t)}ttRemoteStreams[id]=st;if(ttPlayerForOwner(id)>=0){renderPlayers();ttAttachMedia()}};if(t.muted)t.addEventListener('unmute',attach,{once:true});else attach()};pc.onconnectionstatechange=()=>{const state=pc.connectionState;if(state==='connected'){clearTimeout(ttPeerRetryTimers[id]);delete ttPeerRetryTimers[id]}else if(state==='disconnected'){clearTimeout(ttPeerRetryTimers[id]);ttPeerRetryTimers[id]=setTimeout(()=>{if(ttPeers[id]===pc&&pc.connectionState==='disconnected')ttRestartPeer(id)},5000)}else if(state==='failed'){ttRestartPeer(id)}else if(state==='closed'){delete ttPeers[id];delete ttRemoteStreams[id]}};return pc}
+function ttPeer(id){if(ttPeers[id])return ttPeers[id];const pc=new RTCPeerConnection(TT_RTC_CONFIG);ttPeers[id]=pc;ttPendingIce[id]=[];pc._ttOfferer=String(ttUserId)<String(id);if(pc._ttOfferer){pc.addTransceiver('video',{direction:'sendrecv'});pc.addTransceiver('audio',{direction:'sendrecv'})}ttAddLocalTracks(pc);pc.onicecandidate=e=>{if(e.candidate)ttSendRtc(id,{type:'ice',candidate:e.candidate})};pc.ontrack=e=>{const t=e.track;const attach=()=>{if(ttPeers[id]!==pc)return;let st=ttRemoteStreams[id];if(e.streams&&e.streams[0])st=e.streams[0];else{st=st||new MediaStream();if(!st.getTracks().includes(t))st.addTrack(t)}ttRemoteStreams[id]=st;if(ttPlayerForOwner(id)>=0){renderPlayers();ttAttachMedia()}};if(t.muted)t.addEventListener('unmute',attach,{once:true});else attach()};pc.onconnectionstatechange=()=>{const state=pc.connectionState;if(state==='connected'){clearTimeout(ttPeerRetryTimers[id]);delete ttPeerRetryTimers[id];ttTuneSenders()}else if(state==='disconnected'){clearTimeout(ttPeerRetryTimers[id]);ttPeerRetryTimers[id]=setTimeout(()=>{if(ttPeers[id]===pc&&pc.connectionState==='disconnected')ttRestartPeer(id)},5000)}else if(state==='failed'){ttRestartPeer(id)}else if(state==='closed'){delete ttPeers[id];delete ttRemoteStreams[id]}};return pc}
 function ttRestartPeer(id){clearTimeout(ttPeerRetryTimers[id]);delete ttPeerRetryTimers[id];const old=ttPeers[id];if(old){old.onconnectionstatechange=null;try{old.close()}catch(e){}}delete ttPeers[id];delete ttRemoteStreams[id];delete ttPendingIce[id];if(ttPlayerForOwner(id)>=0)renderPlayers();if(String(ttUserId)<String(id))ttMakeOffer(id).catch(e=>console.warn('Camera reconnect failed',e));else ttSendRtc(id,{type:'camera-ready'})}
 function ttMakeOffer(id){return ttQueueSignal(id,()=>ttMakeOfferNow(id))}
 async function ttMakeOfferNow(id){const pc=ttPeer(id);await ttAddLocalTracks(pc);if(pc.signalingState!=='stable'){console.info('Skipping duplicate video offer',id,pc.signalingState);return}try{const offer=await pc.createOffer();await pc.setLocalDescription(offer);const sent=await ttSendRtc(id,{type:'offer',description:pc.localDescription});if(!sent)console.warn('Video offer could not be sent to',id)}catch(error){console.error('Video offer creation failed for',id,error);toast('Could not start video with another player: '+(error.message||error));throw error}}
