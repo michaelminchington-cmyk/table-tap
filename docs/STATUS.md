@@ -11,3 +11,4 @@ Newest first. Each entry: date, branch, commit ID, what changed, what was verifi
 30 Nov 2026: index.html split into css/base.css, css/patches.css and js/01–js/13 (see docs/CODE_MAP.md); no behaviour change. Fixed: passing the turn now syncs the gold turn indicator to all players. Spacebar passing for any seated player left as is, by decision.
 Video quality raised to 1080p capture with per-peer bitrate caps (4 players = 3 Mbps each).
 Fixed: open card searches and typing are no longer interrupted when another player acts (js/13-startup.js).
+5-player table layout: first four panels fill the screen, fifth panel reached by scrolling (css/patches.css).
