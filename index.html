@@ -3254,6 +3254,37 @@ function ttInitialiseDashboardAccount(){ttEnsureLeagueAuth().then(()=>ttRefreshL
 ttInitialiseDashboardAccount();
 window.addEventListener('pageshow',()=>ttInitialiseDashboardAccount());
 </script>
+<script id="table-invite-load-fallback">
+/* Retry table-invite handling after the main app script has finished loading.
+   This is deliberately isolated so an earlier runtime error in the app's
+   initialisation cannot silently prevent the invite URL from being processed. */
+(function(){
+ let handling=false;
+ function processTableInvite(){
+  const params=new URLSearchParams(window.location.search);
+  if(!params.get('join')||handling)return;
+  if(typeof window.ttHandleTableInvite!=='function'){
+   console.warn('Table invite is present, but the invite handler is not available yet.');
+   return;
+  }
+  handling=true;
+  try{
+   window.ttHandleTableInvite();
+   if(new URLSearchParams(window.location.search).has('join'))handling=false;
+  }catch(error){
+   handling=false;
+   console.error('Could not process table invite after page load:',error);
+  }
+ }
+ if(document.readyState==='loading'){
+  document.addEventListener('DOMContentLoaded',processTableInvite,{once:true});
+ }else{
+  processTableInvite();
+ }
+ window.addEventListener('load',processTableInvite,{once:true});
+ window.addEventListener('pageshow',processTableInvite);
+})();
+</script>
 <style id="live-card-recognition">
 .card-scan-overlay{position:absolute;left:8px;right:8px;bottom:8px;z-index:8;display:flex;align-items:center;gap:8px;padding:7px 9px;background:#091321ed;border:1px solid #526d92;border-radius:9px;color:#eef5ff;font-size:11px;pointer-events:auto;max-height:112px;overflow:hidden}
 .card-scan-overlay.hidden{display:none!important}.card-scan-overlay img{width:42px;height:59px;object-fit:cover;border-radius:4px;flex:0 0 auto}.card-scan-copy{min-width:0;flex:1}.card-scan-copy strong{display:block;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.card-scan-copy small{display:block;color:#b8c8dc;margin-top:3px}.card-scan-actions{display:flex;gap:4px;flex-wrap:wrap}.card-scan-actions button{font-size:10px!important;padding:4px 7px!important;min-height:24px!important}
