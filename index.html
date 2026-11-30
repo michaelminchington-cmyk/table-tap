@@ -2635,6 +2635,10 @@ async function ttHandleRtc(payload){if(!payload||(payload.to!==ttUserId&&payload
  const polite=String(ttUserId)>String(id);
  if(offerCollision&&!polite){console.warn('Ignoring colliding video offer from',id,pc.signalingState);return}
  if(offerCollision&&polite){
+  if(!['have-local-offer','have-local-pranswer'].includes(pc.signalingState)){
+   console.warn('Deferring colliding video offer until peer is stable',id,pc.signalingState);
+   return;
+  }
   console.warn('Rolling back colliding local video offer for',id,pc.signalingState);
   await pc.setLocalDescription({type:'rollback'});
  }
