@@ -1430,10 +1430,7 @@ textarea.field{resize:vertical}.player.commander-white{border:4px solid #fff0bd}
 .feed-token.image-counter-token .token-symbol{display:block;width:100%;height:100%;line-height:0}
 .feed-token .battlefield-counter-art{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
 </style>
-<style id="dynamic-plus-minus-counter-values">.counter-art-wrap{position:relative;display:block;width:100%;height:100%}.counter-art-wrap .battlefield-counter-art{position:absolute;inset:0}.counter-value{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:0;background:transparent;color:#000;font-size:12px;font-weight:950;line-height:1.1;white-space:nowrap;text-shadow:none}.feed-token .counter-value{font-size:12px}</style><style id="tt-scan-diagnostics-style">
-.card-scan-overlay.card-scan-debug{max-height:46%;overflow:auto;overscroll-behavior:contain;z-index:28}
-.card-scan-overlay.card-scan-debug .card-scan-copy{max-height:none}
-</style><style id="tt-remove-player-blue-strip">
+<style id="dynamic-plus-minus-counter-values">.counter-art-wrap{position:relative;display:block;width:100%;height:100%}.counter-art-wrap .battlefield-counter-art{position:absolute;inset:0}.counter-value{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:0;background:transparent;color:#000;font-size:12px;font-weight:950;line-height:1.1;white-space:nowrap;text-shadow:none}.feed-token .counter-value{font-size:12px}</style><style id="tt-remove-player-blue-strip">
 #playerGrid.players.online-room .player-bottom-bar,
 #playerGrid.players.online-room .player-bottom-right,
 #playerGrid.players.online-room .player-life-actions,
@@ -1698,7 +1695,7 @@ textarea.field{resize:vertical}.player.commander-white{border:4px solid #fff0bd}
 <script>
 /* Shared camera zoom state must exist before room creation can render player panels. */
 var feedZoomLevels={};
-const $=id=>document.getElementById(id);var cardScanEnabled={},cardScanCandidates={},cardScanTimers={},cardScanLastSeen={},cardScanBusy={};var cardRecognitionBusyGlobal=false;let code='MT-4821',tableName='Your table',players=[],active=0,phase='Main phase',history=[],layout='grid',localStream=null;
+const $=id=>document.getElementById(id);let code='MT-4821',tableName='Your table',players=[],active=0,phase='Main phase',history=[],layout='grid',localStream=null;
 let bigPicturePlayerIndex=null;
 let ttPeers={},ttRemoteStreams={},ttPendingIce={},ttHelloSeen=new Set(),ttPeerRetryTimers={},ttMicEnabled=false,ttSpectators=[],ttIsSpectator=false,ttOpenSeatAvailable=false;
 window.ttOfferInFlight=Object.create(null);
@@ -1707,7 +1704,7 @@ function toast(t){$('toast').textContent=t;$('toast').classList.remove('hidden')
 function page(p){document.querySelectorAll('.page').forEach(x=>x.classList.add('hidden'));$(p).classList.remove('hidden');document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===p));$('tableNameNav')?.classList.toggle('hidden',!ttRoomId);$('tableNameNav')?.classList.toggle('active',p==='room'&&!!ttRoomId);$('tableSidebar')?.classList.toggle('hidden',!(p==='room'&&!!ttRoomId));if(p==='room'){const hasTable=!!ttRoomId;$('liveTableEmpty').classList.toggle('hidden',hasTable);$('liveTableContent').classList.toggle('hidden',!hasTable)}if(p==='tournament')loadLeagues()}
 document.querySelectorAll('.nav button').forEach(b=>b.onclick=()=>page(b.dataset.page));
 function makePlayers(names){players=names.map((name,i)=>({id:crypto.randomUUID(),name,life:40,commander:{},poison:0,feedTokens:[],feed:i===0?'local':'remote'}));active=0;renderPlayers();renderTurn()}
-function playLifeAnimation(playerId,delta,showDelta=false){let index=players.findIndex(p=>p.id===playerId);if(index<0)return;let frame=document.querySelector('.player[data-player="'+index+'"]');if(!frame)return;let cls=delta<0?'damage-hit':'damage-heal';frame.classList.remove('damage-hit','damage-heal');void frame.offsetWidth;frame.classList.add(cls);setTimeout(()=>frame.classList.remove(cls),520);if(showDelta&&delta!==0){const rect=frame.getBoundingClientRect();let indicator=document.createElement('div');indicator.className='life-change-float '+(delta>0?'gain':'loss');indicator.textContent=(delta>0?'+':'')+delta;indicator.setAttribute('aria-label',(delta>0?'Gained ':'Lost ')+Math.abs(delta)+' life');indicator.style.position='fixed';indicator.style.left=(rect.left+rect.width/2)+'px';indicator.style.top=(rect.top+rect.height/2)+'px';indicator.style.zIndex='99999';document.body.appendChild(indicator);indicator.addEventListener('animationend',()=>indicator.remove(),{once:true});setTimeout(()=>indicator.remove(),3100)}}function dealPromptMarkup(playerIndex){const p=players[playerIndex];if(!p||p.emptySeat)return '';return contracts.filter(c=>c.status==='ACTIVE'&&c.signers?.some(x=>x.name===p.name)).map(c=>{const signer=c.signers.find(x=>x.name===p.name);const canRespond=!!signer&&!signer.signed&&!signer.declined&&(!signer.ownerId||signer.ownerId===ttUserId);return '<div class="deal-panel-prompt"><div class="deal-panel-prompt-title">📜 Deal proposal</div><strong>'+esc(c.title)+'</strong><div class="deal-panel-prompt-people">'+esc(c.signers.map(x=>x.name).join(', '))+'</div>'+(canRespond?'<div class="deal-panel-prompt-actions"><button class="deal-agree" onclick="signContract('+contracts.indexOf(c)+','+c.signers.indexOf(signer)+')">Agree</button><button class="deal-deny" onclick="declineContract('+contracts.indexOf(c)+','+c.signers.indexOf(signer)+')">Deny</button></div>':(signer?.signed?'<small>Agreed</small>':signer?.declined?'<small>Denied</small>':'<small>Awaiting participant responses</small>'))+'</div>'}).join('')}function renderPlayers(){let el=$('playerGrid');const seatTotal=ttSeatCount||4;const retainedVideos=new Map();el.querySelectorAll('.player[data-owner]').forEach(frame=>{const v=frame.querySelector('video.feed-video');if(v&&frame.dataset.owner)retainedVideos.set(frame.dataset.owner,v)});el.className='players '+(ttRoomId?'online-room ':'')+'seats-'+seatTotal+' '+(layout==='big-picture'?'big-picture':'grid-view');el.style.setProperty('--seat-count',seatTotal);el.innerHTML=Array.from({length:seatTotal},(_,i)=>players[i]||{emptySeat:true}).map((p,i)=>{if(p.emptySeat)return `<div class="player empty-seat" data-seat="${i}"><div class="playerhead"><div class="player-name-area"><strong>Player ${i+1}</strong></div><span class="pill">OPEN SEAT</span></div><div class="feed empty-seat-feed"><div class="empty-seat-content"><div class="empty-seat-icon">＋</div><h3>Open seat</h3><p>Invite someone to join your table</p><button class="primary" onclick="copySeatInvite()">Copy invite link</button></div></div><div class="empty-seat-footer"></div></div>`;p.commanders=p.commanders||[p.commander?.name||'', ''];let main=p.commander||{};let identity=[...new Set([...(p.commanderIdentity||''),...(p.commanderSlots||[]).filter(Boolean).flatMap(c=>(c.identity||'')),...(Array.isArray(p.commander?.identity)?p.commander.identity:(p.commander?.identity||''))].join('').toUpperCase().split(''))].filter(c=>'WUBRG'.includes(c)).join('');let colourMap={W:'#f4edda',U:'#38a5ff',B:'#b18bd8',R:'#ff4b4b',G:'#38df76'};let gradientColours=[...identity].map(c=>colourMap[c]).filter(Boolean);let gradientStops=gradientColours.map((c,n)=>`${c} ${Math.round(n*100/gradientColours.length)}%,${c} ${Math.round((n+1)*100/gradientColours.length)}%`).join(',');let borderStyle=gradientColours.length>1?`--commander-gradient:linear-gradient(135deg,${gradientStops})`:'';let art=main.image||main.image_uris?.art_crop||main.image_uris?.normal||'';return `<div class="player ${commanderClass(identity)} ${i===active?'active-turn':''} ${p.life<=0?'defeated':''}" data-player="${i}" data-owner="${esc(p.ownerId||'')}" style="${borderStyle}"><div class="player-art-backdrop" style="${art?`background-image:url('${art}')`:''}"></div><div class="feed" id="feed${i}" onclick="requestCardScan(event,${i})" ondragover="event.preventDefault()" ondrop="dropFeedToken(event,${i})" onpointerdown="feedPointerDown(event,${i})" onmousemove="magnifierMove(event,${i})" onmouseleave="magnifierHide(${i})"><div class="feed-rolls">${(p.rollResults||[]).map(r=>`<div class="feed-roll-result ${esc(r.shape)}">${r.shape==='coin'?'<img class="roll-result-art" src="'+(r.text==='H'?'/assets/heads-coin.webp':'/assets/tails-coin.webp')+'" alt="'+(r.text==='H'?'Heads':'Tails')+'">':r.shape==='d6'?'<img class="roll-result-art" src="/assets/six-sided-die.webp" alt="Six-sided die"><span class="roll-result-value">'+esc(r.text)+'</span>':'<img class="roll-result-art" src="/assets/twenty-sided-die.webp" alt="Twenty-sided die"><span class="roll-result-value">'+esc(r.text)+'</span>'}</div>`).join('')}</div>${((p.ownerId===ttUserId&&localStream)||ttRemoteStreams[p.ownerId])?'<video class="feed-video" autoplay muted playsinline></video>':`<div class="placeholder">▣<br><br>${p.feed==='local'?'Camera not enabled':'Waiting for player video'}<br><span class="small">Camera feed</span></div>`}<canvas class="magnifier-lens" id="magnifier${i}" width="840" height="840"></canvas>${cardScanOverlayMarkup(i)}<div class="feed-tokens">${(p.feedTokens||[]).map((t,j)=>`<span class="feed-token ${t.selected?'selected':''} ${t.adjusting?'controls-visible':''}" data-token-index="${j}" data-name="${esc(t.customNumber?'Custom':t.name)}" onmouseleave="this.classList.remove('controls-visible')" onpointerdown="feedPointerDown(event,${i})" style="left:-999px;top:-999px" title="Drag to reposition; drag off the battlefield to remove"><span class="token-symbol" onclick="event.stopPropagation();editNumberToken(${i},${j})">${counterImageMarkup(t.customNumber?'Number':t.name,t.count,!!t.customNumber)}</span><div class="counter-value-bar"><button class="token-adjust token-remove" title="Remove one" onclick="event.stopPropagation();adjustFeedToken(${i},${j},-1)">−</button><strong class="counter-value">${t.count}</strong><button class="token-adjust token-add" title="Add one" onclick="event.stopPropagation();adjustFeedToken(${i},${j},1)">+</button></div></span>`).join('')}</div>${dealPromptMarkup(i)}</div><div class="player-bottom-bar"><div class="player-identity-group"><strong class="player-display-name">${esc(p.name)}</strong><div class="commander-inputs">${p.commanders.map((n,j)=>`<input class="commander-name-field" list="commanderSuggestions${i}_${j}" value="${esc(n)}" placeholder="Commander ${j+1}" autocomplete="off" title="Type a commander name and choose a suggestion" oninput="suggestCommander(this,${i},${j})" onkeydown="if(event.key==='Enter'){event.preventDefault();setCommander(${i},${j},this.value)}" onblur="setCommander(${i},${j},this.value)" onmouseenter="showCommanderSlot(${i},${j},event)" onmouseleave="hidePreview()"><datalist id="commanderSuggestions${i}_${j}"></datalist>`).join('')}</div></div><div class="player-bottom-right"><div class="player-life-actions"><div class="playerhead"><button class="lifebtn" onclick="changeLife(${i},-1)">−</button><div class="life editable-life" role="button" tabindex="0" title="Click to edit life total" onclick="editLife(${i},this)">${p.life}</div><button class="lifebtn" onclick="changeLife(${i},1)">＋</button></div></div>${i===active?`<button class="primary player-pass-turn" onclick="advanceTurn()">Pass turn →</button>`:'' }<div class="actions player-panel-tools" style="margin-top:0"><div class="player-tools-left"></div><div class="player-media-controls"><div class="feed-adjustments"><div class="feed-flip-controls"><button type="button" data-axis="x" class="lifebtn feed-flip-button ${p.feedFlipX?'active':''}" onclick="toggleFeedFlip(${i},'x')" aria-pressed="${!!p.feedFlipX}" title="Flip camera left to right" aria-label="Flip horizontally">↔</button><button type="button" data-axis="y" class="lifebtn feed-flip-button ${p.feedFlipY?'active':''}" onclick="toggleFeedFlip(${i},'y')" aria-pressed="${!!p.feedFlipY}" title="Flip camera top to bottom" aria-label="Flip vertically">↕</button></div><label class="feed-zoom-control" title="Zoom this camera feed"><span aria-hidden="true">🔎</span><input type="range" min="1" max="2.5" step="0.1" value="${p.feedZoom||feedZoomLevels[i]||1}" aria-label="Video feed zoom" oninput="setFeedZoom(${i},this.value)"><span class="feed-zoom-value">${(p.feedZoom||feedZoomLevels[i]||1).toFixed(1)}×</span></label><button class="lifebtn magnify-toggle" id="magnifyToggle${i}" onclick="toggleMagnifier(${i},this)" aria-pressed="false" title="Magnify camera feed" aria-label="Magnify camera feed"><span aria-hidden="true">M</span></button></div><button class="compact-media-switch camera-seat-toggle ${p.ownerId===ttUserId&&!!localStream?'is-on':'is-off'}" role="switch" aria-checked="${p.ownerId===ttUserId&&!!localStream?'true':'false'}" aria-label="${localStream?'Disable camera':'Enable camera'}" onclick="toggleCamera()" ${p.ownerId===ttUserId?'':'disabled'}><span class="media-icon" aria-hidden="true">📷</span><span class="mic-switch-track"><span class="mic-switch-thumb"></span></span></button><button class="compact-media-switch mic-switch ${p.ownerId===ttUserId&&ttMicEnabled?'is-on':'is-muted'}" role="switch" aria-checked="${p.ownerId===ttUserId&&ttMicEnabled?'true':'false'}" aria-label="${ttMicEnabled?'Mute microphone':'Unmute microphone'}" onclick="toggleMic()" ${p.ownerId===ttUserId&&localStream?'':'disabled'}><span class="mic-switch-track"><span class="mic-switch-thumb"></span></span><span class="media-icon" aria-hidden="true">🎤</span></button></div></div></div></div></div>`}).join('');
+function playLifeAnimation(playerId,delta,showDelta=false){let index=players.findIndex(p=>p.id===playerId);if(index<0)return;let frame=document.querySelector('.player[data-player="'+index+'"]');if(!frame)return;let cls=delta<0?'damage-hit':'damage-heal';frame.classList.remove('damage-hit','damage-heal');void frame.offsetWidth;frame.classList.add(cls);setTimeout(()=>frame.classList.remove(cls),520);if(showDelta&&delta!==0){const rect=frame.getBoundingClientRect();let indicator=document.createElement('div');indicator.className='life-change-float '+(delta>0?'gain':'loss');indicator.textContent=(delta>0?'+':'')+delta;indicator.setAttribute('aria-label',(delta>0?'Gained ':'Lost ')+Math.abs(delta)+' life');indicator.style.position='fixed';indicator.style.left=(rect.left+rect.width/2)+'px';indicator.style.top=(rect.top+rect.height/2)+'px';indicator.style.zIndex='99999';document.body.appendChild(indicator);indicator.addEventListener('animationend',()=>indicator.remove(),{once:true});setTimeout(()=>indicator.remove(),3100)}}function dealPromptMarkup(playerIndex){const p=players[playerIndex];if(!p||p.emptySeat)return '';return contracts.filter(c=>c.status==='ACTIVE'&&c.signers?.some(x=>x.name===p.name)).map(c=>{const signer=c.signers.find(x=>x.name===p.name);const canRespond=!!signer&&!signer.signed&&!signer.declined&&(!signer.ownerId||signer.ownerId===ttUserId);return '<div class="deal-panel-prompt"><div class="deal-panel-prompt-title">📜 Deal proposal</div><strong>'+esc(c.title)+'</strong><div class="deal-panel-prompt-people">'+esc(c.signers.map(x=>x.name).join(', '))+'</div>'+(canRespond?'<div class="deal-panel-prompt-actions"><button class="deal-agree" onclick="signContract('+contracts.indexOf(c)+','+c.signers.indexOf(signer)+')">Agree</button><button class="deal-deny" onclick="declineContract('+contracts.indexOf(c)+','+c.signers.indexOf(signer)+')">Deny</button></div>':(signer?.signed?'<small>Agreed</small>':signer?.declined?'<small>Denied</small>':'<small>Awaiting participant responses</small>'))+'</div>'}).join('')}function renderPlayers(){let el=$('playerGrid');const seatTotal=ttSeatCount||4;const retainedVideos=new Map();el.querySelectorAll('.player[data-owner]').forEach(frame=>{const v=frame.querySelector('video.feed-video');if(v&&frame.dataset.owner)retainedVideos.set(frame.dataset.owner,v)});el.className='players '+(ttRoomId?'online-room ':'')+'seats-'+seatTotal+' '+(layout==='big-picture'?'big-picture':'grid-view');el.style.setProperty('--seat-count',seatTotal);el.innerHTML=Array.from({length:seatTotal},(_,i)=>players[i]||{emptySeat:true}).map((p,i)=>{if(p.emptySeat)return `<div class="player empty-seat" data-seat="${i}"><div class="playerhead"><div class="player-name-area"><strong>Player ${i+1}</strong></div><span class="pill">OPEN SEAT</span></div><div class="feed empty-seat-feed"><div class="empty-seat-content"><div class="empty-seat-icon">＋</div><h3>Open seat</h3><p>Invite someone to join your table</p><button class="primary" onclick="copySeatInvite()">Copy invite link</button></div></div><div class="empty-seat-footer"></div></div>`;p.commanders=p.commanders||[p.commander?.name||'', ''];let main=p.commander||{};let identity=[...new Set([...(p.commanderIdentity||''),...(p.commanderSlots||[]).filter(Boolean).flatMap(c=>(c.identity||'')),...(Array.isArray(p.commander?.identity)?p.commander.identity:(p.commander?.identity||''))].join('').toUpperCase().split(''))].filter(c=>'WUBRG'.includes(c)).join('');let colourMap={W:'#f4edda',U:'#38a5ff',B:'#b18bd8',R:'#ff4b4b',G:'#38df76'};let gradientColours=[...identity].map(c=>colourMap[c]).filter(Boolean);let gradientStops=gradientColours.map((c,n)=>`${c} ${Math.round(n*100/gradientColours.length)}%,${c} ${Math.round((n+1)*100/gradientColours.length)}%`).join(',');let borderStyle=gradientColours.length>1?`--commander-gradient:linear-gradient(135deg,${gradientStops})`:'';let art=main.image||main.image_uris?.art_crop||main.image_uris?.normal||'';return `<div class="player ${commanderClass(identity)} ${i===active?'active-turn':''} ${p.life<=0?'defeated':''}" data-player="${i}" data-owner="${esc(p.ownerId||'')}" style="${borderStyle}"><div class="player-art-backdrop" style="${art?`background-image:url('${art}')`:''}"></div><div class="feed" id="feed${i}" onclick="requestCardScan(event,${i})" ondragover="event.preventDefault()" ondrop="dropFeedToken(event,${i})" onpointerdown="feedPointerDown(event,${i})" onmousemove="magnifierMove(event,${i})" onmouseleave="magnifierHide(${i})"><div class="feed-rolls">${(p.rollResults||[]).map(r=>`<div class="feed-roll-result ${esc(r.shape)}">${r.shape==='coin'?'<img class="roll-result-art" src="'+(r.text==='H'?'/assets/heads-coin.webp':'/assets/tails-coin.webp')+'" alt="'+(r.text==='H'?'Heads':'Tails')+'">':r.shape==='d6'?'<img class="roll-result-art" src="/assets/six-sided-die.webp" alt="Six-sided die"><span class="roll-result-value">'+esc(r.text)+'</span>':'<img class="roll-result-art" src="/assets/twenty-sided-die.webp" alt="Twenty-sided die"><span class="roll-result-value">'+esc(r.text)+'</span>'}</div>`).join('')}</div>${((p.ownerId===ttUserId&&localStream)||ttRemoteStreams[p.ownerId])?'<video class="feed-video" autoplay muted playsinline></video>':`<div class="placeholder">▣<br><br>${p.feed==='local'?'Camera not enabled':'Waiting for player video'}<br><span class="small">Camera feed</span></div>`}<canvas class="magnifier-lens" id="magnifier${i}" width="840" height="840"></canvas><div class="feed-tokens">${(p.feedTokens||[]).map((t,j)=>`<span class="feed-token ${t.selected?'selected':''} ${t.adjusting?'controls-visible':''}" data-token-index="${j}" data-name="${esc(t.customNumber?'Custom':t.name)}" onmouseleave="this.classList.remove('controls-visible')" onpointerdown="feedPointerDown(event,${i})" style="left:-999px;top:-999px" title="Drag to reposition; drag off the battlefield to remove"><span class="token-symbol" onclick="event.stopPropagation();editNumberToken(${i},${j})">${counterImageMarkup(t.customNumber?'Number':t.name,t.count,!!t.customNumber)}</span><div class="counter-value-bar"><button class="token-adjust token-remove" title="Remove one" onclick="event.stopPropagation();adjustFeedToken(${i},${j},-1)">−</button><strong class="counter-value">${t.count}</strong><button class="token-adjust token-add" title="Add one" onclick="event.stopPropagation();adjustFeedToken(${i},${j},1)">+</button></div></span>`).join('')}</div>${dealPromptMarkup(i)}</div><div class="player-bottom-bar"><div class="player-identity-group"><strong class="player-display-name">${esc(p.name)}</strong><div class="commander-inputs">${p.commanders.map((n,j)=>`<input class="commander-name-field" list="commanderSuggestions${i}_${j}" value="${esc(n)}" placeholder="Commander ${j+1}" autocomplete="off" title="Type a commander name and choose a suggestion" oninput="suggestCommander(this,${i},${j})" onkeydown="if(event.key==='Enter'){event.preventDefault();setCommander(${i},${j},this.value)}" onblur="setCommander(${i},${j},this.value)" onmouseenter="showCommanderSlot(${i},${j},event)" onmouseleave="hidePreview()"><datalist id="commanderSuggestions${i}_${j}"></datalist>`).join('')}</div></div><div class="player-bottom-right"><div class="player-life-actions"><div class="playerhead"><button class="lifebtn" onclick="changeLife(${i},-1)">−</button><div class="life editable-life" role="button" tabindex="0" title="Click to edit life total" onclick="editLife(${i},this)">${p.life}</div><button class="lifebtn" onclick="changeLife(${i},1)">＋</button></div></div>${i===active?`<button class="primary player-pass-turn" onclick="advanceTurn()">Pass turn →</button>`:'' }<div class="actions player-panel-tools" style="margin-top:0"><div class="player-tools-left"></div><div class="player-media-controls"><div class="feed-adjustments"><div class="feed-flip-controls"><button type="button" data-axis="x" class="lifebtn feed-flip-button ${p.feedFlipX?'active':''}" onclick="toggleFeedFlip(${i},'x')" aria-pressed="${!!p.feedFlipX}" title="Flip camera left to right" aria-label="Flip horizontally">↔</button><button type="button" data-axis="y" class="lifebtn feed-flip-button ${p.feedFlipY?'active':''}" onclick="toggleFeedFlip(${i},'y')" aria-pressed="${!!p.feedFlipY}" title="Flip camera top to bottom" aria-label="Flip vertically">↕</button></div><label class="feed-zoom-control" title="Zoom this camera feed"><span aria-hidden="true">🔎</span><input type="range" min="1" max="2.5" step="0.1" value="${p.feedZoom||feedZoomLevels[i]||1}" aria-label="Video feed zoom" oninput="setFeedZoom(${i},this.value)"><span class="feed-zoom-value">${(p.feedZoom||feedZoomLevels[i]||1).toFixed(1)}×</span></label><button class="lifebtn magnify-toggle" id="magnifyToggle${i}" onclick="toggleMagnifier(${i},this)" aria-pressed="false" title="Magnify camera feed" aria-label="Magnify camera feed"><span aria-hidden="true">M</span></button></div><button class="compact-media-switch camera-seat-toggle ${p.ownerId===ttUserId&&!!localStream?'is-on':'is-off'}" role="switch" aria-checked="${p.ownerId===ttUserId&&!!localStream?'true':'false'}" aria-label="${localStream?'Disable camera':'Enable camera'}" onclick="toggleCamera()" ${p.ownerId===ttUserId?'':'disabled'}><span class="media-icon" aria-hidden="true">📷</span><span class="mic-switch-track"><span class="mic-switch-thumb"></span></span></button><button class="compact-media-switch mic-switch ${p.ownerId===ttUserId&&ttMicEnabled?'is-on':'is-muted'}" role="switch" aria-checked="${p.ownerId===ttUserId&&ttMicEnabled?'true':'false'}" aria-label="${ttMicEnabled?'Mute microphone':'Unmute microphone'}" onclick="toggleMic()" ${p.ownerId===ttUserId&&localStream?'':'disabled'}><span class="mic-switch-track"><span class="mic-switch-thumb"></span></span><span class="media-icon" aria-hidden="true">🎤</span></button></div></div></div></div></div>`}).join('');
  if(layout==='big-picture'){
    const focusedIndex=Number.isInteger(bigPicturePlayerIndex)&&players[bigPicturePlayerIndex]&&!players[bigPicturePlayerIndex].emptySeat?bigPicturePlayerIndex:active;
    if(bigPicturePlayerIndex!==null&&(!players[bigPicturePlayerIndex]||players[bigPicturePlayerIndex].emptySeat))bigPicturePlayerIndex=null;
@@ -1735,7 +1732,7 @@ function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;',
 function changeLife(i,d){if(ttIsSpectator)return;let wasAlive=players[i].life>0;history.push({i,life:players[i].life});players[i].life+=d;players[i].lifeUpdatedAt=Date.now();players[i].lifeEffect={id:crypto.randomUUID(),delta:d};ttSeenLifeEffects.add(players[i].lifeEffect.id);if(wasAlive&&players[i].life<=0&&active===i){for(let step=1;step<=players.length;step++){let next=(i+step)%players.length;if(players[next].life>0){active=next;break}}}renderPlayers();renderTurn();playLifeAnimation(players[i].id,d)}function editLife(i,el){if(ttIsSpectator)return;let p=players[i];if(!p||!el||el.querySelector('input'))return;let input=document.createElement('input');input.type='number';input.step='1';input.value=String(p.life);input.className='life-inline-input';el.replaceChildren(input);el.classList.add('editing');input.focus();input.select();let done=false;const finish=save=>{if(done)return;done=true;let oldLife=p.life;if(save){let v=input.value.trim();if(!/^-?\d+$/.test(v)){toast('Please enter a whole number');done=false;input.focus();return}let alive=p.life>0;history.push({i,life:p.life});p.life=Number(v);if(p.life!==oldLife){p.lifeUpdatedAt=Date.now();p.lifeEffect={id:crypto.randomUUID(),delta:p.life-oldLife,showDelta:true};ttSeenLifeEffects.add(p.lifeEffect.id)}if(alive&&p.life<=0&&active===i){for(let step=1;step<=players.length;step++){let j=(i+step)%players.length;if(players[j].life>0){active=j;break}}}}renderPlayers();renderTurn();if(p.life!==oldLife){const delta=p.life-oldLife;requestAnimationFrame(()=>{const current=players[i];if(current)playLifeAnimation(current.id,delta,true)})}};input.addEventListener('blur',()=>finish(true));input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();finish(true)}else if(e.key==='Escape'){e.preventDefault();finish(false)}})}function changePoison(i,d){if(ttIsSpectator)return;players[i].poison=Math.max(0,players[i].poison+d);renderPlayers()}
 function renderTurn(){let el=$('turnReminder');if(el)el.innerHTML=players.map((p,i)=>({p,i})).filter(x=>!x.p.emptySeat).map(({p,i},n)=>'<span class="step '+(i===active?'current':'')+'">'+(n+1)+'. '+esc(p.name)+(i===active?' · Playing':'')+'</span>').join('')}
 function renderCards(){const seatTotal=ttSeatCount||4;const battleRoot=$('battleCards');battleRoot.className='battle battle-grid seats-'+seatTotal;const owners=[...new Set([...players.filter(p=>p&&!p.emptySeat&&p.name).map(p=>p.name),...cards.map(c=>c.owner).filter(Boolean)])];$('battleCards').innerHTML=owners.map(owner=>{const owned=cards.filter(c=>c.owner===owner&&!/\\bland\\b/i.test(c.type||''));return `<section class="battle-owner" data-owner="${esc(owner)}"><div class="battle-owner-heading"><h3>${esc(owner)}</h3><button class="battle-add-player" type="button" data-action="open-add">＋ Add card</button></div><div class="battle-add-dropdown hidden"><input class="battle-card-search" type="search" placeholder="Search Magic cards…" autocomplete="off" aria-label="Search cards for ${esc(owner)}"><div class="battle-search-results"></div></div><div class="battle-owner-cards">${owned.map(c=>`<div class="battle-card-name" draggable="false" data-id="${esc(c.id)}" data-card-name="${esc(c.name)}" title="${esc(c.name)}" ondragover="event.preventDefault()" ondrop="dropCounter(event,${JSON.stringify(c.id)})"><img class="battle-card-thumb" src="${esc(c.image_uris?.small||c.card_faces?.[0]?.image_uris?.small||c.image_uris?.normal||c.card_faces?.[0]?.image_uris?.normal||'')}" alt="${esc(c.name)}" loading="lazy" onerror="loadBattlefieldThumbnail(this,'${esc(c.name)}')"><span class="battle-card-title">${esc(c.name)}</span><button type="button" class="battle-card-remove" data-remove-card="${esc(c.id)}" title="Remove card" aria-label="Remove ${esc(c.name)}">×</button></div>`).join('')||'<div class="muted small">No non-land cards recognised yet.</div>'}</div></section>`}).join('')||'<div class="muted small">No players have joined yet.</div>';$('battleCards').querySelectorAll('.battle-owner').forEach(section=>{const input=section.querySelector('.battle-card-search'),results=section.querySelector('.battle-search-results');section.querySelector('[data-action="open-add"]').onclick=()=>{document.querySelectorAll('.battle-add-dropdown').forEach(x=>x.classList.add('hidden'));section.querySelector('.battle-add-dropdown').classList.remove('hidden');input.focus()};let timer;input.oninput=()=>{clearTimeout(timer);const q=input.value.trim();if(q.length<2){results.innerHTML=q?'<div class="muted small">Type at least 2 characters…</div>':'';return}results.innerHTML='<div class="muted small">Searching…</div>';timer=setTimeout(()=>searchBattlefieldCards(q,results),250)};results.onclick=e=>{const b=e.target.closest('[data-card-name]');if(b)addBattlefieldCard(section.dataset.owner,b.dataset.cardName,section)}})}
-function removeBattleCard(id){const before=cards.length,removed=cards.find(c=>String(c.id)===String(id));if(removed&&removed.recognition==='camera-ocr')cardScanSuppressed[(removed.owner||'Unknown')+'::'+String(removed.name).toLowerCase()]=true;cards=cards.filter(c=>String(c.id)!==String(id));if(cards.length===before)return;renderCards();hidePreview();ttPublish();toast('Card removed from battlefield')}
+function removeBattleCard(id){const before=cards.length,removed=cards.find(c=>String(c.id)===String(id));cards=cards.filter(c=>String(c.id)!==String(id));if(cards.length===before)return;renderCards();hidePreview();ttPublish();toast('Card removed from battlefield')}
 /* Delegate battlefield controls so dynamically re-rendered cards always retain working hover and remove actions. */
 (function bindBattlefieldCardInteractions(){const root=$('battleCards');if(!root||root.dataset.cardInteractionsBound==='true')return;root.dataset.cardInteractionsBound='true';root.addEventListener('click',e=>{const remove=e.target.closest('[data-remove-card]');if(!remove||!root.contains(remove))return;e.preventDefault();e.stopPropagation();removeBattleCard(remove.getAttribute('data-remove-card'))});root.addEventListener('pointerover',e=>{const thumb=e.target.closest('.battle-card-thumb');if(!thumb||!root.contains(thumb)||thumb===e.relatedTarget||thumb.contains(e.relatedTarget))return;const card=thumb.closest('.battle-card-name[data-card-name]');if(card)showPreviewByName(card.dataset.cardName,e)});root.addEventListener('pointerout',e=>{const thumb=e.target.closest('.battle-card-thumb');if(!thumb||!root.contains(thumb)||thumb===e.relatedTarget||thumb.contains(e.relatedTarget))return;hidePreview()})})();
 async function loadBattlefieldThumbnail(img,name){
@@ -1812,6 +1809,8 @@ $('copyCode').onclick=copySeatInvite;
 $('leaveRoom').onclick=async()=>{try{if(ttRoomId&&ttSupabase)await ttSupabase.rpc('leave_table_tap_room',{target_room:ttRoomId})}catch(e){toast('Could not leave table cleanly: '+(e.message||e))}ttStopRoomHeartbeat();localStorage.removeItem('tableTapRoomSession');if(ttChannel){ttSupabase.removeChannel(ttChannel);ttChannel=null}ttRoomId=null;ttIsSpectator=false;ttIsRoomCreator=false;$('endRoom').hidden=true;ttSpectators=[];players=[];page('home')};
 $('endRoom').onclick=async()=>{if(!ttIsRoomCreator||!ttRoomId||!ttSupabase)return;if(!confirm('End this session for everyone? All players and spectators will be returned to the dashboard.'))return;const button=$('endRoom');button.disabled=true;button.textContent='Ending session…';try{const {error}=await ttSupabase.rpc('end_table_tap_room',{target_room:ttRoomId});if(error)throw error;ttHandleRoomClosed({message:'You ended the session'});}catch(e){toast('Could not end session: '+(e.message||e));}finally{button.disabled=false;button.textContent='End current session'}};
 document.addEventListener('keydown',e=>{if(e.code!=='Space'||e.repeat||e.ctrlKey||e.altKey||e.metaKey)return;const t=e.target;if(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))return;if(!document.getElementById('room')?.classList.contains('hidden')){e.preventDefault();advanceTurn()}});
+/* Arrow keys change the life total of the seat that belongs to THIS browser: Right = +1, Left = -1. */
+document.addEventListener('keydown',e=>{if((e.key!=='ArrowRight'&&e.key!=='ArrowLeft')||e.repeat||e.ctrlKey||e.altKey||e.metaKey||e.shiftKey)return;const t=e.target;if(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))return;if(document.getElementById('room')?.classList.contains('hidden')||ttIsSpectator)return;const i=ttLocalPlayerIndex();if(i<0||!players[i])return;e.preventDefault();changeLife(i,e.key==='ArrowRight'?1:-1)});
 
 
 function setRoomLayout(mode){layout=mode==='big-picture'?'big-picture':'grid';document.querySelectorAll('[data-layout]').forEach(x=>{const selected=x.dataset.layout===layout;x.classList.toggle('selected',selected);x.setAttribute('aria-pressed',String(selected))})}
@@ -2343,7 +2342,7 @@ async function ttConnect(){
 async function ttTouchRoom(roomId=ttRoomId){
  if(!ttSupabase||!roomId||!ttUserId)return;
  const {error}=await ttSupabase.rpc('touch_table_tap_room',{target_room:roomId});
- if(error)console.warn('Table Tap room heartbeat failed:',error.message||error);
+ if(error){console.warn('Table Tap room heartbeat failed:',error.message||error);if(/not a member/i.test(error.message||''))ttHandleRoomClosed({message:'This table has closed'})}
 }
 function ttStartRoomHeartbeat(roomId){
  if(ttHeartbeatTimer)clearInterval(ttHeartbeatTimer);
@@ -2589,556 +2588,32 @@ async function toggleCamera(){if(localStream){localStream.getTracks().forEach(t=
 function toggleMic(){if(!localStream)return;ttMicEnabled=!ttMicEnabled;localStream.getAudioTracks().forEach(t=>t.enabled=ttMicEnabled);renderPlayers();toast(ttMicEnabled?'Microphone enabled':'Microphone muted')}
 
 
-/* Always-on camera card recognition. OCR runs locally; Scryfall validates possible names; players confirm before adding. */
-function cardScanOverlayMarkup(i){return ''}
-var cardScanSuppressed={},cardScanChoices={},cardScanClickPoints={};
-function setCardScanOverlay(i,html){const el=document.getElementById('cardScanOverlay'+i);if(!el)return;el.outerHTML=html}
-function normaliseCardText(t){return String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9+\/-]+/g,' ').replace(/\s+/g,' ').trim()}
-function cardWordNear(a,b){if(a===b)return true;if(Math.abs(a.length-b.length)>1||Math.min(a.length,b.length)<4)return false;let i=0,j=0,d=0;while(i<a.length&&j<b.length){if(a[i]===b[j]){i++;j++}else{d++;if(d>1)return false;if(a.length>=b.length)i++;else j++}}return d+(i<a.length||j<b.length?1:0)<=1}
-function cardNameLineScore(line,name){const a=normaliseCardText(line).split(' ').filter(w=>w.length>2),b=normaliseCardText(name).split(' ').filter(w=>w.length>2);if(!a.length||!b.length)return 0;const hits=b.filter(w=>a.some(x=>cardWordNear(x,w))).length;return hits/b.length}
-function cardTextMatch(ocr,c){const text=normaliseCardText(ocr),words=new Set(text.split(' ').filter(w=>w.length>2));const nameWords=normaliseCardText(c.name).split(' ').filter(w=>w.length>2);const nameHits=nameWords.filter(w=>[...words].some(x=>cardWordNear(x,w))).length;const nameScore=nameWords.length?nameHits/nameWords.length:0;const evidenceText=normaliseCardText([c.type_line,c.oracle_text,c.card_faces?.map(f=>f.oracle_text||'').join(' '),c.mana_cost,c.card_faces?.map(f=>f.mana_cost||'').join(' ')].join(' '));const evidenceWords=[...new Set(evidenceText.split(' ').filter(w=>w.length>3&&!['creature','instant','sorcery','artifact','enchantment','legendary','whenever','target','choose','until','return','battlefield','graveyard','exile','player','opponent','permanent','card'].includes(w)))];const hits=evidenceWords.filter(w=>[...words].some(x=>cardWordNear(x,w)));return {nameScore,evidenceScore:Math.min(1,hits.length/3),evidence:hits.slice(0,4).join(', ')}}
-function cardEditSimilarity(a,b){
- const x=normaliseCardText(a),y=normaliseCardText(b);if(!x||!y)return 0;
- const prev=Array.from({length:y.length+1},(_,i)=>i);
- for(let i=1;i<=x.length;i++){let diag=prev[0];prev[0]=i;for(let j=1;j<=y.length;j++){const old=prev[j];prev[j]=Math.min(prev[j]+1,prev[j-1]+1,diag+(x[i-1]===y[j-1]?0:1));diag=old}}
- return 1-prev[y.length]/Math.max(x.length,y.length);
-}
-let cardCvPromise=null;
-function loadCardCv(){
- if(cardCvPromise)return cardCvPromise;
- cardCvPromise=(async()=>{
-  const mod=await import('https://cdn.jsdelivr.net/npm/@techstark/opencv-js@5.0.0-release.1/+esm');
-  let cvModule=mod.default||mod;
-  let cv;
-  if(cvModule&&typeof cvModule.then==='function'){cv=await cvModule}
-  else if(cvModule&&cvModule.Mat){cv=cvModule}
-  else{
-   await new Promise((resolve,reject)=>{
-    const timer=setTimeout(()=>reject(new Error('OpenCV WebAssembly initialisation timed out')),60000);
-    cvModule.onRuntimeInitialized=()=>{clearTimeout(timer);resolve()};
-   });
-   cv=cvModule;
-  }
-  if(!cv||!cv.Mat||!cv.findContours)throw new Error('OpenCV loaded but its card-detection functions are unavailable');
-  return cv;
- })().catch(err=>{cardCvPromise=null;throw err});
- return cardCvPromise;
-}
-function cardQuadOrder(points){
- const sum=p=>p.x+p.y,diff=p=>p.x-p.y;
- return [points.reduce((a,p)=>sum(p)<sum(a)?p:a),points.reduce((a,p)=>diff(p)>diff(a)?p:a),points.reduce((a,p)=>sum(p)>sum(a)?p:a),points.reduce((a,p)=>diff(p)<diff(a)?p:a)];
-}
-function detectCardNearClick(video,cv,px,py){
- const W=video.videoWidth,H=video.videoHeight;
- const rx=Math.min(W*.28,1100),ry=Math.min(H*.38,900),x0=Math.max(0,Math.round(px-rx)),y0=Math.max(0,Math.round(py-ry)),x1=Math.min(W,Math.round(px+rx)),y1=Math.min(H,Math.round(py+ry));
- const roi=document.createElement('canvas');roi.width=x1-x0;roi.height=y1-y0;
- roi.getContext('2d',{willReadFrequently:true}).drawImage(video,x0,y0,roi.width,roi.height,0,0,roi.width,roi.height);
- // Keep the source pixels untouched: all enhancement is performed on separate
- // grayscale processing copies. The original ROI is used for perspective warp.
- const src=cv.imread(roi),gray=new cv.Mat(),blur=new cv.Mat(),enhanced=new cv.Mat();
- const hierarchy=new cv.Mat(),lab=new cv.Mat(),hsv=new cv.Mat(),labChannels=new cv.MatVector(),hsvChannels=new cv.MatVector(),rgbChannels=new cv.MatVector();
- const localBackground=new cv.Mat(),localContrast=new cv.Mat(),localContrastEnhanced=new cv.Mat();
- // Keep closing deliberately small: a larger kernel can join neighbouring
- // card borders and create one misleading contour around two cards.
- const closeKernel=cv.getStructuringElement(cv.MORPH_RECT,new cv.Size(3,3));
- let clahe=null,best=null;
- try{
-  cv.cvtColor(src,gray,cv.COLOR_RGBA2GRAY);
-  cv.GaussianBlur(gray,blur,new cv.Size(5,5),0);
-  try{
-   clahe=cv.createCLAHE(2.4,new cv.Size(8,8));
-   clahe.apply(gray,enhanced);
-  }catch(e){
-   // Older OpenCV builds may not expose CLAHE; the remaining edge passes still run.
-   gray.copyTo(enhanced);
-  }
-  const enhancedBlur=new cv.Mat(),sobelX=new cv.Mat(),sobelY=new cv.Mat(),absX=new cv.Mat(),absY=new cv.Mat(),gradient=new cv.Mat(),gradientBinary=new cv.Mat(),adaptive=new cv.Mat();
-  let labReady=false,hsvReady=false;
-  try{cv.cvtColor(src,lab,cv.COLOR_RGBA2Lab);cv.split(lab,labChannels);labReady=labChannels.size()===4}catch(e){console.debug('Lab colour edge pass unavailable',e)}
-  try{cv.cvtColor(src,hsv,cv.COLOR_RGBA2HSV);cv.split(hsv,hsvChannels);hsvReady=hsvChannels.size()===4}catch(e){console.debug('HSV colour edge pass unavailable',e)}
-  try{cv.split(src,rgbChannels)}catch(e){console.debug('RGB channel edge passes unavailable',e)}
-  cv.GaussianBlur(gray,localBackground,new cv.Size(31,31),0);
-  cv.absdiff(gray,localBackground,localContrast);
-  try{if(clahe)clahe.apply(localContrast,localContrastEnhanced);else localContrast.copyTo(localContrastEnhanced)}catch(e){localContrast.copyTo(localContrastEnhanced)}
-  try{
-   cv.GaussianBlur(enhanced,enhancedBlur,new cv.Size(5,5),0);
-   const passes=[
-    {name:'original-canny',make:()=>{const m=new cv.Mat();cv.Canny(blur,m,18,78);return m}},
-    {name:'clahe-canny',make:()=>{const m=new cv.Mat();cv.Canny(enhancedBlur,m,12,58);return m}},
-    {name:'clahe-canny-strong',make:()=>{const m=new cv.Mat();cv.Canny(enhancedBlur,m,24,92);return m}},
-    {name:'sobel-gradient',make:()=>{
-      cv.Sobel(enhancedBlur,sobelX,cv.CV_16S,1,0,3);
-      cv.Sobel(enhancedBlur,sobelY,cv.CV_16S,0,1,3);
-      cv.convertScaleAbs(sobelX,absX);cv.convertScaleAbs(sobelY,absY);
-      cv.addWeighted(absX,.5,absY,.5,0,gradient);
-      cv.threshold(gradient,gradientBinary,0,255,cv.THRESH_BINARY+cv.THRESH_OTSU);
-      return gradientBinary.clone();
-    }},
-    {name:'adaptive-threshold',make:()=>{
-      cv.adaptiveThreshold(enhanced,adaptive,255,cv.ADAPTIVE_THRESH_GAUSSIAN_C,cv.THRESH_BINARY_INV,31,5);
-      return adaptive.clone();
-    }},
-    // Dark card borders may be almost invisible in grayscale. Inspect colour
-    // opponent channels independently so coloured edges remain detectable.
-    {name:'lab-a-chroma',make:()=>{if(!labReady)throw new Error('Lab unavailable');const m=new cv.Mat();cv.Canny(labChannels.get(1),m,8,38);return m}},
-    {name:'lab-b-chroma',make:()=>{if(!labReady)throw new Error('Lab unavailable');const m=new cv.Mat();cv.Canny(labChannels.get(2),m,8,38);return m}},
-    {name:'hsv-saturation',make:()=>{if(!hsvReady)throw new Error('HSV unavailable');const m=new cv.Mat();cv.Canny(hsvChannels.get(1),m,8,42);return m}},
-    {name:'local-background-contrast',make:()=>{const m=new cv.Mat();cv.Canny(localContrastEnhanced,m,5,28);return m}},
-    {name:'rgb-red-channel',make:()=>{if(rgbChannels.size()<3)throw new Error('RGB channels unavailable');const m=new cv.Mat();cv.Canny(rgbChannels.get(0),m,8,42);return m}},
-    {name:'rgb-green-channel',make:()=>{if(rgbChannels.size()<3)throw new Error('RGB channels unavailable');const m=new cv.Mat();cv.Canny(rgbChannels.get(1),m,8,42);return m}},
-    {name:'rgb-blue-channel',make:()=>{if(rgbChannels.size()<3)throw new Error('RGB channels unavailable');const m=new cv.Mat();cv.Canny(rgbChannels.get(2),m,8,42);return m}}
-   ];
-   const click={x:px-x0,y:py-y0};
-   const inside=(p,poly)=>{let yes=false;for(let a=0,b=poly.length-1;a<poly.length;b=a++){const u=poly[a],v=poly[b];if(((u.y>p.y)!==(v.y>p.y))&&(p.x<(v.x-u.x)*(p.y-u.y)/(v.y-u.y)+u.x))yes=!yes}return yes};
-   for(let passIndex=0;passIndex<passes.length;passIndex++){
-    let edge=null,closed=null;
-    try{
-     edge=passes[passIndex].make();closed=new cv.Mat();
-     const passContours=new cv.MatVector();
-     try{
-      cv.morphologyEx(edge,closed,cv.MORPH_CLOSE,closeKernel);
-      cv.findContours(closed,passContours,hierarchy,cv.RETR_LIST,cv.CHAIN_APPROX_SIMPLE);
-      for(let k=0;k<passContours.size();k++){
-      const contour=passContours.get(k);
-      try{
-       const area=Math.abs(cv.contourArea(contour));
-       if(area<Math.max(120,roi.width*roi.height*.00008))continue;
-       // Generate two boundary hypotheses: the rotated rectangle remains a
-       // robust fallback, while a true four-corner contour can follow perspective
-       // and avoid the oversized bounds caused by table texture joining the edge.
-       const hypotheses=[];
-       const rr=cv.minAreaRect(contour),rw=Number(rr.size.width),rh=Number(rr.size.height);
-       if(rw&&rh){
-        let cw=Math.min(rw,rh),ch=Math.max(rw,rh),angle=Number(rr.angle)*Math.PI/180;
-        if(rw>rh)angle+=Math.PI/2;
-        const ux={x:Math.cos(angle),y:Math.sin(angle)},uy={x:-Math.sin(angle),y:Math.cos(angle)},cx=Number(rr.center.x),cy=Number(rr.center.y);
-        hypotheses.push({
-         pts:[
-          {x:cx-ux.x*cw/2-uy.x*ch/2,y:cy-ux.y*cw/2-uy.y*ch/2},
-          {x:cx+ux.x*cw/2-uy.x*ch/2,y:cy+ux.y*cw/2-uy.y*ch/2},
-          {x:cx+ux.x*cw/2+uy.x*ch/2,y:cy+ux.y*cw/2+uy.y*ch/2},
-          {x:cx-ux.x*cw/2+uy.x*ch/2,y:cy-ux.y*cw/2+uy.y*ch/2}
-         ],area:cw*ch,fill:area/(cw*ch),ratio:cw/ch,kind:'rotated-rectangle'
-        });
-       }
-       // Approximate the actual contour to four corners. This is the key
-       // improvement: warp from observed card edges rather than the bounding
-       // rectangle around every connected bit of edge/table texture.
-       const perimeter=cv.arcLength(contour,true),approx=new cv.Mat();
-       try{
-        cv.approxPolyDP(contour,approx,Math.max(2,perimeter*.018),true);
-        if(approx.rows===4&&cv.isContourConvex(approx)){
-         const corners=[];
-         for(let q=0;q<4;q++){const v=approx.intPtr(q,0);corners.push({x:v[0],y:v[1]})}
-         const mx=corners.reduce((n,p)=>n+p.x,0)/4,my=corners.reduce((n,p)=>n+p.y,0)/4;
-         corners.sort((u,v)=>Math.atan2(u.y-my,u.x-mx)-Math.atan2(v.y-my,v.x-mx));
-         let first=0;for(let q=1;q<4;q++)if(corners[q].x+corners[q].y<corners[first].x+corners[first].y)first=q;
-         let ordered=corners.slice(first).concat(corners.slice(0,first));
-         const len=(u,v)=>Math.hypot(v.x-u.x,v.y-u.y);
-         if((len(ordered[0],ordered[1])+len(ordered[2],ordered[3]))/2>(len(ordered[1],ordered[2])+len(ordered[3],ordered[0]))/2)ordered=[ordered[1],ordered[2],ordered[3],ordered[0]];
-         const w=(len(ordered[0],ordered[1])+len(ordered[2],ordered[3]))/2,h=(len(ordered[1],ordered[2])+len(ordered[3],ordered[0]))/2;
-         const quadArea=Math.abs(cv.contourArea(approx));
-         if(w>0&&h>0)hypotheses.push({pts:ordered,area:quadArea,fill:area/Math.max(1,quadArea),ratio:Math.min(w,h)/Math.max(w,h),kind:'four-corner-contour'});
-        }
-       }finally{approx.delete()}
-       for(const candidate of hypotheses){
-        const localPts=candidate.pts,ratio=candidate.ratio,rectArea=candidate.area,fill=candidate.fill;
-        const xs=localPts.map(p=>p.x),ys=localPts.map(p=>p.y),cx=xs.reduce((n,v)=>n+v,0)/4,cy=ys.reduce((n,v)=>n+v,0)/4;
-        const cw=Math.min(...[Math.hypot(localPts[1].x-localPts[0].x,localPts[1].y-localPts[0].y),Math.hypot(localPts[2].x-localPts[1].x,localPts[2].y-localPts[1].y)]),
-         ch=Math.max(...[Math.hypot(localPts[1].x-localPts[0].x,localPts[1].y-localPts[0].y),Math.hypot(localPts[2].x-localPts[1].x,localPts[2].y-localPts[1].y)]);
-        // Allow imperfect/partially visible borders, but reject implausible
-        // dimensions before they can become a candidate.
-        if(ratio<.60||ratio>.84||cw<48||ch<68||cw>Math.min(roi.width*.82,1200)||ch>Math.min(roi.height*.90,1700)||rectArea<roi.width*roi.height*.00055||rectArea>roi.width*roi.height*.65||fill<.025||fill>2.2)continue;
-        const hit=inside(click,localPts),distance=Math.hypot(cx-click.x,cy-click.y),edgeTolerance=Math.min(32,Math.hypot(cw,ch)*.06);
-        if(!hit&&distance>edgeTolerance)continue;
-        const aspectPenalty=Math.abs(ratio-.714);
-        // Prefer a tight, card-sized contour over a larger contour that happens
-        // to enclose the clicked card and its neighbour. The logarithmic size
-        // penalty avoids making tiny noise contours dominate; the geometry,
-        // click containment and minimum-size checks above remain mandatory.
-        const quadBonus=candidate.kind==='four-corner-contour'?12000:0;
-        const geometryScore=(1-Math.min(1,aspectPenalty*3.2))*1000000;
-        const fillScore=Math.min(1,fill)*12000;
-        const sizePenalty=Math.log(Math.max(1,rectArea))*45000;
-        const score=(hit?1e12:0)+geometryScore+fillScore+quadBonus-sizePenalty-distance*distance*.12+(passes.length-passIndex)*15;
-        if(!best||score>best.score)best={localPts,score,fill,rectArea,cx,cy,hit,distance,method:passes[passIndex].name+'-'+candidate.kind};
-       }
-      }catch(e){console.debug('Click-centred contour skipped',e)}finally{contour.delete()}
-      }
-     }finally{passContours.delete()}
-    }catch(e){console.debug('Card edge pass failed:',passes[passIndex].name,e)}
-    finally{edge?.delete();closed?.delete()}
-    // The first successful, click-containing candidate is retained unless a
-    // later pass finds a materially better/larger complete-card boundary.
-   }
-  }finally{
-   enhancedBlur.delete();sobelX.delete();sobelY.delete();absX.delete();absY.delete();gradient.delete();gradientBinary.delete();adaptive.delete();
-  }
-  if(!best)return null;
-  const srcPts=cv.matFromArray(4,1,cv.CV_32FC2,best.localPts.flatMap(p=>[p.x,p.y])),dstPts=cv.matFromArray(4,1,cv.CV_32FC2,[0,0,840,0,840,1176,0,1176]),matrix=cv.getPerspectiveTransform(srcPts,dstPts),warped=new cv.Mat();
-  try{
-   cv.warpPerspective(src,warped,matrix,new cv.Size(840,1176),cv.INTER_CUBIC,cv.BORDER_REPLICATE);
-   const cardCanvas=document.createElement('canvas');cardCanvas.width=840;cardCanvas.height=1176;cv.imshow(cardCanvas,warped);
-   const title=document.createElement('canvas');title.width=1260;title.height=210;const tc=title.getContext('2d');tc.imageSmoothingEnabled=true;tc.imageSmoothingQuality='high';tc.drawImage(cardCanvas,20,24,800,132,0,0,1680,224);
-   const im=tc.getImageData(0,0,title.width,title.height),d=im.data;for(let n=0;n<d.length;n+=4){const g=d[n]*.299+d[n+1]*.587+d[n+2]*.114,v=Math.max(0,Math.min(255,(g-116)*1.65+138));d[n]=d[n+1]=d[n+2]=v}tc.putImageData(im,0,0);
-   const pts=best.localPts.map(p=>({x:p.x+x0,y:p.y+y0})),xs=pts.map(p=>p.x),ys=pts.map(p=>p.y),box={x:Math.min(...xs),y:Math.min(...ys),w:Math.max(...xs)-Math.min(...xs),h:Math.max(...ys)-Math.min(...ys)};
-   return {canvas:title,cardCanvas,area:best.rectArea,box,pts,score:best.score,rectangularity:best.fill,clickCentred:true,clickInside:best.hit,clickDistance:best.distance,isolationMethod:best.method};
-  }finally{srcPts.delete();dstPts.delete();matrix.delete();warped.delete()}
- }finally{
-  if(clahe)clahe.delete();
-  src.delete();gray.delete();blur.delete();enhanced.delete();hierarchy.delete();closeKernel.delete();lab.delete();hsv.delete();labChannels.delete();hsvChannels.delete();rgbChannels.delete();localBackground.delete();localContrast.delete();localContrastEnhanced.delete();
- }
-}
-function detectCardTitleCrops(video,cv){
- const maxW=video.videoWidth,scale=Math.min(1,maxW/video.videoWidth),w=Math.round(video.videoWidth*scale),h=Math.round(video.videoHeight*scale),source=document.createElement('canvas');
- source.width=w;source.height=h;source.getContext('2d',{willReadFrequently:true}).drawImage(video,0,0,w,h);
- const src=cv.imread(source),gray=new cv.Mat(),blur=new cv.Mat(),edges=new cv.Mat(),closed=new cv.Mat(),hierarchy=new cv.Mat(),contours=new cv.MatVector(),kernel=cv.getStructuringElement(cv.MORPH_RECT,new cv.Size(3,3));
- const crops=[],rawCandidates=[];
- try{
-  cv.cvtColor(src,gray,cv.COLOR_RGBA2GRAY);
-  cv.GaussianBlur(gray,blur,new cv.Size(5,5),0);
-  cv.Canny(blur,edges,22,92);
-  cv.morphologyEx(edges,closed,cv.MORPH_CLOSE,kernel);
-  cv.findContours(closed,contours,hierarchy,cv.RETR_EXTERNAL,cv.CHAIN_APPROX_SIMPLE);
-  for(let k=0;k<contours.size();k++){
-   const contour=contours.get(k);
-   try{
-    const contourArea=Math.abs(cv.contourArea(contour));
-    if(contourArea<Math.max(1500,w*h*.0007))continue;
-    const rr=cv.minAreaRect(contour),rw=Number(rr.size.width),rh=Number(rr.size.height);
-    if(!rw||!rh)continue;
-    let cardW=rw,cardH=rh,angle=Number(rr.angle)*Math.PI/180;
-    if(cardW>cardH){const swap=cardW;cardW=cardH;cardH=swap;angle+=Math.PI/2}
-    const ratio=cardW/cardH,rectArea=cardW*cardH,rectangularity=contourArea/rectArea;
-    // Card-sized portrait rectangles only: merged neighbouring cards are generally
-    // too wide, too tall, or too large to pass these bounds.
-    if(cardW<48||cardH<76||cardW>Math.min(w*.32,960)||cardH>Math.min(h*.72,1440))continue;
-    if(ratio<.60||ratio>.82||rectangularity<.16||rectArea<w*h*.0014||rectArea>w*h*.105)continue;
-    const cx=Number(rr.center.x),cy=Number(rr.center.y),ux={x:Math.cos(angle),y:Math.sin(angle)},uy={x:-Math.sin(angle),y:Math.cos(angle)};
-    const pts=[
-     {x:cx-ux.x*cardW/2-uy.x*cardH/2,y:cy-ux.y*cardW/2-uy.y*cardH/2},
-     {x:cx+ux.x*cardW/2-uy.x*cardH/2,y:cy+ux.y*cardW/2-uy.y*cardH/2},
-     {x:cx+ux.x*cardW/2+uy.x*cardH/2,y:cy+ux.y*cardW/2+uy.y*cardH/2},
-     {x:cx-ux.x*cardW/2+uy.x*cardH/2,y:cy-ux.y*cardW/2+uy.y*cardH/2}
-    ];
-    const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y),box={x:Math.max(0,Math.min(...xs)),y:Math.max(0,Math.min(...ys)),w:Math.min(w,Math.max(...xs))-Math.max(0,Math.min(...xs)),h:Math.min(h,Math.max(...ys))-Math.max(0,Math.min(...ys))};
-    if(box.w<40||box.h<65||box.x+box.w>w||box.y+box.h>h)continue;
-    rawCandidates.push({pts,cx,cy,cardW,cardH,rectArea,rectangularity,box,score:rectArea*Math.min(1,rectangularity)});
-   }catch(e){console.debug('Card contour skipped',e)}
-   finally{contour.delete()}
-  }
-  rawCandidates.sort((a,b)=>b.score-a.score);
-  const selected=[];
-  const overlap=(a,b)=>{const x1=Math.max(a.x,b.x),y1=Math.max(a.y,b.y),x2=Math.min(a.x+a.w,b.x+b.w),y2=Math.min(a.y+a.h,b.y+b.h),inter=Math.max(0,x2-x1)*Math.max(0,y2-y1),areaA=a.w*a.h,areaB=b.w*b.h;return {iou:inter/(areaA+areaB-inter||1),contained:inter/(Math.min(areaA,areaB)||1)}};
-  for(const p of rawCandidates){
-   if(selected.some(q=>{const o=overlap(p.box,q.box);return o.iou>.58||o.contained>.86}))continue;
-   selected.push(p);if(selected.length>=12)break;
-  }
-  for(const p of selected){
-   const srcPts=cv.matFromArray(4,1,cv.CV_32FC2,p.pts.flatMap(q=>[q.x,q.y]));
-   const dstPts=cv.matFromArray(4,1,cv.CV_32FC2,[0,0,840,0,840,1176,0,1176]);
-   const matrix=cv.getPerspectiveTransform(srcPts,dstPts),warped=new cv.Mat();
-   try{
-    cv.warpPerspective(src,warped,matrix,new cv.Size(840,1176),cv.INTER_CUBIC,cv.BORDER_REPLICATE);
-    const cardCanvas=document.createElement('canvas');cardCanvas.width=840;cardCanvas.height=1176;cv.imshow(cardCanvas,warped);
-    const title=document.createElement('canvas');title.width=1260;title.height=210;
-    const tc=title.getContext('2d');tc.imageSmoothingEnabled=true;tc.imageSmoothingQuality='high';
-    tc.drawImage(cardCanvas,20,24,800,132,0,0,1680,224);
-    const im=tc.getImageData(0,0,title.width,title.height),d=im.data;
-    for(let n=0;n<d.length;n+=4){const g=d[n]*.299+d[n+1]*.587+d[n+2]*.114,v=Math.max(0,Math.min(255,(g-116)*1.65+138));d[n]=d[n+1]=d[n+2]=v}
-    tc.putImageData(im,0,0);
-    crops.push({canvas:title,cardCanvas,area:p.rectArea,box:p.box,pts:p.pts,score:p.score,rectangularity:p.rectangularity});
-   }finally{srcPts.delete();dstPts.delete();matrix.delete();warped.delete()}
-  }
-  crops.detector={width:w,height:h,scale,rawCandidates:rawCandidates.length,uniqueCandidates:selected.length,detectionMode:'adaptive rotated card rectangles'};
- }finally{src.delete();gray.delete();blur.delete();edges.delete();closed.delete();hierarchy.delete();contours.delete();kernel.delete()}
- return crops;
-}
-let ttOcrWorkerPromise=null;
-async function loadTesseractOcr(){
- if(window.Tesseract)return window.Tesseract;
- if(!window.ttTesseractScriptPromise){
-  window.ttTesseractScriptPromise=new Promise((resolve,reject)=>{
-   const script=document.createElement('script');
-   script.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
-   script.async=true;
-   script.onload=()=>resolve(window.Tesseract);
-   script.onerror=()=>{window.ttTesseractScriptPromise=null;reject(new Error('Could not load the local OCR engine'))};
-   document.head.appendChild(script);
-  });
- }
- return window.ttTesseractScriptPromise;
-}
-async function getTtOcrWorker(){
- if(!ttOcrWorkerPromise){
-  ttOcrWorkerPromise=(async()=>{
-   const T=await loadTesseractOcr();
-   if(!T?.createWorker)throw new Error('OCR engine did not initialise');
-   const worker=await T.createWorker('eng',1,{
-    workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/worker.min.js',
-    corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5',
-    langPath:'https://tessdata.projectnaptha.com/4.0.0'
-   });
-   await worker.setParameters({tessedit_pageseg_mode:T.PSM.SINGLE_LINE,preserve_interword_spaces:'1'});
-   return worker;
-  })().catch(error=>{ttOcrWorkerPromise=null;throw error});
- }
- return ttOcrWorkerPromise;
-}
-function cleanOcrCardTitle(raw){
- return String(raw||'').replace(/[|{}\\[\\]<>]/g,' ').replace(/[^A-Za-z0-9’'.,!?: -]/g,' ').replace(/\\s+/g,' ').trim().replace(/^[^A-Za-z]+|[^A-Za-z]+$/g,'');
-}
-async function identifyCardTitleLocally(cardCanvas){
- if(!cardCanvas||!cardCanvas.width||!cardCanvas.height)throw new Error('The isolated card image is unavailable');
- const worker=await getTtOcrWorker(),T=window.Tesseract;
- const W=840,H=1176;
- // Test all four edges as the top edge, with and without mirroring.
- const variants=[
-  {label:'0-degrees',rotation:0,mirror:false},
-  {label:'90-degrees',rotation:90,mirror:false},
-  {label:'180-degrees',rotation:180,mirror:false},
-  {label:'270-degrees',rotation:270,mirror:false},
-  {label:'0-degrees-mirrored',rotation:0,mirror:true},
-  {label:'90-degrees-mirrored',rotation:90,mirror:true},
-  {label:'180-degrees-mirrored',rotation:180,mirror:true},
-  {label:'270-degrees-mirrored',rotation:270,mirror:true}
- ];
- const results=[];
- try{
-  for(const variant of variants){
-   const sideways=variant.rotation===90||variant.rotation===270;
-   const oriented=document.createElement('canvas');
-   oriented.width=sideways?H:W;oriented.height=sideways?W:H;
-   const oc=oriented.getContext('2d',{willReadFrequently:true});
-   oc.save();
-   if(variant.rotation===90){oc.translate(H,0);oc.rotate(Math.PI/2)}
-   else if(variant.rotation===180){oc.translate(W,H);oc.rotate(Math.PI)}
-   else if(variant.rotation===270){oc.translate(0,W);oc.rotate(-Math.PI/2)}
-   oc.drawImage(cardCanvas,0,0,W,H);oc.restore();
-   if(variant.mirror){
-    const mirrored=document.createElement('canvas');mirrored.width=oriented.width;mirrored.height=oriented.height;
-    const mc=mirrored.getContext('2d',{willReadFrequently:true});
-    mc.translate(mirrored.width,0);mc.scale(-1,1);mc.drawImage(oriented,0,0);
-    oriented.width=mirrored.width;oriented.height=mirrored.height;
-    oriented.getContext('2d').drawImage(mirrored,0,0);
-   }
-   // OCR the entire card, not just the upper half. This lets the position of
-   // every text line be compared against the title-bar position for each
-   // possible top edge, without clipping a title on quarter-turn attempts.
-   const scan=document.createElement('canvas');scan.width=1680;scan.height=Math.round(1680*oriented.height/oriented.width);
-   const sc=scan.getContext('2d',{willReadFrequently:true});
-   sc.imageSmoothingEnabled=true;sc.imageSmoothingQuality='high';
-   sc.drawImage(oriented,0,0,oriented.width,oriented.height,0,0,scan.width,scan.height);
-   const pixels=sc.getImageData(0,0,scan.width,scan.height),d=pixels.data;
-   // Lift shadows and expand local tonal separation while retaining the
-   // complete card layout so the title line can be located geometrically.
-   for(let n=0;n<d.length;n+=4){
-    const lum=d[n]*.299+d[n+1]*.587+d[n+2]*.114;
-    const value=Math.max(0,Math.min(255,(lum-88)*1.95+150));
-    d[n]=d[n+1]=d[n+2]=value;
-   }
-   sc.putImageData(pixels,0,0);
-   await worker.setParameters({tessedit_pageseg_mode:T.PSM.SPARSE_TEXT,preserve_interword_spaces:'1'});
-   const result=await worker.recognize(scan),raw=String(result?.data?.text||'');
-   const lines=(result?.data?.lines||[]).map(line=>{
-    const text=cleanOcrCardTitle(line.text||''),box=line.bbox||{};
-    const x0=Number(box.x0||0),x1=Number(box.x1||0),y0=Number(box.y0||0),y1=Number(box.y1||0);
-    return {text,raw:String(line.text||''),ocrConfidence:Math.max(0,Math.min(100,Number(line.confidence)||0)),
-     x:(x0+x1)/2,y:(y0+y1)/2,width:Math.max(0,x1-x0),height:Math.max(0,y1-y0),bbox:box};
-   }).filter(line=>line.text.length>=3);
-   // On a Magic card the title is a single text line close to the top edge.
-   // Prefer that band strongly; don't let high-confidence rules text lower
-   // down the card outrank a weaker but correctly positioned title.
-   const titleLines=lines.filter(line=>line.y<=scan.height*.145&&line.x<=scan.width*.97)
-    .sort((a,b)=>{
-     const score=line=>line.ocrConfidence
-      +Math.min(12,(line.width/scan.width)*18)
-      -Math.abs((line.y/scan.height)-.075)*150
-      -(line.x/scan.width)*2;
-     return score(b)-score(a);
-    });
-   const chosen=titleLines[0]||lines.filter(line=>line.y<=scan.height*.22)
-    .sort((a,b)=>b.ocrConfidence-a.ocrConfidence)[0];
-   const fallback=cleanOcrCardTitle(raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)[0]||raw);
-   const title=chosen?.text||fallback;
-   const positionScore=chosen?Math.max(0,1-Math.abs((chosen.y/scan.height)-.075)/.145)*18:0;
-   results.push({
-    title,raw,ocrConfidence:chosen?.ocrConfidence??Math.max(0,Math.min(100,Number(result?.data?.confidence)||0)),
-    orientation:variant.label,rotationDegrees:variant.rotation,mirrored:variant.mirror,
-    extractionRegion:'full-card-title-band',titleLineY:chosen?.y??null,titleLineX:chosen?.x??null,
-    titleLineWidth:chosen?.width??null,detectedTitleLines:titleLines.length,
-    orientationScore:(chosen?.ocrConfidence||0)+positionScore
-   });
-  }
- }finally{
-  await worker.setParameters({tessedit_pageseg_mode:T.PSM.SINGLE_LINE,preserve_interword_spaces:'1'});
- }
- const candidates=results.filter(r=>r.title.length>=3)
-  .sort((a,b)=>b.orientationScore-a.orientationScore||b.ocrConfidence-a.ocrConfidence);
- if(!candidates.length)throw new Error('Could not locate readable title text in any card orientation. Try reducing glare and keeping the full card visible.');
- return {...candidates[0],candidates,attempts:results};
-}
-async function resolveOcrTitleWithScryfall(ocr,playerIndex){
- const matches=[],diagnostics=[],seen=new Set();
- const ocrCandidates=(ocr.candidates||[ocr]).slice(0,4);
- for(const read of ocrCandidates){
-  const query=read.title,unique=new Map();
-  try{
-   const data=await scryfallFetch('https://api.scryfall.com/cards/autocomplete?q='+encodeURIComponent(query));
-   for(const name of (data.data||[]))unique.set(name.toLowerCase(),name);
-  }catch(error){diagnostics.push({query,source:'autocomplete',error:error.message||String(error)})}
-  // Fuzzy lookup is a fallback for imperfect OCR, not the primary route.
-  if(!unique.size){
-   try{const fuzzy=await scryfallFetch('https://api.scryfall.com/cards/named?fuzzy='+encodeURIComponent(query));if(fuzzy?.name)unique.set(fuzzy.name.toLowerCase(),fuzzy.name)}
-   catch(error){diagnostics.push({query,source:'fuzzy',error:error.message||String(error)})}
-  }
-  const ranked=[...unique.values()].map(name=>({name,similarity:cardEditSimilarity(query,name),read})).sort((a,b)=>b.similarity-a.similarity).slice(0,5);
-  for(const candidate of ranked){
-   if(candidate.similarity<.42||seen.has(candidate.name.toLowerCase()))continue;
-   try{
-    const card=await scryfallFetch('https://api.scryfall.com/cards/named?exact='+encodeURIComponent(candidate.name));
-    seen.add(card.name.toLowerCase());
-    const score=Math.max(0,Math.min(.99,(candidate.read.ocrConfidence/100)*candidate.similarity));
-    matches.push({
-     name:card.name,type:card.type_line||'Card',text:cardRules(card),
-     image:cardImage(card,'normal')||cardImage(card,'small'),score,
-     evidence:'OCR '+candidate.read.ocrConfidence+'% ('+candidate.read.orientation+') · title match '+Math.round(candidate.similarity*100)+'%',
-     owner:players[playerIndex]?.name||'Unknown',scryfallId:card.id,
-     sim:candidate.similarity,confidence:Math.round(score*100),recognition:'local-ocr',visibleTitle:query
-    });
-   }catch(error){diagnostics.push({query,candidate:candidate.name,error:error.message||'No Scryfall card'})}
-  }
- }
- matches.sort((a,b)=>b.score-a.score);
- return {matches:matches.slice(0,10),diagnostics,ocr};
-}
 
-// Independent visual-recognition layer. This compares the isolated card image
-// with Scryfall reference images; it does not alter isolation, OCR, or text matching.
-function ttVisualDescriptor(source){
- const canvas=document.createElement('canvas');canvas.width=24;canvas.height=34;
- const ctx=canvas.getContext('2d',{willReadFrequently:true});
- ctx.fillStyle='#808080';ctx.fillRect(0,0,24,34);
- ctx.drawImage(source,0,0,24,34);
- const data=ctx.getImageData(0,0,24,34).data,features=[];
- // Use a normalized luminance/chroma descriptor. Ignore the outer frame and
- // emphasize the illustration region, which is less sensitive to title OCR.
- for(let y=3;y<31;y++)for(let x=2;x<22;x++){
-  const p=(y*24+x)*4,r=data[p]/255,g=data[p+1]/255,b=data[p+2]/255;
-  const lum=.299*r+.587*g+.114*b;
-  features.push(lum,(r-g)*.5,(b-(r+g)*.5)*.5);
- }
- const mean=[0,0,0];for(let i=0;i<features.length;i+=3){mean[0]+=features[i];mean[1]+=features[i+1];mean[2]+=features[i+2]}
- const count=features.length/3;for(let k=0;k<3;k++)mean[k]/=count;
- let norm=0;for(let i=0;i<features.length;i+=3){for(let k=0;k<3;k++){features[i+k]-=mean[k];norm+=features[i+k]*features[i+k]}}
- norm=Math.sqrt(norm)||1;for(let i=0;i<features.length;i++)features[i]/=norm;
- return {features,mean};
-}
-function ttVisualSimilarity(a,b){
- if(!a||!b||a.features.length!==b.features.length)return 0;
- let dot=0;for(let i=0;i<a.features.length;i++)dot+=a.features[i]*b.features[i];
- // cosine similarity is mapped to a readable 0-100 percentage.
- return Math.max(0,Math.min(100,((dot+1)/2)*100));
-}
-async function ttLoadReferenceDescriptor(url){
- return new Promise((resolve,reject)=>{
-  const img=new Image();img.crossOrigin='anonymous';
-  img.onload=()=>{try{resolve(ttVisualDescriptor(img))}catch(e){reject(e)}};
-  img.onerror=()=>reject(new Error('Reference image unavailable'));
-  img.src=url;
- });
-}
-async function runIndependentVisualRecognition(cardCanvas,candidates){
- const target=ttVisualDescriptor(cardCanvas),ranked=[];
- for(const candidate of candidates){
-  if(!candidate.image)continue;
-  try{
-   const reference=await ttLoadReferenceDescriptor(candidate.image);
-   const visual=ttVisualSimilarity(target,reference);
-   // Keep OCR/text and visual evidence separate; fusion only reorders known,
-   // Scryfall-verified candidates and never invents a card identity.
-   const textScore=Math.max(0,Math.min(1,Number(candidate.score)||0));
-   const visualScore=visual/100;
-   const combined=textScore*.45+visualScore*.55;
-   ranked.push({...candidate,visualConfidence:Math.round(visual),score:combined,
-    confidence:Math.round(combined*100),
-    evidence:(candidate.evidence||'Text match')+' · visual similarity '+Math.round(visual)+'%'+' · combined '+Math.round(combined*100)+'%',
-    recognition:'hybrid-ocr-visual'});
-  }catch(error){
-   ranked.push({...candidate,visualConfidence:null,score:Number(candidate.score)||0,
-    confidence:Math.round((Number(candidate.score)||0)*100),
-    evidence:(candidate.evidence||'Text match')+' · visual comparison unavailable'});
-  }
- }
- return ranked.sort((a,b)=>b.score-a.score);
-}
 
-async function scanCardFeed(i,clickPoint){
- if(!clickPoint||!cardScanEnabled[i]||cardScanBusy[i])return;
- const video=document.querySelector('#feed'+i+' video.feed-video');
- if(!video||video.readyState<2||!video.videoWidth){toast('Camera feed is not ready yet');return}
- if(cardRecognitionBusyGlobal){toast('Card recognition is busy — please try again shortly');return}
- cardScanBusy[i]=true;cardRecognitionBusyGlobal=true;
- try{
-  const cv=await loadCardCv();
-  const feedElement=document.getElementById('feed'+i);
-  const imageBox=ttFeedImageRect(feedElement,i);
-  let sourceX=(clickPoint.x-imageBox.left)/Math.max(1,imageBox.width)*video.videoWidth;
-  let sourceY=(clickPoint.y-imageBox.top)/Math.max(1,imageBox.height)*video.videoHeight;
-  const insideRenderedImage=sourceX>=0&&sourceX<=video.videoWidth&&sourceY>=0&&sourceY<=video.videoHeight;
-  if(players[i]?.feedFlipX)sourceX=video.videoWidth-sourceX;
-  if(players[i]?.feedFlipY)sourceY=video.videoHeight-sourceY;
-  let targetCrop=insideRenderedImage?detectCardNearClick(video,cv,sourceX,sourceY):null;
-  let detector={width:video.videoWidth,height:video.videoHeight,scale:1};
-  let crops=[];
-  // Full-frame contour detection is a fallback only; avoid scanning every card
-  // when the clicked-card detector has already isolated the requested card.
-  if(!targetCrop&&insideRenderedImage){
-   crops=detectCardTitleCrops(video,cv);
-   detector=crops.detector||detector;
-   const px=sourceX*detector.scale,py=sourceY*detector.scale;
-   const pointInPolygon=(point,poly)=>{let inside=false;for(let a=0,b=poly.length-1;a<poly.length;b=a++){const pa=poly[a],pb=poly[b];if(((pa.y>point.y)!==(pb.y>point.y))&&(point.x<(pb.x-pa.x)*(point.y-pa.y)/(pb.y-pa.y)+pa.x))inside=!inside}return inside};
-   targetCrop=crops.filter(c=>c.pts?.length===4&&pointInPolygon({x:px,y:py},c.pts)).sort((a,b)=>b.score-a.score)[0]||null;
-  }
-  showCardDetectionOverlay(i,clickPoint,crops,targetCrop,imageBox,video.videoWidth,video.videoHeight,detector);
-  if(!targetCrop){
-   setCardScanOverlay(i,'<div class="card-scan-overlay card-scan-debug" id="cardScanOverlay'+i+'"><div class="card-scan-copy"><strong>Could not isolate the clicked card</strong><small>Try clicking nearer the centre of the card, with all four edges visible. No other card will be analysed.</small></div></div>');
-   showCardNotRecognisedSearch(i,clickPoint,'Card not recognised. Search for it manually to add it to '+players[i].name+'’s Battlefield Reference.');
-   toast('Card not recognised — search for it manually');
-   return;
-  }
-  const ocr=await identifyCardTitleLocally(targetCrop.cardCanvas);
-  const resolved=await resolveOcrTitleWithScryfall(ocr,i);
-  // Visual matching is a separate, additional pass over verified Scryfall
-  // candidates. If it cannot run, the original OCR ranking remains intact.
-  const visualRanked=resolved.matches.length
-   ? await runIndependentVisualRecognition(targetCrop.cardCanvas,resolved.matches)
-   : [];
-  if(!visualRanked.length){
-   setCardScanOverlay(i,'<div class="card-scan-overlay card-scan-debug" id="cardScanOverlay'+i+'"><div class="card-scan-copy"><strong>Could not match “'+esc(ocr.title)+'”</strong><small>Try again with the card title sharper, larger and free of glare.</small></div></div>');
-   showCardNotRecognisedSearch(i,clickPoint,'We could not verify the card title. Search for it manually to add it to '+players[i].name+'’s Battlefield Reference.');
-   toast('Card not recognised — search for it manually');
-   return;
-  }
-  if(!resolved.matches.length){
-   setCardScanOverlay(i,'<div class="card-scan-overlay card-scan-debug" id="cardScanOverlay'+i+'"><div class="card-scan-copy"><strong>No verified card suggestions</strong><small>AI suggestions could not be verified against Scryfall. Try again with a clearer view.</small></div></div>');
-   showCardNotRecognisedSearch(i,clickPoint,'No verified suggestion was found. Search for the card manually.');
-   toast('Card not recognised — search for it manually');
-   return;
-  }
-  cardScanChoices[i]=visualRanked.slice(0,2);
-  showCardScanChoices(i,cardScanChoices[i],clickPoint);
-  setCardScanOverlay(i,cardScanOverlayMarkup(i));
-  toast('Compared text and artwork — choose the correct card for '+(players[i]?.name||'this player'));
- }catch(e){
-  console.error('Table Tap local OCR card recognition failed:',e);
-  showCardNotRecognisedSearch(i,clickPoint,'Automatic recognition failed. Search for the card manually.');
-  toast('Card not recognised — search for it manually');
- }finally{
-  cardScanBusy[i]=false;cardRecognitionBusyGlobal=false;
-  hideCardScanProgress(i);
- }
-}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 function showCardSearchDropdown(i,point){
  const feed=$('feed'+i);if(!feed||!players[i])return;
  document.querySelectorAll('.card-manual-search-layer').forEach(el=>el.remove());
@@ -3197,28 +2672,11 @@ async function addCameraSearchCard(i,name,layer){
  }catch(error){results.innerHTML='<div class="muted small">Could not add that card. Try another search.</div>'}
 }
 
-function showCardScanProgress(i,point){
- const feed=$('feed'+i);if(!feed)return;
- feed.querySelector('.card-scan-progress')?.remove();
- const marker=document.createElement('div');marker.className='card-scan-progress';marker.style.left=point.x+'px';marker.style.top=point.y+'px';
- marker.innerHTML='<span class="card-scan-progress-icon" aria-hidden="true">🔍</span><small>Analysing selected card…</small>';
- feed.appendChild(marker);
-}
-function hideCardScanProgress(i){$('feed'+i)?.querySelector('.card-scan-progress')?.remove()}
-function showCardDetectionOverlay(i,clickPoint,crops,target,imageBox,videoW,videoH,detector){
- const feed=$('feed'+i);if(!feed)return;
- const previousVisual=feed.querySelector('.card-detection-visual');if(previousVisual)previousVisual.remove();
- const mapPoint=p=>{let x=(p.x/Math.max(1,detector.scale))/videoW,y=(p.y/Math.max(1,detector.scale))/videoH;if(players[i]?.feedFlipX)x=1-x;if(players[i]?.feedFlipY)y=1-y;return {x:imageBox.left+x*imageBox.width,y:imageBox.top+y*imageBox.height}};
- const shapes=target?[{c:target,selected:true}]:[];
- const polys=shapes.map(({c,selected})=>{const pts=(c.pts||[]).map(mapPoint);return '<polygon points="'+pts.map(p=>p.x.toFixed(1)+','+p.y.toFixed(1)).join(' ')+'" fill="'+(selected?'#f4ca4c22':'#8ca2c522')+'" stroke="'+(selected?'#ffd45c':'#9aabc0')+'" stroke-width="'+(selected?'3':'1.5')+'" stroke-dasharray="'+(selected?'none':'7 5')+'"/>'}).join('');
- const x=clickPoint.x,y=clickPoint.y;
- const layer=document.createElement('div');layer.className='card-detection-visual';layer.style.cssText='position:absolute;inset:0;z-index:22;pointer-events:none;overflow:hidden';
- layer.innerHTML='<svg viewBox="0 0 '+feed.clientWidth+' '+feed.clientHeight+'" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;overflow:visible">'+polys+'<circle cx="'+x+'" cy="'+y+'" r="8" fill="#ff5263" stroke="#fff" stroke-width="2"/><path d="M '+(x-16)+' '+y+' H '+(x+16)+' M '+x+' '+(y-16)+' V '+(y+16)+'" stroke="#ff5263" stroke-width="2"/></svg>';
- feed.appendChild(layer);
-}
+
+
+
 function requestCardScan(e,i){
- // Card recognition is intentionally disabled. Any click on the feed opens
- // Scryfall search for the player who owns that feed; no image analysis runs.
+ // Clicking a feed opens Scryfall search for the player who owns that feed.
  if(e.target.closest('button,.feed-token,.card-manual-search-layer'))return;
  const feed=$('feed'+i);if(!feed||!players[i]||players[i].emptySeat)return;
  const rect=feed.getBoundingClientRect();
@@ -3226,25 +2684,10 @@ function requestCardScan(e,i){
  showCardSearchDropdown(i,point);
 }
 
-function showCardScanChoices(i,choices,point){
- const feed=$('feed'+i);if(!feed)return;
- feed.querySelector('.card-scan-choice-layer')?.remove();
- const layer=document.createElement('div');layer.className='card-scan-choice-layer';
- layer.style.cssText='position:absolute;z-index:30;left:'+Math.max(6,Math.min(feed.clientWidth-190,point.x+10))+'px;top:'+Math.max(6,Math.min(feed.clientHeight-155,point.y-65))+'px;display:flex;align-items:flex-end;gap:7px;pointer-events:auto';
- layer.innerHTML=choices.map((c,n)=>'<button type="button" class="card-scan-choice '+(n?'secondary':'primary-choice')+'" onclick="chooseCardScan('+i+','+n+')" title="Select '+esc(c.name)+'" style="position:relative;width:'+(n?76:94)+'px;height:'+(n?106:132)+'px;padding:3px;border:2px solid '+(n?'#9aabc3':'#f6d36b')+';border-radius:7px;background:#091321;box-shadow:0 5px 18px #000b;flex:0 0 auto"><img src="'+esc(c.image||'')+'" alt="" style="width:100%;height:100%;object-fit:contain;border-radius:4px"><span style="position:absolute;left:2px;right:2px;top:2px;padding:3px 2px;border-radius:4px;background:#07111ddd;color:#fff;font-size:11px;font-weight:900;text-align:center">'+Math.round(c.score*100)+'%</span><span style="position:absolute;left:0;right:0;bottom:0;padding:3px;background:#07111dee;color:#fff;font-size:9px;line-height:1.1;overflow-wrap:anywhere">'+esc(c.name)+'</span></button>').join('');
- feed.appendChild(layer);
-}
-function chooseCardScan(i,n){
- const c=(cardScanChoices[i]||[])[n];if(!c||!players[i])return;
- const owner=players[i].name;
- // Duplicate entries are intentionally permitted; players can clean these up
- // themselves in the Battlefield Reference panel.
- cards.push({id:'scan-'+crypto.randomUUID(),name:c.name,type:c.type,text:c.text,owner,counters:{},image_uris:{small:c.image,normal:c.image},recognition:c.recognition||'camera-vision',scryfallId:c.scryfallId});
- renderCards();ttPublish();toast('Added '+c.name+' to '+owner+'’s Battlefield Reference');
- $('feed'+i)?.querySelector('.card-scan-choice-layer')?.remove();delete cardScanChoices[i];
-}
-function confirmScannedCard(i){const c=cardScanCandidates[i];if(!c||!players[i])return;const owner=players[i].name;if(!cards.some(x=>x.owner===owner&&x.name===c.name)){cards.push({id:'scan-'+crypto.randomUUID(),name:c.name,type:c.type,text:c.text,owner,counters:{},image_uris:{small:c.image,normal:c.image},recognition:'local-ocr'});renderCards();ttPublish();toast('Confirmed '+c.name+' for '+owner)}else toast(c.name+' is already listed for '+owner);delete cardScanCandidates[i];delete cardScanQueues[i];setCardScanOverlay(i,cardScanOverlayMarkup(i))}
-function dismissScannedCard(i){delete cardScanQueues[i];delete cardScanCandidates[i];delete cardScanLastSeen[i];setCardScanOverlay(i,cardScanOverlayMarkup(i))}
+
+
+
+
 
 
 ttHandleLeagueInvite();
@@ -3254,10 +2697,37 @@ function ttInitialiseDashboardAccount(){ttEnsureLeagueAuth().then(()=>ttRefreshL
 ttInitialiseDashboardAccount();
 window.addEventListener('pageshow',()=>ttInitialiseDashboardAccount());
 </script>
-<style id="live-card-recognition">
-.card-scan-overlay{position:absolute;left:8px;right:8px;bottom:8px;z-index:8;display:flex;align-items:center;gap:8px;padding:7px 9px;background:#091321ed;border:1px solid #526d92;border-radius:9px;color:#eef5ff;font-size:11px;pointer-events:auto;max-height:112px;overflow:hidden}
-.card-scan-overlay.hidden{display:none!important}.card-scan-overlay img{width:42px;height:59px;object-fit:cover;border-radius:4px;flex:0 0 auto}.card-scan-copy{min-width:0;flex:1}.card-scan-copy strong{display:block;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.card-scan-copy small{display:block;color:#b8c8dc;margin-top:3px}.card-scan-actions{display:flex;gap:4px;flex-wrap:wrap}.card-scan-actions button{font-size:10px!important;padding:4px 7px!important;min-height:24px!important}
-</style>
+<script id="table-invite-load-fallback">
+/* Retry table-invite handling after the main app script has finished loading.
+   This is deliberately isolated so an earlier runtime error in the app's
+   initialisation cannot silently prevent the invite URL from being processed. */
+(function(){
+ let handling=false;
+ function processTableInvite(){
+  const params=new URLSearchParams(window.location.search);
+  if(!params.get('join')||handling)return;
+  if(typeof window.ttHandleTableInvite!=='function'){
+   console.warn('Table invite is present, but the invite handler is not available yet.');
+   return;
+  }
+  handling=true;
+  try{
+   window.ttHandleTableInvite();
+   if(new URLSearchParams(window.location.search).has('join'))handling=false;
+  }catch(error){
+   handling=false;
+   console.error('Could not process table invite after page load:',error);
+  }
+ }
+ if(document.readyState==='loading'){
+  document.addEventListener('DOMContentLoaded',processTableInvite,{once:true});
+ }else{
+  processTableInvite();
+ }
+ window.addEventListener('load',processTableInvite,{once:true});
+ window.addEventListener('pageshow',processTableInvite);
+})();
+</script>
 <style id="player-toolbar-cleanup">
 #playerGrid.players.online-room .player-media-controls,#playerGrid.players.seats-4 .player-media-controls{display:flex!important;align-items:center!important;justify-content:flex-end!important;flex-wrap:wrap!important;gap:5px!important;padding:0!important;background:transparent!important;background-color:transparent!important;background-image:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;min-width:0!important;margin-left:auto!important}
 #playerGrid.players.online-room .feed-adjustments,#playerGrid.players.seats-4 .feed-adjustments,#playerGrid.players.online-room .feed-flip-controls,#playerGrid.players.seats-4 .feed-flip-controls{display:contents!important}
@@ -3283,27 +2753,6 @@ window.addEventListener('pageshow',()=>ttInitialiseDashboardAccount());
 #playerGrid.players.online-room .player-bottom-bar:before,#playerGrid.players.online-room .player-bottom-bar:after,
 #playerGrid.players.seats-4 .player-bottom-bar:before,#playerGrid.players.seats-4 .player-bottom-bar:after{display:none!important;content:none!important}
 #playerGrid.players.online-room>.player:not(.empty-seat),#playerGrid.players.seats-4>.player:not(.empty-seat){background-color:transparent}
-</style>
-
-<style id="card-scan-diagnostics-v2">
-.card-scan-overlay.card-scan-debug{max-height:112px;overflow:hidden}
-.card-scan-overlay.card-scan-debug:has(details[open]){max-height:65%!important;overflow:auto!important;align-items:flex-start}
-.card-scan-debug details{margin-top:5px;color:#d9e6f6}
-.card-scan-debug summary{cursor:pointer;font-size:10px;font-weight:700}
-.card-debug-list{display:flex;flex-direction:column;gap:8px;margin-top:8px}
-.card-debug-row{display:flex;gap:8px;align-items:flex-start;padding:7px;background:#142337;border:1px solid #334b68;border-radius:6px;flex-wrap:wrap}
-.card-debug-row img{width:220px;max-width:42%;height:auto;object-fit:contain;background:#fff;border-radius:3px}
-.card-debug-row img.card-debug-full{width:120px;max-width:25%}
-.card-debug-row>div{min-width:150px;flex:1;display:flex;flex-direction:column;gap:3px}
-.card-debug-row small,.card-debug-matches small{display:block;white-space:normal;overflow-wrap:anywhere;color:#d6e3f2}
-.card-debug-matches{display:flex;flex-direction:column;gap:3px;margin-top:8px;padding:7px;background:#101b29;border-radius:5px}
-</style><style id="card-scan-progress-ui">
-.card-scan-overlay{pointer-events:none!important}
-.card-scan-overlay button,.card-scan-overlay summary{pointer-events:auto!important}
-.card-scan-progress{position:absolute;z-index:29;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:3px;pointer-events:none;filter:drop-shadow(0 2px 5px #000)}
-.card-scan-progress-icon{width:38px;height:38px;display:grid;place-items:center;border:2px solid #f6d36b;border-radius:50%;background:#091321ed;font-size:22px;animation:cardScanPulse .85s ease-in-out infinite alternate}
-.card-scan-progress small{padding:3px 6px;border-radius:5px;background:#091321ed;color:#fff;font-size:10px;font-weight:800;white-space:nowrap}
-@keyframes cardScanPulse{from{transform:scale(.88);box-shadow:0 0 0 0 #f6d36b22}to{transform:scale(1.12);box-shadow:0 0 0 7px #f6d36b33}}
 </style>
 
 <style id="player-footer-remove-blue-container-final">
