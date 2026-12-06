@@ -25,10 +25,10 @@ function ttSetLeagueFormMode(type){
  ttLeagueFormType=type;const mm=type==='magic_mondays';
  $('customLeagueEyebrow').textContent=mm?'Fixed rules · Magic Mondays':'Build your own rules';
  $('customLeagueHeading').textContent=mm?'Magic Mondays league':'Custom league creator';
- $('customLeagueIntro').textContent=mm?'Magic Mondays uses fixed scoring rules. Just choose how many players take part and enter each player\'s name (including your own).':'Set up your league, add every player\'s name (including your own), and choose the points awarded for each finishing position.';
+ $('customLeagueIntro').textContent=mm?'Magic Mondays uses fixed scoring rules. You can rename the league, then choose how many players take part and enter each player\'s name (including your own).':'Set up your league, add every player\'s name (including your own), and choose the points awarded for each finishing position.';
  ['customLeaguePointsSection','customNotesLabel','customNotes'].forEach(id=>$(id).classList.toggle('hidden',mm));
  $('mmRulesBlock').classList.toggle('hidden',!mm);$('mmRulesBlock').innerHTML=mm?'<h3>Magic Mondays rules</h3>'+ttMagicMondaysRulesHtml():'';
- if(mm)$('customLeagueName').value='Magic Mondays';$('customLeagueName').readOnly=mm;
+ if(mm&&!ttLeagueEditingId)$('customLeagueName').value='Magic Mondays';$('customLeagueName').readOnly=false;
  $('saveCustomLeague').textContent=ttLeagueEditingId?'Save league changes':(mm?'Create Magic Mondays league':'Create custom league');
 }
 function ttResetCustomLeagueForm(){
@@ -412,7 +412,7 @@ $('saveCustomLeague').onclick=async()=>{
   await ttEnsureLeagueAuth();const obj=ttReadCustomLeagueForm();
   let leagueId=ttLeagueEditingId;
   if(leagueId){const {error}=await ttSupabase.rpc('update_table_tap_custom_league',{p_league_id:leagueId,p_name:obj.name,p_players:obj.players,p_points:obj.points,p_notes:obj.notes});if(error)throw error}
-  else{const mmNew=ttLeagueFormType==='magic_mondays';const {data,error}=mmNew?await ttSupabase.rpc('create_table_tap_magic_mondays_league',{p_players:obj.players}):await ttSupabase.rpc('create_table_tap_custom_league',{p_name:obj.name,p_players:obj.players,p_points:obj.points,p_notes:obj.notes});if(error)throw error;leagueId=data}
+  else{const mmNew=ttLeagueFormType==='magic_mondays';const {data,error}=mmNew?await ttSupabase.rpc('create_table_tap_magic_mondays_league',{p_players:obj.players,p_name:obj.name}):await ttSupabase.rpc('create_table_tap_custom_league',{p_name:obj.name,p_players:obj.players,p_points:obj.points,p_notes:obj.notes});if(error)throw error;leagueId=data}
   $('customSaved').textContent=ttLeagueEditingId?'League changes saved. Invited players can view the updated data.':'League created and saved to your Table Tap account.';
   $('customLeagueInvite').classList.remove('hidden');$('customLeagueInvite').innerHTML='<p class="muted small">Your league has been saved. Create an invite link to give other players read-only access.</p><button type="button" id="createInitialLeagueInvite" class="primary">Invite players to view this league</button><div id="initialLeagueInviteResult"></div>';
   $('createInitialLeagueInvite').onclick=async()=>{const {data,error}=await ttSupabase.rpc('create_table_tap_league_invite',{p_league_id:leagueId});if(error){toast(error.message||'Could not create invite link');return}const url=new URL(window.location.href);url.searchParams.set('leagueInvite',data);const link=url.toString();$('initialLeagueInviteResult').innerHTML='<div class="league-invite-link-row"><input class="field" id="initialLeagueInviteUrl" readonly value="'+ttLeagueEsc(link)+'"><button type="button" class="primary" id="copyInitialLeagueInvite">Copy link</button></div>';$('copyInitialLeagueInvite').onclick=async()=>{try{await navigator.clipboard.writeText(link);toast('Invite link copied')}catch(e){$('initialLeagueInviteUrl').select();document.execCommand('copy');toast('Invite link copied')}}};
