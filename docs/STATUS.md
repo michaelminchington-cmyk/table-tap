@@ -12,3 +12,4 @@ Newest first. Each entry: date, branch, commit ID, what changed, what was verifi
 Video quality raised to 1080p capture with per-peer bitrate caps (4 players = 3 Mbps each).
 Fixed: open card searches and typing are no longer interrupted when another player acts (js/13-startup.js).
 5-player table layout: first four panels fill the screen, fifth panel reached by scrolling (css/patches.css).
+Video hardening: lost offers are resent, stuck connections restart themselves, and a reconnect (↻) button sits next to the zoom slider on each player panel (js/01, js/11, css/patches.css).
