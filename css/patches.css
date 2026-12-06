@@ -675,3 +675,14 @@
 @media(min-width:561px){
 #playerGrid.players.online-room.grid-view.seats-5{height:auto!important;min-height:0!important;max-height:none!important;grid-template-rows:repeat(3,max(265px,calc((100vh - 122px) / 2)))!important;grid-auto-rows:max(265px,calc((100vh - 122px) / 2))!important}
 }
+
+/* Refresh-video button, sits next to the zoom slider (same size as the flip buttons) */
+#playerGrid .feed-refresh-button{width:27px!important;min-width:27px!important;height:26px!important;min-height:26px!important;padding:2px!important;font-size:19px!important;font-weight:700!important;line-height:1!important;border-radius:7px!important;flex:0 0 auto}
+/* Make room for the refresh button on mid-size screens: the camera buttons are packed slightly tighter and the commander boxes a little narrower
+   (full commander names still show when you hover or click them). On large screens (1800px and up) nothing changes. */
+@media(min-width:761px) and (max-width:1799px){
+#playerGrid.players.online-room .player-bottom-bar .commander-inputs .commander-name-field{flex:0 1 74px!important;width:74px!important;min-width:44px!important;max-width:74px!important}
+#playerGrid.players.online-room .player-bottom-bar .player-media-controls,#playerGrid.players.online-room .player-bottom-bar .feed-adjustments{gap:3px!important}
+#playerGrid.players.online-room .player-bottom-bar .feed-flip-button,#playerGrid.players.online-room .player-bottom-bar .feed-refresh-button,#playerGrid.players.online-room .player-bottom-bar .magnify-toggle{width:24px!important;min-width:24px!important;padding-left:1px!important;padding-right:1px!important}
+#playerGrid.players.online-room .player-bottom-bar .camera-seat-toggle,#playerGrid.players.online-room .player-bottom-bar .mic-switch{padding-left:4px!important;padding-right:4px!important;gap:3px!important}
+}
