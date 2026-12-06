@@ -34,36 +34,79 @@
 </div><div id="tableSidebar" class="table-sidebar hidden"><div class="table-tools"><div class="side-popover-title">Table Tools</div><div class="side-tool"><button class="side-tool-trigger" type="button" data-layout="grid" id="gridViewButton">▦ &nbsp; Grid view</button></div><div class="side-tool"><button class="side-tool-trigger" type="button" data-layout="big-picture" id="focusViewButton">▣ &nbsp; Big Picture View</button></div><div class="side-section-divider" role="separator" aria-hidden="true"></div><div class="side-tool"><button class="side-tool-trigger" type="button">▦ &nbsp; Counter tray</button><div class="side-popover counter-popover"><div class="side-popover-title">Counter tray</div><div class="muted small">Drag a counter onto any player’s camera feed.</div><div class="tray" id="counterTray"></div></div></div><div class="side-tool"><button class="side-tool-trigger" type="button">↕ &nbsp; Turn order</button><div class="side-popover"><div class="side-popover-title">Turn order</div><div class="muted small">Drag players to change the order.</div><div id="turnOrderList" class="turn-order-list side-turn-order"></div></div></div><div class="side-tool"><button class="side-tool-trigger" type="button">✍ &nbsp; Contracts</button><div class="side-popover contracts-popover"><div class="side-popover-title">Current contracts</div><button class="primary side-propose" onclick="openDealProposalModal()">＋ Propose a deal</button><div id="roomContracts" class="muted small">No active contracts.</div></div></div><div class="side-section-divider" role="separator" aria-hidden="true"></div><button id="copyCode" class="side-tool-trigger">Copy invite link</button><button class="side-tool-trigger ghost" id="leaveRoom">Leave table</button><button class="side-tool-trigger" id="endRoom" type="button" hidden>End current session</button></div><div class="table-tools table-dice-tools"><div class="side-popover-title">Dice & Coin</div><div class="dice-actions"><button type="button" onclick="rollFor(ttLocalPlayerIndex(),6)">D6</button><button type="button" onclick="rollFor(ttLocalPlayerIndex(),20)">D20</button><button type="button" onclick="flipFor(ttLocalPlayerIndex())">Flip coin</button></div><div class="muted small">Results appear on your camera feed and are shared with the table.</div></div><div id="spectatorPanel" class="spectator-panel hidden"><div class="side-popover-title">Spectators <span id="spectatorCount">0</span></div><div id="spectatorNames" class="spectator-names"></div><div id="spectatorJoinPrompt" class="spectator-join-prompt hidden"><div class="spectator-join-copy">A seat is now available at this table.</div><button id="spectatorJoinButton" class="primary spectator-join-button" onclick="ttAcceptOpenSeat()">Ask to join table</button></div></div></div><div class="sidefoot">COMMUNITY EDITION · EARLY BUILD<br><br>Guest session · This browser</div></aside>
 <main class="main">
 <section id="home" class="page">
-<div class="top"><div><div class="eyebrow">Welcome to your table</div><div class="h1">Commander, together.</div><div class="muted">Create a table, invite your pod and get playing.</div></div><div class="actions dashboard-account-actions"><button type="button" id="dashboardSignIn">Sign in</button><button type="button" class="primary" id="dashboardCreateAccount">Create account</button><span id="dashboardSignedInUsername" class="dashboard-signed-in-username hidden"></span><button type="button" id="dashboardAccountSettings" class="hidden">Account Settings</button><button type="button" id="dashboardSignOut" class="hidden">Sign out</button></div></div>
+<div class="top"><div><div class="eyebrow">Welcome to your table</div><div class="h1">Commander, together.</div><div class="muted">Create a table, invite your pod and get playing.</div></div><div class="actions dashboard-account-actions"><button type="button" id="dashboardSignIn" class="hidden">Sign in</button><button type="button" class="primary hidden" id="dashboardCreateAccount">Create account</button><span id="dashboardSignedInUsername" class="dashboard-signed-in-username hidden"></span><button type="button" id="dashboardAccountSettings" class="hidden">Account Settings</button><button type="button" id="dashboardSignOut" class="hidden">Sign out</button></div></div>
 <div class="grid cols2">
 <div class="panel"><div class="eyebrow">Start playing</div><h2>Create a table</h2><p class="muted">Set up a private room for friends or open a public table.</p><label class="label">Table name</label><input id="tableNameInput" class="field" placeholder="e.g. Friday Night Commander" maxlength="48"><label class="label">Your display name</label><input id="hostName" class="field" value="Player 1"><label class="label" for="tablePlayerCount">Number of players</label><select id="tablePlayerCount" class="field"><option value="2">2 players</option><option value="3">3 players</option><option value="4" selected>4 players</option><option value="5">5 players</option><option value="6">6 players</option></select><label class="label">Room visibility</label><select id="visibility" class="field"><option>Private · invite code</option><option>Public · listed room</option></select><label class="label">Game format</label><select class="field"><option>Commander · 40 life</option><option>Commander · custom life</option><option>Casual multiplayer</option></select><div class="actions" style="margin-top:15px"><button class="primary" id="createRoom">Create table</button><button id="demoRoom">Open demo table</button></div></div>
-<div class="panel"><div class="eyebrow">Have an invite?</div><h2>Join a table</h2><p class="muted">Enter the room code shared by your host.</p><label class="label">Room code</label><input id="joinCode" class="field" placeholder="e.g. MT-4821"><label class="label">Your display name</label><input id="joinName" class="field" placeholder="Your name"><button class="primary" id="joinRoom" style="margin-top:15px">Join table</button><div class="section note">Guest access is enabled in this early build. Persistent accounts and cross-device room joining require the hosted backend, which is not connected yet.</div></div>
+<div class="panel"><div class="eyebrow">Have an invite?</div><h2>Join a table</h2><p class="muted">Enter the room code shared by your host.</p><label class="label">Room code</label><input id="joinCode" class="field" placeholder="e.g. MT-4821"><label class="label">Your display name</label><input id="joinName" class="field" placeholder="Your name"><button class="primary" id="joinRoom" style="margin-top:15px">Join table</button><div class="section note">You can join as a guest. Create an account to keep leagues and a username.</div></div>
 </div>
 <div class="section grid cols3"><div class="panel"><div class="eyebrow">Your games</div><div class="stat">—</div><div class="muted small">No saved games yet</div></div><div class="panel"><div class="eyebrow">Tournament points</div><div class="stat">—</div><div class="muted small">Connect a league to track results</div></div><div class="panel"><div class="eyebrow">Card database</div><div class="stat">Scryfall</div><div class="muted small">Search millions of card printings</div></div></div>
 <div id="joinChoiceModal" class="account-modal hidden" role="dialog" aria-modal="true" aria-labelledby="joinChoiceTitle"><div class="account-modal-card"><button type="button" class="account-modal-close" id="joinChoiceClose" aria-label="Close">×</button><div class="eyebrow">You have been invited</div><h2 id="joinChoiceTitle">Join this table</h2><p class="muted small" id="joinChoiceIntro">Choose how you would like to join.</p><div id="joinChoiceActions" class="join-choice-actions"><button type="button" id="joinChoiceSignIn">Sign in</button><button type="button" class="primary" id="joinChoiceGuest">Continue as guest</button></div><div id="joinNameStep" class="hidden"><label class="label" for="joinDisplayName">Player name</label><input class="field" id="joinDisplayName" maxlength="32" placeholder="Name shown at the table"><button type="button" class="primary" id="joinConfirmName">Join table</button></div></div></div>
 <div id="leagueInviteModal" class="account-modal hidden" role="dialog" aria-modal="true" aria-labelledby="leagueInviteTitle"><div class="account-modal-card"><button type="button" class="account-modal-close" id="leagueInviteClose" aria-label="Close">×</button><div class="eyebrow">League invite</div><h2 id="leagueInviteTitle">You have been invited to view a league</h2><p class="muted small" id="leagueInviteIntro"></p><div id="leagueInviteActions" class="join-choice-actions"></div></div></div>
+</section>
 <div id="accountModal" class="account-modal hidden" role="dialog" aria-modal="true" aria-labelledby="accountModalTitle">
  <div class="account-modal-card">
   <button type="button" class="account-modal-close" id="accountModalClose" aria-label="Close">×</button>
-  <div class="eyebrow">Table Tap account</div><h2 id="accountModalTitle">Create your account</h2>
-  <p class="muted small" id="accountModalIntro">Secure your account so your leagues and results are available across devices.</p>
-  <div class="account-modal-status"><strong id="leagueAccountTitle">Your Table Tap account</strong><p class="muted small" id="leagueAccountStatus">Checking account status…</p></div>
-  <div id="leagueAccountTools">
-   <div id="leagueAccountMessage" class="note">Secure your account to keep your leagues available when you change browser or device.</div>
-   <div id="leagueAccountUpgrade" class="league-account-form">
-    <h3>Create your account</h3><p class="muted small">Add an email to this existing guest account. Any leagues and results already created will stay attached to it.</p>
-    <label class="label" for="leagueAccountUsername">Username</label><input class="field" id="leagueAccountUsername" type="text" autocomplete="nickname" minlength="3" maxlength="24" placeholder="Choose a username"><p class="muted small">This is how you will appear to other players. You can change it later in Account Settings.</p><label class="label" for="leagueAccountEmail">Email address</label><input class="field" id="leagueAccountEmail" type="email" autocomplete="email" placeholder="you@example.com">
-    <button type="button" class="primary" id="leagueAccountSendVerification">Send verification email</button>
-    <p class="muted small">After verifying your email, return here to set a password.</p>
-    <div id="leagueAccountPasswordSetup" class="hidden"><label class="label" for="leagueAccountNewPassword">Create password</label><input class="field" id="leagueAccountNewPassword" type="password" autocomplete="new-password" minlength="8" placeholder="At least 8 characters"><label class="label" for="leagueAccountConfirmPassword">Confirm password</label><input class="field" id="leagueAccountConfirmPassword" type="password" autocomplete="new-password" minlength="8" placeholder="Enter it again"><button type="button" class="primary" id="leagueAccountSetPassword">Save password</button></div>
-   </div>
-   <div id="leagueAccountSettings" class="league-account-form hidden"><h3>Account Settings</h3><label class="label" for="leagueAccountUsernameSetting">Username</label><input class="field" id="leagueAccountUsernameSetting" type="text" autocomplete="nickname" minlength="3" maxlength="24" placeholder="Your username"><button type="button" class="primary" id="leagueAccountSaveUsername">Save username</button><p class="muted small">Your username is visible to other players. Your email address remains your sign-in email.</p></div>
-   <div id="leagueAccountLogin" class="league-account-form hidden"><h3>Sign in to Table Tap</h3><label class="label" for="leagueLoginEmail">Email address</label><input class="field" id="leagueLoginEmail" type="email" autocomplete="email" placeholder="you@example.com"><label class="label" for="leagueLoginPassword">Password</label><input class="field" id="leagueLoginPassword" type="password" autocomplete="current-password" placeholder="Your password"><button type="button" class="primary" id="leagueAccountSignIn">Sign in</button><button type="button" class="ghost" id="leagueAccountResetPassword">Forgot password?</button></div>
+  <div class="eyebrow">Table Tap account</div><h2 id="accountModalTitle">Sign in</h2>
+  <p class="muted small" id="accountModalIntro"></p>
+  <div id="accMessage" class="note hidden" role="status"></div>
+
+  <form id="accSignIn" class="league-account-form hidden" novalidate>
+   <label class="label" for="accLoginEmail">Email address</label><input class="field" id="accLoginEmail" type="email" autocomplete="email" placeholder="you@example.com">
+   <label class="label" for="accLoginPassword">Password</label><input class="field" id="accLoginPassword" type="password" autocomplete="current-password" placeholder="Your password">
+   <label class="acc-check"><input type="checkbox" id="accKeepSignedIn" checked> Keep me signed in on this device</label>
+   <button type="submit" class="primary" id="accSignInButton">Sign in</button>
+   <button type="button" class="ghost acc-link" id="accGoForgot">Forgot password?</button>
+   <button type="button" class="ghost acc-link hidden" id="accResend">Resend verification email</button>
+   <div class="account-modal-switch"><span class="muted small">New to Table Tap?</span><button type="button" class="ghost" id="accGoSignUp">Create an account</button></div>
+  </form>
+
+  <form id="accSignUp" class="league-account-form hidden" novalidate>
+   <label class="label" for="accSignUpUsername">Username</label><input class="field" id="accSignUpUsername" type="text" autocomplete="username" maxlength="24" placeholder="Choose a username"><p class="muted small acc-hint" id="accUsernameHint">3–24 letters, numbers or underscores. This is how other players see you.</p>
+   <label class="label" for="accSignUpEmail">Email address</label><input class="field" id="accSignUpEmail" type="email" autocomplete="email" placeholder="you@example.com">
+   <label class="label" for="accSignUpPassword">Password</label><input class="field" id="accSignUpPassword" type="password" autocomplete="new-password" placeholder="At least 8 characters, with a letter and a number">
+   <label class="label" for="accSignUpConfirm">Confirm password</label><input class="field" id="accSignUpConfirm" type="password" autocomplete="new-password" placeholder="Enter it again">
+   <button type="submit" class="primary" id="accSignUpButton">Create account</button>
+   <p class="muted small">We will email you a link to confirm your address before you can sign in.</p>
+   <div class="account-modal-switch"><span class="muted small">Already have an account?</span><button type="button" class="ghost" id="accGoSignIn">Sign in</button></div>
+  </form>
+
+  <form id="accForgot" class="league-account-form hidden" novalidate>
+   <label class="label" for="accForgotEmail">Email address</label><input class="field" id="accForgotEmail" type="email" autocomplete="email" placeholder="you@example.com">
+   <button type="submit" class="primary" id="accForgotButton">Send reset link</button>
+   <div class="account-modal-switch"><button type="button" class="ghost" id="accForgotBack">← Back to sign in</button></div>
+  </form>
+
+  <form id="accReset" class="league-account-form hidden" novalidate>
+   <label class="label" for="accResetPassword">New password</label><input class="field" id="accResetPassword" type="password" autocomplete="new-password" placeholder="At least 8 characters, with a letter and a number">
+   <label class="label" for="accResetConfirm">Confirm new password</label><input class="field" id="accResetConfirm" type="password" autocomplete="new-password" placeholder="Enter it again">
+   <button type="submit" class="primary" id="accResetButton">Save new password</button>
+  </form>
+
+  <div id="accNotice" class="league-account-form hidden"><button type="button" class="primary" id="accNoticeButton">Back to sign in</button></div>
+
+  <div id="accSettings" class="hidden">
+   <div class="account-modal-status"><strong id="accSettingsWho"></strong><p class="muted small" id="accSettingsEmail"></p></div>
+   <form id="accUsernameForm" class="league-account-form" novalidate><h3>Username</h3>
+    <input class="field" id="accSetUsername" type="text" autocomplete="username" maxlength="24"><p class="muted small acc-hint" id="accSetUsernameHint"></p>
+    <button type="submit" class="primary" id="accSetUsernameButton">Save username</button></form>
+   <form id="accPasswordForm" class="league-account-form" novalidate><h3>Change password</h3>
+    <input class="field" id="accCurPassword" type="password" autocomplete="current-password" placeholder="Current password">
+    <input class="field" id="accNewPassword" type="password" autocomplete="new-password" placeholder="New password">
+    <input class="field" id="accNewConfirm" type="password" autocomplete="new-password" placeholder="Confirm new password">
+    <button type="submit" class="primary" id="accPasswordButton">Change password</button></form>
+   <form id="accEmailForm" class="league-account-form" novalidate><h3>Change email</h3>
+    <input class="field" id="accNewEmail" type="email" autocomplete="email" placeholder="New email address">
+    <input class="field" id="accEmailPassword" type="password" autocomplete="current-password" placeholder="Current password">
+    <button type="submit" class="primary" id="accEmailButton">Change email</button></form>
+   <div class="league-account-form"><h3>Sign out</h3><button type="button" id="accSignOut">Sign out</button></div>
+   <form id="accDeleteForm" class="league-account-form acc-danger" novalidate><h3>Delete account</h3>
+    <p class="muted small">This permanently deletes your account and every league you own. It cannot be undone.</p>
+    <input class="field" id="accDeletePassword" type="password" autocomplete="current-password" placeholder="Enter your password to confirm">
+    <button type="submit" id="accDeleteButton">Delete my account</button></form>
   </div>
-  <div class="account-modal-switch"><span class="muted small">Already have an account?</span> <button type="button" class="ghost" id="accountModalSwitchSignIn">Sign in</button></div>
  </div>
 </div>
-</section>
+
 <section id="room" class="page hidden">
 <div id="liveTableEmpty" class="live-table-empty"><div class="eyebrow">Your table awaits</div><div class="h1">Ready to play?</div><p class="muted">Create a new table for your pod, or join one with an invite code.</p><div class="actions"><button class="primary" id="emptyCreateTable">Create a table</button><button id="emptyJoinTable">Join a table</button></div></div><div id="liveTableContent" class="hidden">
 <div id="playerGrid" class="players"></div>
@@ -78,6 +121,7 @@
 <div id="leagueHome">
 <div class="top"><div><div class="eyebrow">League management</div><div class="h1">Leagues</div><div class="muted">Create a league, follow the standings and revisit past seasons.</div></div></div>
 
+<div id="leagueGuestGate" class="panel"><div class="eyebrow">Account needed</div><h2>Sign in to use leagues</h2><p class="muted">Leagues are saved to your Table Tap account, so you need to be signed in to create or view them. You can still host and join tables as a guest.</p><div class="actions"><button type="button" id="leagueGateSignIn">Sign in</button><button type="button" class="primary" id="leagueGateSignUp">Create account</button></div></div>
 <div class="panel"><button class="primary" id="startNewLeague">＋ Start a New League</button></div>
 <div class="section"><h2>Current Leagues</h2><div class="panel muted small" id="currentLeaguesEmpty">Your active leagues will appear here</div><div id="currentLeaguesList"></div></div>
 <div class="section"><h2>Archived Leagues</h2><div class="panel muted small" id="pastLeaguesEmpty">Your archived leagues will appear here</div><div id="pastLeaguesList"></div>
@@ -129,6 +173,7 @@
 <script src="js/07-card-search-commander-rules.js"></script>
 <script src="js/08-contracts.js"></script>
 <script src="js/09-leagues-accounts.js"></script>
+<script src="js/09b-accounts.js"></script>
 <script src="js/10-supabase-room-sync.js"></script>
 <script src="js/11-video-webrtc.js"></script>
 <script src="js/12-camera-card-search.js"></script>

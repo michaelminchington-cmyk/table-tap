@@ -1,7 +1,7 @@
 /* Table Tap — Leagues and accounts
    Custom leagues, league games and history, dashboard account modal, sign-in, invites to leagues/tables.
    Part 9 of 13. index.html loads js/01 … js/13 in this order; they share one global scope, so keep the order.
-   Declared here: let ttLeaguesCache, let ttLeagueEditingId, let ttLeaguePlayerDraft, function ttLeagueEsc, function ttRenderCustomLeaguePlayers, function ttResetCustomLeagueForm, function ttReadCustomLeagueForm, let ttAccountModalMode, const TT_DASHBOARD_ACCOUNT_KEY, function ttUpdateDashboardAccountUI, function ttRestoreDashboardAccountUI, function ttRefreshLeagueAccount, function ttOpenAccountModal, function ttCloseAccountModal, function ttEnsureLeagueAuth, function loadLeagues, function ttRenderLeagueLists, let ttGameResultDraft, let ttGameCommanderTimers, function ttLoadLeagueGames, function ttOpenLeagueGameForm, function ttRenderLeagueGameForm, function ttSearchLeagueCommander, function ttSaveLeagueGame, function ttOpenLeague, function ttEditLeague, function ttHandleTableInvite, function ttHandleLeagueInvite
+   Declared here: let ttLeaguesCache, let ttLeagueEditingId, let ttLeaguePlayerDraft, function ttLeagueEsc, function ttRenderCustomLeaguePlayers, function ttResetCustomLeagueForm, function ttReadCustomLeagueForm, function ttEnsureLeagueAuth, function loadLeagues, function ttRenderLeagueLists, let ttGameResultDraft, let ttGameCommanderTimers, function ttLoadLeagueGames, function ttOpenLeagueGameForm, function ttRenderLeagueGameForm, function ttSearchLeagueCommander, function ttSaveLeagueGame, function ttOpenLeague, function ttEditLeague, function ttHandleTableInvite, function ttHandleLeagueInvite
 */
 /* ===== end of file header; everything below is the original code, unchanged ===== */
 
@@ -49,185 +49,13 @@ function ttReadCustomLeagueForm(){
  return {name:$('customLeagueName').value.trim(),players,points,notes:$('customNotes').value.trim()};
 }
 
-let ttAccountModalMode='create';
-// Persist the dashboard's last confirmed permanent-account state independently
-// of the timing of Supabase's asynchronous session restoration on page load.
-const TT_DASHBOARD_ACCOUNT_KEY='tableTapDashboardAccountV2';
-function ttUpdateDashboardAccountUI(user,options={}){
- if(options.clearSaved){
-  try{localStorage.removeItem(TT_DASHBOARD_ACCOUNT_KEY)}catch(e){console.warn('Could not clear saved dashboard account state',e)}
- }
- let saved=null;
- try{saved=JSON.parse(localStorage.getItem(TT_DASHBOARD_ACCOUNT_KEY)||'null')}catch(e){console.warn('Could not read saved dashboard account state',e)}
- const confirmedPermanent=!!user&&!user.is_anonymous;
- if(confirmedPermanent){
-  const username=user.user_metadata?.username||user.email?.split("@")[0]||"Player";
-  saved={username};
-  try{localStorage.setItem(TT_DASHBOARD_ACCOUNT_KEY,JSON.stringify(saved))}catch(e){console.warn('Could not save dashboard account state',e)}
- }
- // Null/anonymous sessions during startup must not erase a previously
- // confirmed account. Only the explicit Sign Out action clears this marker.
- const showAccount=confirmedPermanent||!!saved?.username;
- const username=confirmedPermanent?(user.user_metadata?.username||user.email?.split("@")[0]||"Player"):(saved?.username||"");
- const usernameEl=$("dashboardSignedInUsername");
- if(usernameEl){usernameEl.textContent=username;usernameEl.classList.toggle("hidden",!showAccount)}
- const host=$("hostName");
- if(showAccount&&host&&(!host.value.trim()||host.value==="Player 1"||host.dataset.autoUsername==="true")){
-  host.value=username;host.dataset.autoUsername="true";
- }
- $('dashboardSignIn')?.classList.toggle('hidden',showAccount);
- $('dashboardCreateAccount')?.classList.toggle('hidden',showAccount);
- $('dashboardAccountSettings')?.classList.toggle('hidden',!showAccount);
- $('dashboardSignOut')?.classList.toggle('hidden',!showAccount);
-}
-function ttRestoreDashboardAccountUI(){
- ttUpdateDashboardAccountUI(null);
-}
-window.addEventListener('storage',event=>{
- if(event.key===TT_DASHBOARD_ACCOUNT_KEY){
-  if(event.newValue){try{const saved=JSON.parse(event.newValue);ttUpdateDashboardAccountUI({user_metadata:{username:saved?.username||'Player'},is_anonymous:false})}catch(e){ttUpdateDashboardAccountUI(null,{clearSaved:true})}}
-  else ttUpdateDashboardAccountUI(null,{clearSaved:true});
- }
-});
-function ttRefreshLeagueAccount(){
- const title=$('leagueAccountTitle'),status=$('leagueAccountStatus'),upgrade=$('leagueAccountUpgrade'),login=$('leagueAccountLogin'),settings=$('leagueAccountSettings'),msg=$('leagueAccountMessage');
- if(!title||!ttSupabase)return;
- const user=ttSupabase.auth.getUser().then(({data})=>{
-  const current=data?.user;if(!current)return;
-  ttUpdateDashboardAccountUI(current);
-  if(current.is_anonymous){
-   title.textContent='Guest account';status.textContent='This browser currently holds your guest identity.';
-   upgrade.classList.remove('hidden');login.classList.remove('hidden');settings.classList.add('hidden');
-   $('leagueAccountPasswordSetup').classList.add('hidden');
-   $('leagueAccountUsername').disabled=false;
-   msg.textContent='Add a username and email to secure this existing account. Your current leagues and results will remain attached to it.';
-  }else{
-   const username=current.user_metadata?.username||'';
-   title.textContent=username?'Signed in as '+username:(current.email||'Registered account');
-   status.textContent='Your account is secured and can be used on other devices.';
-   login.classList.add('hidden');upgrade.classList.add('hidden');
-   settings.classList.toggle('hidden',ttAccountModalMode!=='settings');
-   $('leagueAccountUsernameSetting').value=username;
-   const pending=localStorage.getItem('ttAccountUpgradePending');
-   if(pending&&current.email&&pending.toLowerCase()===current.email.toLowerCase()){
-    upgrade.classList.remove('hidden');settings.classList.add('hidden');
-    $('leagueAccountEmail').value=current.email;$('leagueAccountEmail').disabled=true;
-    $('leagueAccountUsername').value=localStorage.getItem('ttAccountUpgradeUsernamePending')||username;
-    $('leagueAccountUsername').disabled=true;
-    $('leagueAccountSendVerification').classList.add('hidden');$('leagueAccountPasswordSetup').classList.remove('hidden');
-    msg.textContent='Email verified. Create a password to finish securing your account.';
-   }else{
-    msg.textContent='You are signed in. Your leagues and results are linked to this account.';
-   }
-  }
- }).catch(e=>console.warn('Account status check failed',e));
- return user;
-}
-function ttOpenAccountModal(mode){
- const modal=$('accountModal');if(!modal)return;
- ttAccountModalMode=mode;
- modal.classList.remove('hidden');
- $('leagueAccountUpgrade').classList.toggle('hidden',mode!=='create');
- $('leagueAccountLogin').classList.toggle('hidden',mode!=='signin');
- $('leagueAccountSettings').classList.toggle('hidden',mode!=='settings');
- $('accountModalTitle').textContent=mode==='create'?'Create your account':mode==='settings'?'Account Settings':'Sign in to Table Tap';
- $('accountModalIntro').textContent=mode==='create'?'Secure your account so your leagues and results are available across devices.':mode==='settings'?'Manage the username shown to other Table Tap players.':'Sign in to access your leagues and results on this device.';
- $('accountModalSwitchSignIn').classList.toggle('hidden',mode!=='create');
- $('accountModalSwitchSignIn').textContent='Sign in';
- ttEnsureLeagueAuth().then(()=>ttRefreshLeagueAccount()).then(()=>{
-  if(mode==='signin')$('leagueAccountLogin').classList.remove('hidden');
-  else if(mode==='create'&&$('leagueAccountUpgrade').classList.contains('hidden'))$('leagueAccountUpgrade').classList.remove('hidden');
-  else if(mode==='settings')$('leagueAccountSettings').classList.remove('hidden');
- }).catch(e=>toast(e.message||'Could not load account status'));
-}
-function ttCloseAccountModal(){$('accountModal')?.classList.add('hidden')}
-$('dashboardSignIn')?.addEventListener('click',()=>ttOpenAccountModal('signin'));
-$('dashboardCreateAccount')?.addEventListener('click',()=>ttOpenAccountModal('create'));
-$('dashboardAccountSettings')?.addEventListener('click',()=>ttOpenAccountModal('settings'));
-$('dashboardSignOut')?.addEventListener('click',async()=>{
- const button=$('dashboardSignOut');button.disabled=true;
- try{
-  await ttEnsureLeagueAuth();
-  const {error}=await ttSupabase.auth.signOut();if(error)throw error;
-  ttUpdateDashboardAccountUI(null,{clearSaved:true});
-  ttUserId=null;
-  await ttConnect();
-  await loadLeagues();
-  ttRefreshLeagueAccount();ttCloseAccountModal();
-  toast('Signed out');
- }catch(e){toast(e.message||'Could not sign out')}
- finally{button.disabled=false}
-});
-$('accountModalClose')?.addEventListener('click',ttCloseAccountModal);
-$('accountModalSwitchSignIn')?.addEventListener('click',()=>ttOpenAccountModal('signin'));
-$('accountModal')?.addEventListener('click',e=>{if(e.target===$('accountModal'))ttCloseAccountModal()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape')ttCloseAccountModal()});
-$('leagueAccountSendVerification')?.addEventListener('click',async()=>{
- const email=$('leagueAccountEmail').value.trim(),username=$('leagueAccountUsername').value.trim(),button=$('leagueAccountSendVerification');
- if(!/^[a-zA-Z0-9_]{3,24}$/.test(username)){toast('Username must be 3–24 characters and use only letters, numbers or underscores');$('leagueAccountUsername').focus();return}
- if(!email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){toast('Enter a valid email address');return}
- button.disabled=true;button.textContent='Sending…';
- try{
-  await ttEnsureLeagueAuth();
-  const {data,error}=await ttSupabase.auth.updateUser({email,data:{username}},{emailRedirectTo:window.location.origin+window.location.pathname});
-  if(error)throw error;
-  localStorage.setItem('ttAccountUpgradePending',email);
-  localStorage.setItem('ttAccountUpgradeUsernamePending',username);
-  $('leagueAccountMessage').textContent='Verification email sent to '+email+'. Open the message and confirm the address, then return to Table Tap and set your password.';
-  toast('Verification email sent');
- }catch(e){$('leagueAccountMessage').textContent=e.message||'Could not send verification email';toast(e.message||'Could not send verification email')}
- finally{button.disabled=false;button.textContent='Send verification email'}
-});
-$('leagueAccountSetPassword')?.addEventListener('click',async()=>{
- const a=$('leagueAccountNewPassword').value,b=$('leagueAccountConfirmPassword').value,button=$('leagueAccountSetPassword');
- if(a.length<8){toast('Use a password with at least 8 characters');return}
- if(a!==b){toast('The passwords do not match');return}
- button.disabled=true;button.textContent='Saving…';
- try{
-  const username=localStorage.getItem('ttAccountUpgradeUsernamePending')||'';
-  const attributes={password:a};if(username)attributes.data={username};
-  const {data,error}=await ttSupabase.auth.updateUser(attributes);if(error)throw error;
-  $('leagueAccountMessage').textContent='Password saved. Your account is now secured and can be used on other devices.';
-  $('leagueAccountNewPassword').value='';$('leagueAccountConfirmPassword').value='';
-  localStorage.removeItem('ttAccountUpgradePending');localStorage.removeItem('ttAccountUpgradeUsernamePending');
-  $('leagueAccountPasswordSetup').classList.add('hidden');$('leagueAccountEmail').disabled=false;$('leagueAccountUsername').disabled=false;$('leagueAccountSendVerification').classList.remove('hidden');
-  await ttRefreshLeagueAccount();ttCloseAccountModal();toast('Account secured');ttProcessPendingLeagueInvite();
- }catch(e){toast(e.message||'Could not save password')}
- finally{button.disabled=false;button.textContent='Save password'}
-});
-$('leagueAccountSaveUsername')?.addEventListener('click',async()=>{
- const username=$('leagueAccountUsernameSetting').value.trim(),button=$('leagueAccountSaveUsername');
- if(!/^[a-zA-Z0-9_]{3,24}$/.test(username)){toast('Username must be 3–24 characters and use only letters, numbers or underscores');return}
- button.disabled=true;button.textContent='Saving…';
- try{
-  await ttEnsureLeagueAuth();
-  const {data,error}=await ttSupabase.auth.updateUser({data:{username}});if(error)throw error;
-  await ttRefreshLeagueAccount();toast('Username updated');
- }catch(e){toast(e.message||'Could not update username')}
- finally{button.disabled=false;button.textContent='Save username'}
-});
-$('leagueAccountSignIn')?.addEventListener('click',async()=>{
- const email=$('leagueLoginEmail').value.trim(),password=$('leagueLoginPassword').value,button=$('leagueAccountSignIn');
- if(!email||!password){toast('Enter your email and password');return}
- button.disabled=true;button.textContent='Signing in…';
- try{
-  await ttEnsureLeagueAuth();
-  const {data,error}=await ttSupabase.auth.signInWithPassword({email,password});if(error)throw error;
-  ttUserId=data.user.id;ttUpdateDashboardAccountUI(data.user);$('leagueLoginPassword').value='';
-  await loadLeagues();ttRefreshLeagueAccount();$('leagueAccountMessage').textContent='Signed in successfully. Your leagues have been loaded.';
-  ttCloseAccountModal();toast('Signed in successfully');if(ttPendingInviteCode){ttShowJoinNameStep(true)}ttProcessPendingLeagueInvite();
- }catch(e){toast(e.message||'Could not sign in')}
- finally{button.disabled=false;button.textContent='Sign in'}
-});
-$('leagueAccountResetPassword')?.addEventListener('click',async()=>{
- const email=$('leagueLoginEmail').value.trim();if(!email){toast('Enter your email address first');return}
- try{const {error}=await ttSupabase.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin+window.location.pathname});if(error)throw error;toast('Password reset email sent')}
- catch(e){toast(e.message||'Could not send password reset email')}
-});
+/* Account code (sign up, sign in, settings) now lives in js/09b-accounts.js */
 async function ttEnsureLeagueAuth(){await ttConnect();if(!ttSupabase||!ttUserId)throw new Error('Could not connect to your Table Tap account.')}
 async function loadLeagues(silent){
  try{
-  await ttEnsureLeagueAuth();if(!silent)ttRefreshLeagueAccount();
+  await ttEnsureLeagueAuth();
+  if(ttIsGuest()){ttLeaguesCache=[];ttRenderLeagueLists();ttApplyLeagueGate(true);return}
+  ttApplyLeagueGate(false);
   const {data,error}=await ttSupabase.from('table_tap_leagues').select('id,name,league_type,placement_points,notes,owner_id,created_at,status,ended_at,table_tap_league_players(id,display_name,sort_order)').order('created_at',{ascending:false});
   if(error)throw error;
   ttLeaguesCache=data||[];ttRenderLeagueLists();

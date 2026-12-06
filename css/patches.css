@@ -702,3 +702,19 @@
 .league-owner-actions{flex-direction:row!important;flex-wrap:wrap;align-items:center!important}
 .league-owner-actions button{min-width:0!important}
 .league-viewer-player-list{list-style:none;padding-left:0!important}
+
+/* ===== Accounts rebuild ===== */
+#accountModal .acc-check{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted,#aab8cc);margin-top:2px}
+#accountModal .acc-check input{width:auto;margin:0}
+#accountModal .acc-link{color:#aebfff;text-decoration:underline;padding:4px 0}
+#accountModal .acc-hint{margin:0}
+#accountModal .acc-good{color:#6fdc9a}
+#accountModal .acc-bad{color:#ff8d98}
+#accountModal .note.acc-error{border-color:#b94b59;background:#3a1a21;color:#ffd5da}
+#accountModal #accSettings .league-account-form{padding-top:14px;border-top:1px solid var(--line)}
+#accountModal #accSettings .league-account-form:first-of-type{border-top:0}
+#accountModal .acc-danger #accDeleteButton{background:#762f39;border-color:#b94b59;color:#fff}
+#accountModal .account-modal-switch{border-top:1px solid var(--line)}
+#leagueHome #leagueGuestGate{display:none}
+#leagueHome.guest-locked #leagueGuestGate{display:block}
+#leagueHome.guest-locked > :not(.top):not(#leagueGuestGate){display:none!important}
