@@ -38,6 +38,18 @@ async function ttLoadSupabaseClient(){
  })();
  try{return await ttSupabaseLoader}catch(error){ttSupabaseLoader=null;throw error}
 }
+/* Session storage: "Keep me signed in" (default) uses localStorage so the login survives closing the browser.
+   Unticked, the login lives in sessionStorage and ends when the browser is closed. */
+const TT_KEEP_KEY='ttKeepSignedIn';
+let ttCurrentUser=null;
+function ttIsGuest(){return !ttCurrentUser||!!ttCurrentUser.is_anonymous}
+function ttKeepSignedInOn(){try{return localStorage.getItem(TT_KEEP_KEY)!=='0'}catch(e){return true}}
+try{if(!ttKeepSignedInOn()&&!sessionStorage.getItem('ttSessionAlive'))localStorage.removeItem(TT_KEEP_KEY)}catch(e){}
+const ttAuthStorage={
+ getItem(k){try{return localStorage.getItem(k)??sessionStorage.getItem(k)}catch(e){return null}},
+ setItem(k,v){try{if(ttKeepSignedInOn()){localStorage.setItem(k,v);sessionStorage.removeItem(k)}else{sessionStorage.setItem(k,v);localStorage.removeItem(k)}}catch(e){}},
+ removeItem(k){try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}}
+};
 async function ttConnect(){
  // The dashboard initialiser runs on both normal load and pageshow. Share one
  // in-flight connection so concurrent calls cannot race anonymous sign-ins or token refreshes.
@@ -45,14 +57,15 @@ async function ttConnect(){
  ttConnectPromise=(async()=>{
   const supabaseLibrary=await ttLoadSupabaseClient();
   if(!ttSupabase)ttSupabase=supabaseLibrary.createClient(TT_SUPABASE_URL,TT_SUPABASE_KEY,{
-   auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:window.localStorage}
+   auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:ttAuthStorage}
   });
   if(!ttAuthListenerRegistered){
    ttAuthListenerRegistered=true;
-   ttSupabase.auth.onAuthStateChange((_event,session)=>{
-    // Only a confirmed permanent user may update the dashboard account state.
-    // Anonymous/empty events are not sign-outs; the explicit button clears it.
-    if(session?.user&&!session.user.is_anonymous)ttUpdateDashboardAccountUI(session.user);
+   ttSupabase.auth.onAuthStateChange((event,session)=>{
+    ttCurrentUser=session?.user||null;
+    if(session?.user)ttUserId=session.user.id;
+    // Never call Supabase from inside this callback; hand off to the next tick.
+    setTimeout(()=>{if(typeof ttOnAuthEvent==='function')ttOnAuthEvent(event,session)},0);
    });
   }
   try{
@@ -60,7 +73,7 @@ async function ttConnect(){
    if(!data.session){const signed=await ttSupabase.auth.signInAnonymously();if(signed.error)throw signed.error;}
    const {data:userData,error:userError}=await ttSupabase.auth.getUser();if(userError)throw userError;
    if(!userData?.user)throw new Error('Supabase did not return a guest session. Please refresh and try again.');
-   ttUserId=userData.user.id;
+   ttUserId=userData.user.id;ttCurrentUser=userData.user;
    ttUpdateDashboardAccountUI(userData.user);
    return ttSupabase;
   }catch(e){ttUserId=null;throw e}
