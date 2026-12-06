@@ -191,7 +191,7 @@ $('leagueAccountSetPassword')?.addEventListener('click',async()=>{
   $('leagueAccountNewPassword').value='';$('leagueAccountConfirmPassword').value='';
   localStorage.removeItem('ttAccountUpgradePending');localStorage.removeItem('ttAccountUpgradeUsernamePending');
   $('leagueAccountPasswordSetup').classList.add('hidden');$('leagueAccountEmail').disabled=false;$('leagueAccountUsername').disabled=false;$('leagueAccountSendVerification').classList.remove('hidden');
-  await ttRefreshLeagueAccount();ttCloseAccountModal();toast('Account secured');
+  await ttRefreshLeagueAccount();ttCloseAccountModal();toast('Account secured');ttProcessPendingLeagueInvite();
  }catch(e){toast(e.message||'Could not save password')}
  finally{button.disabled=false;button.textContent='Save password'}
 });
@@ -215,7 +215,7 @@ $('leagueAccountSignIn')?.addEventListener('click',async()=>{
   const {data,error}=await ttSupabase.auth.signInWithPassword({email,password});if(error)throw error;
   ttUserId=data.user.id;ttUpdateDashboardAccountUI(data.user);$('leagueLoginPassword').value='';
   await loadLeagues();ttRefreshLeagueAccount();$('leagueAccountMessage').textContent='Signed in successfully. Your leagues have been loaded.';
-  ttCloseAccountModal();toast('Signed in successfully');if(ttPendingInviteCode){ttShowJoinNameStep(true)}
+  ttCloseAccountModal();toast('Signed in successfully');if(ttPendingInviteCode){ttShowJoinNameStep(true)}ttProcessPendingLeagueInvite();
  }catch(e){toast(e.message||'Could not sign in')}
  finally{button.disabled=false;button.textContent='Sign in'}
 });
@@ -225,13 +225,13 @@ $('leagueAccountResetPassword')?.addEventListener('click',async()=>{
  catch(e){toast(e.message||'Could not send password reset email')}
 });
 async function ttEnsureLeagueAuth(){await ttConnect();if(!ttSupabase||!ttUserId)throw new Error('Could not connect to your Table Tap account.')}
-async function loadLeagues(){
+async function loadLeagues(silent){
  try{
-  await ttEnsureLeagueAuth();ttRefreshLeagueAccount();
+  await ttEnsureLeagueAuth();if(!silent)ttRefreshLeagueAccount();
   const {data,error}=await ttSupabase.from('table_tap_leagues').select('id,name,league_type,placement_points,notes,owner_id,created_at,status,ended_at,table_tap_league_players(id,display_name,sort_order)').order('created_at',{ascending:false});
   if(error)throw error;
   ttLeaguesCache=data||[];ttRenderLeagueLists();
- }catch(error){console.warn('Could not load leagues:',error);$('currentLeaguesEmpty').textContent='Could not load leagues. '+(error.message||'Please try again.')}
+ }catch(error){console.warn('Could not load leagues:',error);if(!silent)$('currentLeaguesEmpty').textContent='Could not load leagues. '+(error.message||'Please try again.')}
 }
 function ttRenderLeagueLists(){
  const current=$('currentLeaguesList'),currentEmpty=$('currentLeaguesEmpty'),past=$('pastLeaguesList'),pastEmpty=$('pastLeaguesEmpty');
@@ -246,6 +246,9 @@ function ttRenderLeagueLists(){
 }
 
 let ttGameResultDraft=null;
+let ttOpenLeagueId=null,ttLeagueSig='',ttGamesSig='',ttLeaguePollBusy=false;
+function ttLeagueSignature(league){return JSON.stringify([league.name,league.status,league.ended_at,league.league_type,(league.table_tap_league_players||[]).map(p=>p.display_name).sort()])}
+function ttGamesSignature(games){return (games||[]).map(g=>g.id+':'+(g.table_tap_league_game_players||[]).length).sort().join(',')}
 let ttGameCommanderTimers={};
 async function ttLoadLeagueGames(league,players,points,owner){
  const host=$('leagueResultsArea');if(!host)return;
@@ -254,6 +257,7 @@ async function ttLoadLeagueGames(league,players,points,owner){
   const {data,error}=await ttSupabase.from('table_tap_league_games').select('id,played_at,table_tap_league_game_players(id,player_name,finish_position,commander_1,commander_2)').eq('league_id',league.id).order('played_at',{ascending:false});
   if(error)throw error;
   const mm=league.league_type==='magic_mondays',games=data||[],totals={};
+  ttGamesSig=ttGamesSignature(games);
   players.forEach(p=>totals[p.display_name]={name:p.display_name,games:0,points:0,wins:0,finishTotal:0});
   games.forEach(g=>(g.table_tap_league_game_players||[]).forEach(p=>{
    const key=Object.keys(totals).find(n=>n.toLowerCase()===p.player_name.toLowerCase());
@@ -265,7 +269,7 @@ async function ttLoadLeagueGames(league,players,points,owner){
   let lastAverage=null,lastRank=0;
   standings.forEach((p,i)=>{if(p.avgPlace===null){p.rank='—';return}const key=mm?p.points:p.avgPlace;if(lastAverage===null||Math.abs(key-lastAverage)>0.000001)lastRank=i+1;p.rank=lastRank;lastAverage=key});
   host.innerHTML='<div class="league-results-heading"><div><h3>League player rankings</h3><p class="muted small">'+(mm?'Ranked by total points under the Magic Mondays scoring. Average finish, wins and win rate are shown for reference; tied points share a rank.':'Ranked by average finishing position across all games played. A lower average finish is better; tied averages share a rank.')+'</p></div></div>'+
-   '<div class="league-standings-wrap"><table class="league-standings"><thead><tr><th>Rank</th><th>Player</th><th>Games played</th><th>Wins</th><th>Win rate</th><th>Avg. place</th><th>Points</th></tr></thead><tbody>'+standings.map(p=>'<tr><td><strong>'+p.rank+'</strong></td><td>'+ttLeagueEsc(p.name)+'</td><td>'+p.games+'</td><td>'+p.wins+'</td><td>'+p.winRate.toFixed(1)+'%</td><td>'+(p.avgPlace===null?'—':p.avgPlace.toFixed(2))+'</td><td><strong>'+p.points+'</strong></td></tr>').join('')+'</tbody></table></div>'+
+   '<div class="league-standings-wrap"><table class="league-standings"><thead><tr><th>Player</th><th>Points</th><th>Rank</th><th>Wins</th><th>Win rate</th><th>Games played</th><th>Avg. place</th></tr></thead><tbody>'+standings.map(p=>'<tr><td>'+ttLeagueEsc(p.name)+'</td><td><strong>'+p.points+'</strong></td><td><strong>'+p.rank+'</strong></td><td>'+p.wins+'</td><td>'+p.winRate.toFixed(1)+'%</td><td>'+p.games+'</td><td>'+(p.avgPlace===null?'—':p.avgPlace.toFixed(2))+'</td></tr>').join('')+'</tbody></table></div>'+
    '<div id="addLeagueGameForm" class="section hidden"></div><details class="league-history-disclosure"><summary><span>Game History</span><span class="league-history-count">'+games.length+' '+(games.length===1?'game':'games')+'</span></summary><div class="league-history-content">'+(games.length?games.map((g,i)=>{
     const rows=(g.table_tap_league_game_players||[]).slice().sort((a,b)=>a.finish_position-b.finish_position);
     return '<details class="league-game-card"><summary class="league-game-title"><strong>Game '+(games.length-i)+'</strong><span class="muted small">'+new Date(g.played_at).toLocaleString()+'</span></summary><div class="league-game-players">'+rows.map(p=>'<div class="league-game-player"><span class="league-game-place">'+p.finish_position+(p.finish_position===1?'st':p.finish_position===2?'nd':p.finish_position===3?'rd':'th')+'</span><div class="league-game-player-copy"><strong>'+ttLeagueEsc(p.player_name)+'</strong><small>'+(p.commander_1||p.commander_2?'Commanders: '+[p.commander_1,p.commander_2].filter(Boolean).map(ttLeagueEsc).join(' · '):'No commanders recorded')+'</small></div><span class="league-game-points">'+ttFormatPoints(ttLeaguePoints(league,points,p.finish_position,rows.length))+' pts</span></div>').join('')+'</div></details>';
@@ -343,11 +347,11 @@ function ttOpenLeague(leagueId){
  const league=ttLeaguesCache.find(x=>x.id===leagueId);if(!league)return;
  const owner=league.owner_id===ttUserId,players=(league.table_tap_league_players||[]).sort((a,b)=>a.sort_order-b.sort_order);
  const points=Array.isArray(league.placement_points)?league.placement_points:[5,4,3,2,1,0];
- $('leagueDetail').classList.remove('hidden');
+ $('leagueDetail').classList.remove('hidden');ttOpenLeagueId=league.id;ttLeagueSig=ttLeagueSignature(league);
  const ended=league.status==='ended';
  const pointsBlock=league.league_type==='magic_mondays'?'<div><h3>Scoring rules</h3>'+ttMagicMondaysRulesHtml()+'</div>':'<div><h3>Points per placement</h3><div class="league-viewer-points">'+points.map((v,i)=>'<div><span>'+(i+1)+(i===0?'st':i===1?'nd':i===2?'rd':'th')+'</span><strong>'+ttLeagueEsc(v)+'</strong></div>').join('')+'</div></div>';
- $('leagueDetail').innerHTML='<div class="panel league-detail-panel"><div class="top"><div><div class="eyebrow">'+(ended?'Archived league':owner?'League creator':'Invited viewer · read only')+'</div><h2>'+ttLeagueEsc(league.name)+'</h2>'+(ended?'<div class="muted small">Archived '+(league.ended_at?new Date(league.ended_at).toLocaleString():'')+'</div>':'')+'</div><button type="button" id="closeLeagueDetail">✕ Close</button></div><div class="league-detail-grid"><div><h3>Players</h3><ol class="league-viewer-player-list">'+players.map(p=>'<li>'+ttLeagueEsc(p.display_name)+'</li>').join('')+'</ol></div>'+pointsBlock+'</div>'+(league.notes?'<div class="section"><h3>Additional notes</h3><p class="muted">'+ttLeagueEsc(league.notes)+'</p></div>':'')+(owner&&!ended?'<div class="league-owner-actions"><button type="button" class="primary" id="editLeagueDetails">Edit league</button><button type="button" class="league-add-game-glow" id="openAddLeagueGame">＋ Add Game Result</button><button type="button" id="createLeagueInvite">Invite players to view this league</button><button type="button" class="danger" id="endLeague">Archive league</button></div><div id="leagueInviteResult" class="section hidden"></div>':ended?'<div class="section note">This league is archived. Results and game history are available below.</div>'+(owner?'<div class="league-owner-actions"><button type="button" class="primary" id="unarchiveLeague">Un-archive league</button><button type="button" class="danger" id="deleteLeague">Delete league permanently</button></div>':''):'<div class="section note">You have view-only access. Only the league creator can edit this league or its settings.</div>')+'<div id="leagueResultsArea" class="section"></div></div>';
- $('closeLeagueDetail').onclick=()=>{$('leagueDetail').classList.add('hidden');$('leagueDetail').innerHTML=''};
+ $('leagueDetail').innerHTML='<div class="panel league-detail-panel"><div class="top"><div><div class="eyebrow">'+(ended?'Archived league':owner?'League creator':'Invited viewer · read only')+'</div><h2>'+ttLeagueEsc(league.name)+'</h2>'+(ended?'<div class="muted small">Archived '+(league.ended_at?new Date(league.ended_at).toLocaleString():'')+'</div>':'')+'</div><button type="button" id="closeLeagueDetail">✕ Close</button></div><div class="league-detail-grid"><div><h3>Players</h3><ul class="league-viewer-player-list">'+players.slice().sort((a,b)=>a.display_name.localeCompare(b.display_name,undefined,{sensitivity:'base'})).map(p=>'<li>'+ttLeagueEsc(p.display_name)+'</li>').join('')+'</ul></div>'+pointsBlock+'</div>'+(league.notes?'<div class="section"><h3>Additional notes</h3><p class="muted">'+ttLeagueEsc(league.notes)+'</p></div>':'')+(owner&&!ended?'<div class="league-owner-actions"><button type="button" class="league-add-game-glow" id="openAddLeagueGame">＋ Add Game Result</button><button type="button" class="primary" id="editLeagueDetails">Edit league</button><button type="button" id="createLeagueInvite">Invite players to view this league</button><button type="button" class="danger" id="endLeague">Archive league</button></div><div id="leagueInviteResult" class="section hidden"></div>':ended?'<div class="section note">This league is archived. Results and game history are available below.</div>'+(owner?'<div class="league-owner-actions"><button type="button" class="primary" id="unarchiveLeague">Un-archive league</button><button type="button" class="danger" id="deleteLeague">Delete league permanently</button></div>':''):'<div class="section note">You have view-only access. Only the league creator can edit this league or its settings.</div>')+'<div id="leagueResultsArea" class="section"></div></div>';
+ $('closeLeagueDetail').onclick=()=>{$('leagueDetail').classList.add('hidden');$('leagueDetail').innerHTML='';ttOpenLeagueId=null};
  if(owner&&!ended){
   $('editLeagueDetails').onclick=()=>ttEditLeague(league);
   $('endLeague').onclick=async()=>{
@@ -393,13 +397,67 @@ function ttHandleTableInvite(){
  window.history.replaceState({},'',cleaned);
  ttBeginJoinFlow(roomCode);
 }
+const TT_PENDING_LEAGUE_INVITE_KEY='ttPendingLeagueInvite';
+let ttPendingLeagueToken=null,ttLeagueInviteBusy=false;
+function ttGetPendingLeagueToken(){if(ttPendingLeagueToken)return ttPendingLeagueToken;try{return localStorage.getItem(TT_PENDING_LEAGUE_INVITE_KEY)}catch(e){return null}}
+function ttClearPendingLeagueInvite(){ttPendingLeagueToken=null;try{localStorage.removeItem(TT_PENDING_LEAGUE_INVITE_KEY)}catch(e){}$('leagueInviteModal').classList.add('hidden')}
 async function ttHandleLeagueInvite(){
- const params=new URLSearchParams(window.location.search),token=params.get('leagueInvite');if(!token)return;
- try{await ttEnsureLeagueAuth();const {data,error}=await ttSupabase.rpc('join_table_tap_league',{p_invite_token:token});if(error)throw error;
-  params.delete('leagueInvite');const cleaned=window.location.pathname+(params.toString()?'?'+params.toString():'')+window.location.hash;window.history.replaceState({},'',cleaned);
-  await loadLeagues();page('tournament');ttOpenLeague(data);toast('League added to your Current Leagues');
- }catch(error){toast(error.message||'This league invite could not be accepted')}
+ const params=new URLSearchParams(window.location.search),token=params.get('leagueInvite');
+ if(token){
+  ttPendingLeagueToken=token;try{localStorage.setItem(TT_PENDING_LEAGUE_INVITE_KEY,token)}catch(e){}
+  params.delete('leagueInvite');window.history.replaceState({},'',window.location.pathname+(params.toString()?'?'+params.toString():'')+window.location.hash);
+ }
+ await ttProcessPendingLeagueInvite();
 }
+async function ttProcessPendingLeagueInvite(){
+ const token=ttGetPendingLeagueToken();if(!token||ttLeagueInviteBusy)return;
+ ttLeagueInviteBusy=true;
+ try{
+  await ttEnsureLeagueAuth();
+  const {data:userData}=await ttSupabase.auth.getUser();const permanent=!!userData?.user&&!userData.user.is_anonymous;
+  const {data:info,error}=await ttSupabase.rpc('get_table_tap_league_invite_info',{p_invite_token:token});
+  if(error)throw error;
+  if(info.already_member){ttClearPendingLeagueInvite();await loadLeagues();page('tournament');ttOpenLeague(info.id);toast('This league is already in your leagues');return}
+  page('home');
+  const modal=$('leagueInviteModal'),actions=$('leagueInviteActions'),intro=$('leagueInviteIntro');
+  $('leagueInviteTitle').textContent='You have been invited to view “'+info.name+'”';
+  actions.replaceChildren();
+  const addButton=(label,cls,handler)=>{const b=document.createElement('button');b.type='button';b.textContent=label;if(cls)b.className=cls;b.onclick=handler;actions.appendChild(b);return b};
+  if(!permanent){
+   intro.textContent='Leagues can only be saved to an account. Sign in or create an account to add this league to your Current Leagues. You will be able to view the player rankings and game history, but only the league host can make changes.';
+   addButton('Sign in','',()=>{modal.classList.add('hidden');ttOpenAccountModal('signin')});
+   addButton('Create account','primary',()=>{modal.classList.add('hidden');ttOpenAccountModal('create')});
+   addButton('Not now','ghost',ttClearPendingLeagueInvite);
+  }else{
+   intro.textContent='Would you like to add this league to your Current Leagues? You will be able to view the player rankings and game history, but only the league host can make changes. It updates automatically when the host adds a game.';
+   addButton('Yes, add this league','primary',async function(){
+    this.disabled=true;this.textContent='Adding…';
+    try{
+     const {data:leagueId,error:joinError}=await ttSupabase.rpc('join_table_tap_league',{p_invite_token:token});if(joinError)throw joinError;
+     ttClearPendingLeagueInvite();await loadLeagues();page('tournament');ttOpenLeague(leagueId);toast('League added to your Current Leagues');
+    }catch(e){toast(e.message||'Could not add this league');this.disabled=false;this.textContent='Yes, add this league'}
+   });
+   addButton('No thanks','ghost',ttClearPendingLeagueInvite);
+  }
+  modal.classList.remove('hidden');
+ }catch(error){ttClearPendingLeagueInvite();toast(error.message||'This league invite could not be used')}
+ finally{ttLeagueInviteBusy=false}
+}
+$('leagueInviteClose')?.addEventListener('click',ttClearPendingLeagueInvite);
+setInterval(async()=>{
+ if(document.hidden||ttLeaguePollBusy||!ttSupabase||!ttUserId)return;
+ const tab=$('tournament'),home=$('leagueHome');if(!tab||tab.classList.contains('hidden')||!home||home.classList.contains('hidden'))return;
+ ttLeaguePollBusy=true;
+ try{
+  await loadLeagues(true);
+  const id=ttOpenLeagueId,detail=$('leagueDetail');if(!id||detail.classList.contains('hidden'))return;
+  const league=ttLeaguesCache.find(x=>x.id===id);
+  if(!league){detail.classList.add('hidden');detail.innerHTML='';ttOpenLeagueId=null;return}
+  if(ttGameResultDraft)return;
+  const {data}=await ttSupabase.from('table_tap_league_games').select('id,table_tap_league_game_players(id)').eq('league_id',id);
+  if(ttLeagueSignature(league)!==ttLeagueSig||ttGamesSignature(data)!==ttGamesSig)ttOpenLeague(id);
+ }catch(e){}finally{ttLeaguePollBusy=false}
+},10000);
 $('startNewLeague').onclick=()=>{$('leagueHome').classList.add('hidden');$('leagueChoices').classList.remove('hidden');$('leagueSetup').classList.add('hidden');$('leagueDetail').classList.add('hidden')};
 $('backToLeagues').onclick=()=>{$('leagueChoices').classList.add('hidden');$('leagueHome').classList.remove('hidden');$('leagueSetup').classList.add('hidden');$('leagueDetail').classList.add('hidden');loadLeagues()};
 $('backToLeagueChoices').onclick=()=>{$('leagueSetup').classList.add('hidden');$('leagueChoices').classList.remove('hidden')};
