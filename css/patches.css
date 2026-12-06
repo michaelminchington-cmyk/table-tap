@@ -670,10 +670,11 @@
 .deal-signed-banner .deal-modal-card h2{margin:0;color:#ffdc82;font-size:clamp(16px,2vw,23px);white-space:nowrap}
 @keyframes dealSignedPop{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:scale(1)}}
 
-/* 5-player table: keep the first four panels the same size as a 4-player table (they fill the screen);
+/* 5- and 6-player tables: keep the first four panels the same size as a 4-player table (they fill the screen);
    the 5th panel sits on a third row and is reached by scrolling down. */
 @media(min-width:561px){
-#playerGrid.players.online-room.grid-view.seats-5{height:auto!important;min-height:0!important;max-height:none!important;grid-template-rows:repeat(3,max(265px,calc((100vh - 122px) / 2)))!important;grid-auto-rows:max(265px,calc((100vh - 122px) / 2))!important}
+#playerGrid.players.online-room.grid-view.seats-5,#playerGrid.players.online-room.grid-view.seats-6{height:auto!important;min-height:0!important;max-height:none!important;grid-template-rows:repeat(3,max(265px,calc((100vh - 122px) / 2)))!important;grid-auto-rows:max(265px,calc((100vh - 122px) / 2))!important}
+#playerGrid.players.online-room.grid-view.seats-6>.player:nth-child(n){grid-area:auto!important}
 }
 
 /* Refresh-video button, sits next to the zoom slider (same size as the flip buttons) */
