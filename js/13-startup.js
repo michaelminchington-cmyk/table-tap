@@ -53,7 +53,6 @@
 
 ttHandleLeagueInvite();
 ttHandleTableInvite();
-ttRestoreDashboardAccountUI();
 let ttRestoreBusy=false;
 async function ttRestoreRoomSession(){
  if(ttRestoreBusy||ttRoomId||new URLSearchParams(location.search).get('join'))return;
@@ -64,6 +63,6 @@ async function ttRestoreRoomSession(){
  catch(error){console.warn('Could not rejoin previous table:',error);localStorage.removeItem('tableTapRoomSession');ttRoomId=null;page('home')}
  finally{ttRestoreBusy=false}
 }
-function ttInitialiseDashboardAccount(){ttEnsureLeagueAuth().then(()=>ttRestoreRoomSession()).then(()=>ttRefreshLeagueAccount()).catch(error=>{console.warn('Could not initialise account status:',error)});}
+function ttInitialiseDashboardAccount(){ttEnsureLeagueAuth().then(()=>ttRestoreRoomSession()).catch(error=>{console.warn('Could not initialise account status:',error)});}
 ttInitialiseDashboardAccount();
 window.addEventListener('pageshow',()=>ttInitialiseDashboardAccount());
