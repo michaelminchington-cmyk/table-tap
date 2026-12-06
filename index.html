@@ -79,7 +79,7 @@
 
 <div class="panel"><button class="primary" id="startNewLeague">＋ Start a New League</button></div>
 <div class="section"><h2>Current Leagues</h2><div class="panel muted small" id="currentLeaguesEmpty">Your active leagues will appear here</div><div id="currentLeaguesList"></div></div>
-<div class="section"><h2>Past Leagues</h2><div class="panel muted small" id="pastLeaguesEmpty">Your past leagues will appear here</div><div id="pastLeaguesList"></div>
+<div class="section"><h2>Archived Leagues</h2><div class="panel muted small" id="pastLeaguesEmpty">Your archived leagues will appear here</div><div id="pastLeaguesList"></div>
 <div id="leagueDetail" class="section hidden"></div></div>
 </div>
 <div id="leagueChoices" class="hidden">
@@ -90,20 +90,21 @@
 <div class="top"><div><div class="eyebrow">League setup</div><div class="h1" id="leagueSetupTitle">League setup</div></div><button id="backToLeagueChoices">← Back</button></div>
 <div id="presetLeague" class="panel hidden"><div class="eyebrow">Table Tap standard · editable season settings</div><h2>Monday Commander League</h2><p class="muted">Six players · two three-player pods · 13-week season.</p><div class="grid cols3"><div><div class="eyebrow">1st place</div><div class="stat" style="color:var(--green)">+1</div></div><div><div class="eyebrow">2nd place</div><div class="stat">0</div></div><div><div class="eyebrow">3rd place</div><div class="stat" style="color:var(--red)">−1</div></div></div><div class="section note">Standard rules: count each player's 10 best results, require 8 games to qualify, then break ties by most wins and fewest last-place finishes.</div><div class="section"><button class="primary" id="addLeague">＋ Add sample league players</button></div><div id="leagueTable" class="section"></div></div>
 <div id="customLeague" class="panel hidden">
- <div class="eyebrow">Build your own rules</div><h2>Custom league creator</h2>
- <p class="muted">Set up your league, add every player's name (including your own), and choose the points awarded for each finishing position.</p>
+ <div class="eyebrow" id="customLeagueEyebrow">Build your own rules</div><h2 id="customLeagueHeading">Custom league creator</h2>
+ <p class="muted" id="customLeagueIntro">Set up your league, add every player's name (including your own), and choose the points awarded for each finishing position.</p>
  <label class="label" for="customLeagueName">League name</label>
  <input id="customLeagueName" class="field" maxlength="100" placeholder="e.g. Chaos Commander Championship">
  <div class="section"><div class="custom-league-section-head"><h3>Players</h3><span class="muted small">The creator must enter their own name too</span></div>
   <div id="customLeaguePlayers" class="custom-league-player-list"></div>
   <button type="button" id="addCustomLeaguePlayer" class="custom-add-player">＋ Player</button>
  </div>
- <div class="section"><h3>Points per placement</h3><p class="muted small">Choose the points awarded for each finishing position. Zero is allowed.</p>
+ <div id="mmRulesBlock" class="section note hidden"></div>
+ <div class="section" id="customLeaguePointsSection"><h3>Points per placement</h3><p class="muted small">Choose the points awarded for each finishing position. Zero is allowed.</p>
   <div class="custom-league-points-grid">
    <label class="custom-league-point"><span>1st place</span><input class="field custom-placement-points" data-place="1" type="number" min="0" step="1" value="5"></label><label class="custom-league-point"><span>2nd place</span><input class="field custom-placement-points" data-place="2" type="number" min="0" step="1" value="4"></label><label class="custom-league-point"><span>3rd place</span><input class="field custom-placement-points" data-place="3" type="number" min="0" step="1" value="3"></label><label class="custom-league-point"><span>4th place</span><input class="field custom-placement-points" data-place="4" type="number" min="0" step="1" value="2"></label><label class="custom-league-point"><span>5th place</span><input class="field custom-placement-points" data-place="5" type="number" min="0" step="1" value="1"></label><label class="custom-league-point"><span>6th place</span><input class="field custom-placement-points" data-place="6" type="number" min="0" step="1" value="0"></label>
   </div>
  </div>
- <label class="label" for="customNotes">Additional league notes (optional)</label>
+ <label class="label" id="customNotesLabel" for="customNotes">Additional league notes (optional)</label>
  <textarea id="customNotes" class="field" rows="3" maxlength="2000" placeholder="Any extra rules or information for players…"></textarea>
  <div class="actions" style="margin-top:14px"><button class="primary" id="saveCustomLeague" type="button">Create custom league</button><button id="resetCustom" type="button">Reset</button></div>
  <div id="customSaved" class="section muted small">Your league will be saved to your Table Tap account and shared with invited viewers.</div>

@@ -16,12 +16,28 @@ function ttRenderCustomLeaguePlayers(){
  host.querySelectorAll('.custom-league-player-input').forEach(input=>input.addEventListener('input',()=>{ttLeaguePlayerDraft[Number(input.dataset.playerIndex)]=input.value}));
  host.querySelectorAll('[data-remove-player]').forEach(button=>button.addEventListener('click',()=>{ttLeaguePlayerDraft.splice(Number(button.dataset.removePlayer),1);ttRenderCustomLeaguePlayers()}));
 }
+const TT_MM_RULES=['Every player in a game gets a −5 point penalty for taking part. This keeps things fair for players who miss a game.','For each opponent you outlast, you get 10 points.','The winner gets 10 points for each opponent they outlasted, plus a 5 point bonus.','You may not use the same commander in two games in a row. Table Tap cannot enforce this, so it relies on the players keeping to it.'];
+function ttMagicMondaysRulesHtml(){return '<ul class="mm-rules">'+TT_MM_RULES.map(r=>'<li>'+ttLeagueEsc(r)+'</li>').join('')+'</ul>'}
+function ttLeaguePoints(league,points,position,count){if(league&&league.league_type==='magic_mondays')return 10*(count-position)+(position===1?5:0)-5;return Number(points[position-1]??0)}
+function ttFormatPoints(n){return (n<0?'−':'+')+Math.abs(n)}
+let ttLeagueFormType='custom';
+function ttSetLeagueFormMode(type){
+ ttLeagueFormType=type;const mm=type==='magic_mondays';
+ $('customLeagueEyebrow').textContent=mm?'Fixed rules · Magic Mondays':'Build your own rules';
+ $('customLeagueHeading').textContent=mm?'Magic Mondays league':'Custom league creator';
+ $('customLeagueIntro').textContent=mm?'Magic Mondays uses fixed scoring rules. Just choose how many players take part and enter each player\'s name (including your own).':'Set up your league, add every player\'s name (including your own), and choose the points awarded for each finishing position.';
+ ['customLeaguePointsSection','customNotesLabel','customNotes'].forEach(id=>$(id).classList.toggle('hidden',mm));
+ $('mmRulesBlock').classList.toggle('hidden',!mm);$('mmRulesBlock').innerHTML=mm?'<h3>Magic Mondays rules</h3>'+ttMagicMondaysRulesHtml():'';
+ if(mm)$('customLeagueName').value='Magic Mondays';$('customLeagueName').readOnly=mm;
+ $('saveCustomLeague').textContent=ttLeagueEditingId?'Save league changes':(mm?'Create Magic Mondays league':'Create custom league');
+}
 function ttResetCustomLeagueForm(){
  ttLeagueEditingId=null;ttLeaguePlayerDraft=[''];ttRenderCustomLeaguePlayers();
  $('customLeagueName').value='';$('customNotes').value='';
  document.querySelectorAll('.custom-placement-points').forEach((input,i)=>input.value=5-i);
  $('saveCustomLeague').textContent='Create custom league';$('customSaved').textContent='Your league will be saved to your Table Tap account and shared with invited viewers.';
  $('customLeagueInvite').classList.add('hidden');$('customLeagueInvite').innerHTML='';
+ ttSetLeagueFormMode('custom');
 }
 function ttReadCustomLeagueForm(){
  const players=ttLeaguePlayerDraft.map(x=>String(x||'').trim());
@@ -220,7 +236,7 @@ async function loadLeagues(){
 function ttRenderLeagueLists(){
  const current=$('currentLeaguesList'),currentEmpty=$('currentLeaguesEmpty'),past=$('pastLeaguesList'),pastEmpty=$('pastLeaguesEmpty');
  if(!current||!currentEmpty||!past||!pastEmpty)return;
- const render=(league,isPast)=>'<button type="button" class="panel league-list-card" data-open-league="'+league.id+'"><span><strong>'+ttLeagueEsc(league.name)+'</strong><small>'+((league.table_tap_league_players||[]).length)+' players · '+(league.owner_id===ttUserId?'Creator · full access':'Invited viewer · read only')+(isPast?' · Ended '+(league.ended_at?new Date(league.ended_at).toLocaleDateString():''):'')+'</small></span><span class="league-open-arrow">View →</span></button>';
+ const render=(league,isPast)=>'<button type="button" class="panel league-list-card" data-open-league="'+league.id+'"><span><strong>'+ttLeagueEsc(league.name)+'</strong><small>'+((league.table_tap_league_players||[]).length)+' players · '+(league.owner_id===ttUserId?'Creator · full access':'Invited viewer · read only')+(isPast?' · Archived '+(league.ended_at?new Date(league.ended_at).toLocaleDateString():''):'')+'</small></span><span class="league-open-arrow">View →</span></button>';
  const activeLeagues=ttLeaguesCache.filter(league=>league.status!=='ended'),pastLeagues=ttLeaguesCache.filter(league=>league.status==='ended');
  current.innerHTML=activeLeagues.map(league=>render(league,false)).join('');
  past.innerHTML=pastLeagues.map(league=>render(league,true)).join('');
@@ -237,22 +253,22 @@ async function ttLoadLeagueGames(league,players,points,owner){
  try{
   const {data,error}=await ttSupabase.from('table_tap_league_games').select('id,played_at,table_tap_league_game_players(id,player_name,finish_position,commander_1,commander_2)').eq('league_id',league.id).order('played_at',{ascending:false});
   if(error)throw error;
-  const games=data||[],totals={};
+  const mm=league.league_type==='magic_mondays',games=data||[],totals={};
   players.forEach(p=>totals[p.display_name]={name:p.display_name,games:0,points:0,wins:0,finishTotal:0});
   games.forEach(g=>(g.table_tap_league_game_players||[]).forEach(p=>{
    const key=Object.keys(totals).find(n=>n.toLowerCase()===p.player_name.toLowerCase());
    if(!key)return;
-   const t=totals[key];t.games++;t.finishTotal+=Number(p.finish_position);t.points+=Number(points[p.finish_position-1]??0);if(p.finish_position===1)t.wins++;
+   const t=totals[key];t.games++;t.finishTotal+=Number(p.finish_position);t.points+=ttLeaguePoints(league,points,p.finish_position,(g.table_tap_league_game_players||[]).length);if(p.finish_position===1)t.wins++;
   }));
   const standings=Object.values(totals).map(p=>({...p,winRate:p.games?(p.wins/p.games)*100:0,avgPlace:p.games?p.finishTotal/p.games:null}))
-   .sort((a,b)=>(a.avgPlace??Infinity)-(b.avgPlace??Infinity)||b.wins-a.wins||b.winRate-a.winRate||b.points-a.points||a.name.localeCompare(b.name));
+   .sort((a,b)=>mm?((a.games?0:1)-(b.games?0:1)||b.points-a.points||(a.avgPlace??Infinity)-(b.avgPlace??Infinity)||b.wins-a.wins||a.name.localeCompare(b.name)):((a.avgPlace??Infinity)-(b.avgPlace??Infinity)||b.wins-a.wins||b.winRate-a.winRate||b.points-a.points||a.name.localeCompare(b.name)));
   let lastAverage=null,lastRank=0;
-  standings.forEach((p,i)=>{if(p.avgPlace===null){p.rank='—';return}if(lastAverage===null||Math.abs(p.avgPlace-lastAverage)>0.000001)lastRank=i+1;p.rank=lastRank;lastAverage=p.avgPlace});
-  host.innerHTML='<div class="league-results-heading"><div><h3>League player rankings</h3><p class="muted small">Ranked by average finishing position across all games played. A lower average finish is better; tied averages share a rank.</p></div></div>'+
+  standings.forEach((p,i)=>{if(p.avgPlace===null){p.rank='—';return}const key=mm?p.points:p.avgPlace;if(lastAverage===null||Math.abs(key-lastAverage)>0.000001)lastRank=i+1;p.rank=lastRank;lastAverage=key});
+  host.innerHTML='<div class="league-results-heading"><div><h3>League player rankings</h3><p class="muted small">'+(mm?'Ranked by total points under the Magic Mondays scoring. Average finish, wins and win rate are shown for reference; tied points share a rank.':'Ranked by average finishing position across all games played. A lower average finish is better; tied averages share a rank.')+'</p></div></div>'+
    '<div class="league-standings-wrap"><table class="league-standings"><thead><tr><th>Rank</th><th>Player</th><th>Games played</th><th>Wins</th><th>Win rate</th><th>Avg. place</th><th>Points</th></tr></thead><tbody>'+standings.map(p=>'<tr><td><strong>'+p.rank+'</strong></td><td>'+ttLeagueEsc(p.name)+'</td><td>'+p.games+'</td><td>'+p.wins+'</td><td>'+p.winRate.toFixed(1)+'%</td><td>'+(p.avgPlace===null?'—':p.avgPlace.toFixed(2))+'</td><td><strong>'+p.points+'</strong></td></tr>').join('')+'</tbody></table></div>'+
    '<div id="addLeagueGameForm" class="section hidden"></div><details class="league-history-disclosure"><summary><span>Game History</span><span class="league-history-count">'+games.length+' '+(games.length===1?'game':'games')+'</span></summary><div class="league-history-content">'+(games.length?games.map((g,i)=>{
     const rows=(g.table_tap_league_game_players||[]).slice().sort((a,b)=>a.finish_position-b.finish_position);
-    return '<details class="league-game-card"><summary class="league-game-title"><strong>Game '+(games.length-i)+'</strong><span class="muted small">'+new Date(g.played_at).toLocaleString()+'</span></summary><div class="league-game-players">'+rows.map(p=>'<div class="league-game-player"><span class="league-game-place">'+p.finish_position+(p.finish_position===1?'st':p.finish_position===2?'nd':p.finish_position===3?'rd':'th')+'</span><div class="league-game-player-copy"><strong>'+ttLeagueEsc(p.player_name)+'</strong><small>'+(p.commander_1||p.commander_2?'Commanders: '+[p.commander_1,p.commander_2].filter(Boolean).map(ttLeagueEsc).join(' · '):'No commanders recorded')+'</small></div><span class="league-game-points">+'+Number(points[p.finish_position-1]??0)+' pts</span></div>').join('')+'</div></details>';
+    return '<details class="league-game-card"><summary class="league-game-title"><strong>Game '+(games.length-i)+'</strong><span class="muted small">'+new Date(g.played_at).toLocaleString()+'</span></summary><div class="league-game-players">'+rows.map(p=>'<div class="league-game-player"><span class="league-game-place">'+p.finish_position+(p.finish_position===1?'st':p.finish_position===2?'nd':p.finish_position===3?'rd':'th')+'</span><div class="league-game-player-copy"><strong>'+ttLeagueEsc(p.player_name)+'</strong><small>'+(p.commander_1||p.commander_2?'Commanders: '+[p.commander_1,p.commander_2].filter(Boolean).map(ttLeagueEsc).join(' · '):'No commanders recorded')+'</small></div><span class="league-game-points">'+ttFormatPoints(ttLeaguePoints(league,points,p.finish_position,rows.length))+' pts</span></div>').join('')+'</div></details>';
    }).join(''):'<p class="panel muted small">No game results recorded yet. Add the first game to start building the standings.</p>')+'</div></details>';
  }catch(error){host.innerHTML='<div class="note">Could not load league results: '+ttLeagueEsc(error.message||'Please try again')+'</div>'}
 }
@@ -329,20 +345,34 @@ function ttOpenLeague(leagueId){
  const points=Array.isArray(league.placement_points)?league.placement_points:[5,4,3,2,1,0];
  $('leagueDetail').classList.remove('hidden');
  const ended=league.status==='ended';
- $('leagueDetail').innerHTML='<div class="panel league-detail-panel"><div class="top"><div><div class="eyebrow">'+(ended?'Past league':owner?'League creator':'Invited viewer · read only')+'</div><h2>'+ttLeagueEsc(league.name)+'</h2>'+(ended?'<div class="muted small">Ended '+(league.ended_at?new Date(league.ended_at).toLocaleString():'')+'</div>':'')+'</div><button type="button" id="closeLeagueDetail">✕ Close</button></div><div class="league-detail-grid"><div><h3>Players</h3><ol class="league-viewer-player-list">'+players.map(p=>'<li>'+ttLeagueEsc(p.display_name)+'</li>').join('')+'</ol></div><div><h3>Points per placement</h3><div class="league-viewer-points">'+points.map((v,i)=>'<div><span>'+(i+1)+(i===0?'st':i===1?'nd':i===2?'rd':'th')+'</span><strong>'+ttLeagueEsc(v)+'</strong></div>').join('')+'</div></div></div>'+(league.notes?'<div class="section"><h3>Additional notes</h3><p class="muted">'+ttLeagueEsc(league.notes)+'</p></div>':'')+(owner&&!ended?'<div class="league-owner-actions"><button type="button" class="primary" id="editLeagueDetails">Edit league</button><button type="button" class="league-add-game-glow" id="openAddLeagueGame">＋ Add Game Result</button><button type="button" id="createLeagueInvite">Invite players to view this league</button><button type="button" class="danger" id="endLeague">End league</button></div><div id="leagueInviteResult" class="section hidden"></div>':ended?'<div class="section note">This league has ended. Results and game history are available below.</div>':'<div class="section note">You have view-only access. Only the league creator can edit this league or its settings.</div>')+'<div id="leagueResultsArea" class="section"></div></div>';
+ const pointsBlock=league.league_type==='magic_mondays'?'<div><h3>Scoring rules</h3>'+ttMagicMondaysRulesHtml()+'</div>':'<div><h3>Points per placement</h3><div class="league-viewer-points">'+points.map((v,i)=>'<div><span>'+(i+1)+(i===0?'st':i===1?'nd':i===2?'rd':'th')+'</span><strong>'+ttLeagueEsc(v)+'</strong></div>').join('')+'</div></div>';
+ $('leagueDetail').innerHTML='<div class="panel league-detail-panel"><div class="top"><div><div class="eyebrow">'+(ended?'Archived league':owner?'League creator':'Invited viewer · read only')+'</div><h2>'+ttLeagueEsc(league.name)+'</h2>'+(ended?'<div class="muted small">Archived '+(league.ended_at?new Date(league.ended_at).toLocaleString():'')+'</div>':'')+'</div><button type="button" id="closeLeagueDetail">✕ Close</button></div><div class="league-detail-grid"><div><h3>Players</h3><ol class="league-viewer-player-list">'+players.map(p=>'<li>'+ttLeagueEsc(p.display_name)+'</li>').join('')+'</ol></div>'+pointsBlock+'</div>'+(league.notes?'<div class="section"><h3>Additional notes</h3><p class="muted">'+ttLeagueEsc(league.notes)+'</p></div>':'')+(owner&&!ended?'<div class="league-owner-actions"><button type="button" class="primary" id="editLeagueDetails">Edit league</button><button type="button" class="league-add-game-glow" id="openAddLeagueGame">＋ Add Game Result</button><button type="button" id="createLeagueInvite">Invite players to view this league</button><button type="button" class="danger" id="endLeague">Archive league</button></div><div id="leagueInviteResult" class="section hidden"></div>':ended?'<div class="section note">This league is archived. Results and game history are available below.</div>'+(owner?'<div class="league-owner-actions"><button type="button" class="primary" id="unarchiveLeague">Un-archive league</button><button type="button" class="danger" id="deleteLeague">Delete league permanently</button></div>':''):'<div class="section note">You have view-only access. Only the league creator can edit this league or its settings.</div>')+'<div id="leagueResultsArea" class="section"></div></div>';
  $('closeLeagueDetail').onclick=()=>{$('leagueDetail').classList.add('hidden');$('leagueDetail').innerHTML=''};
  if(owner&&!ended){
   $('editLeagueDetails').onclick=()=>ttEditLeague(league);
   $('endLeague').onclick=async()=>{
-   if(!confirm('End "'+league.name+'"? It will move to Past Leagues and can no longer accept new game results or edits.'))return;
-   const button=$('endLeague');button.disabled=true;button.textContent='Ending…';
+   if(!confirm('Archive "'+league.name+'"? It will move to Archived Leagues and can no longer accept new game results or edits unless you un-archive it.'))return;
+   const button=$('endLeague');button.disabled=true;button.textContent='Archiving…';
    try{
     const {error}=await ttSupabase.rpc('end_table_tap_league',{p_league_id:league.id});if(error)throw error;
-    await loadLeagues();ttOpenLeague(league.id);toast('League ended and moved to Past Leagues');
-   }catch(error){toast(error.message||'Could not end league');button.disabled=false;button.textContent='End league'}
+    await loadLeagues();ttOpenLeague(league.id);toast('League archived');
+   }catch(error){toast(error.message||'Could not archive league');button.disabled=false;button.textContent='Archive league'}
   };
   $('openAddLeagueGame').onclick=()=>ttOpenLeagueGameForm(league,players,points);
   $('createLeagueInvite').onclick=async()=>{const button=$('createLeagueInvite');button.disabled=true;button.textContent='Generating…';try{const {data,error}=await ttSupabase.rpc('create_table_tap_league_invite',{p_league_id:league.id});if(error)throw error;const url=new URL(window.location.href);url.searchParams.set('leagueInvite',data);const link=url.toString();$('leagueInviteResult').classList.remove('hidden');$('leagueInviteResult').innerHTML='<h3>League invite link</h3><p class="muted small">Anyone with this link can join as a viewer. They cannot edit the league.</p><div class="league-invite-link-row"><input class="field" id="leagueInviteUrl" readonly value="'+ttLeagueEsc(link)+'"><button type="button" class="primary" id="copyLeagueInvite">Copy link</button></div>';$('copyLeagueInvite').onclick=async()=>{try{await navigator.clipboard.writeText(link);toast('Invite link copied')}catch(e){$('leagueInviteUrl').select();document.execCommand('copy');toast('Invite link copied')}};}catch(error){toast(error.message||'Could not create invite link')}finally{button.disabled=false;button.textContent='Invite players to view this league'}};
+ }
+ if(owner&&ended){
+  $('unarchiveLeague').onclick=async()=>{
+   const button=$('unarchiveLeague');button.disabled=true;button.textContent='Un-archiving…';
+   try{const {error}=await ttSupabase.rpc('unarchive_table_tap_league',{p_league_id:league.id});if(error)throw error;await loadLeagues();ttOpenLeague(league.id);toast('League moved back to Current Leagues')}
+   catch(error){toast(error.message||'Could not un-archive league');button.disabled=false;button.textContent='Un-archive league'}
+  };
+  $('deleteLeague').onclick=async()=>{
+   if(!confirm('Permanently delete "'+league.name+'"?\n\nThis erases the league, its players and every game result. It cannot be undone.\n\nAre you sure you want to permanently delete this league?'))return;
+   const button=$('deleteLeague');button.disabled=true;button.textContent='Deleting…';
+   try{const {error}=await ttSupabase.rpc('delete_table_tap_league',{p_league_id:league.id});if(error)throw error;await loadLeagues();$('leagueDetail').classList.add('hidden');$('leagueDetail').innerHTML='';toast('League permanently deleted')}
+   catch(error){toast(error.message||'Could not delete league');button.disabled=false;button.textContent='Delete league permanently'}
+  };
  }
  ttLoadLeagueGames(league,players,points,owner);
 }
@@ -353,7 +383,7 @@ function ttEditLeague(league){
  document.querySelectorAll('.custom-placement-points').forEach((input,i)=>input.value=points[i]??0);
  ttRenderCustomLeaguePlayers();$('saveCustomLeague').textContent='Save league changes';$('customSaved').textContent='Editing '+league.name+'. Invited players remain view-only.';
  $('customLeagueInvite').classList.add('hidden');$('leagueDetail').classList.add('hidden');
- $('leagueHome').classList.add('hidden');$('leagueChoices').classList.add('hidden');$('leagueSetup').classList.remove('hidden');$('leagueSetupTitle').textContent='Edit Custom League';$('customLeague').classList.remove('hidden');$('presetLeague').classList.add('hidden');
+ $('leagueHome').classList.add('hidden');$('leagueChoices').classList.add('hidden');$('leagueSetup').classList.remove('hidden');$('leagueSetupTitle').textContent=league.league_type==='magic_mondays'?'Edit Magic Mondays':'Edit Custom League';ttSetLeagueFormMode(league.league_type==='magic_mondays'?'magic_mondays':'custom');$('customLeague').classList.remove('hidden');$('presetLeague').classList.add('hidden');
 }
 function ttHandleTableInvite(){
  const params=new URLSearchParams(window.location.search),roomCode=params.get('join');
@@ -373,7 +403,7 @@ async function ttHandleLeagueInvite(){
 $('startNewLeague').onclick=()=>{$('leagueHome').classList.add('hidden');$('leagueChoices').classList.remove('hidden');$('leagueSetup').classList.add('hidden');$('leagueDetail').classList.add('hidden')};
 $('backToLeagues').onclick=()=>{$('leagueChoices').classList.add('hidden');$('leagueHome').classList.remove('hidden');$('leagueSetup').classList.add('hidden');$('leagueDetail').classList.add('hidden');loadLeagues()};
 $('backToLeagueChoices').onclick=()=>{$('leagueSetup').classList.add('hidden');$('leagueChoices').classList.remove('hidden')};
-$('chooseMagicMondays').onclick=()=>{$('leagueChoices').classList.add('hidden');$('leagueSetup').classList.remove('hidden');$('leagueSetupTitle').textContent='Magic Mondays';$('presetLeague').classList.remove('hidden');$('customLeague').classList.add('hidden')};
+$('chooseMagicMondays').onclick=()=>{ttResetCustomLeagueForm();ttSetLeagueFormMode('magic_mondays');$('leagueChoices').classList.add('hidden');$('leagueSetup').classList.remove('hidden');$('leagueSetupTitle').textContent='Magic Mondays';$('customLeague').classList.remove('hidden');$('presetLeague').classList.add('hidden')};
 $('chooseCustomLeague').onclick=()=>{ttResetCustomLeagueForm();$('leagueChoices').classList.add('hidden');$('leagueSetup').classList.remove('hidden');$('leagueSetupTitle').textContent='Custom League';$('customLeague').classList.remove('hidden');$('presetLeague').classList.add('hidden')};
 $('addCustomLeaguePlayer').onclick=()=>{if(ttLeaguePlayerDraft.length>=100){toast('A league can have up to 100 players');return}ttLeaguePlayerDraft.push('');ttRenderCustomLeaguePlayers();$('customLeaguePlayers').lastElementChild?.querySelector('input')?.focus()};
 $('saveCustomLeague').onclick=async()=>{
@@ -382,13 +412,13 @@ $('saveCustomLeague').onclick=async()=>{
   await ttEnsureLeagueAuth();const obj=ttReadCustomLeagueForm();
   let leagueId=ttLeagueEditingId;
   if(leagueId){const {error}=await ttSupabase.rpc('update_table_tap_custom_league',{p_league_id:leagueId,p_name:obj.name,p_players:obj.players,p_points:obj.points,p_notes:obj.notes});if(error)throw error}
-  else{const {data,error}=await ttSupabase.rpc('create_table_tap_custom_league',{p_name:obj.name,p_players:obj.players,p_points:obj.points,p_notes:obj.notes});if(error)throw error;leagueId=data}
+  else{const mmNew=ttLeagueFormType==='magic_mondays';const {data,error}=mmNew?await ttSupabase.rpc('create_table_tap_magic_mondays_league',{p_players:obj.players}):await ttSupabase.rpc('create_table_tap_custom_league',{p_name:obj.name,p_players:obj.players,p_points:obj.points,p_notes:obj.notes});if(error)throw error;leagueId=data}
   $('customSaved').textContent=ttLeagueEditingId?'League changes saved. Invited players can view the updated data.':'League created and saved to your Table Tap account.';
   $('customLeagueInvite').classList.remove('hidden');$('customLeagueInvite').innerHTML='<p class="muted small">Your league has been saved. Create an invite link to give other players read-only access.</p><button type="button" id="createInitialLeagueInvite" class="primary">Invite players to view this league</button><div id="initialLeagueInviteResult"></div>';
   $('createInitialLeagueInvite').onclick=async()=>{const {data,error}=await ttSupabase.rpc('create_table_tap_league_invite',{p_league_id:leagueId});if(error){toast(error.message||'Could not create invite link');return}const url=new URL(window.location.href);url.searchParams.set('leagueInvite',data);const link=url.toString();$('initialLeagueInviteResult').innerHTML='<div class="league-invite-link-row"><input class="field" id="initialLeagueInviteUrl" readonly value="'+ttLeagueEsc(link)+'"><button type="button" class="primary" id="copyInitialLeagueInvite">Copy link</button></div>';$('copyInitialLeagueInvite').onclick=async()=>{try{await navigator.clipboard.writeText(link);toast('Invite link copied')}catch(e){$('initialLeagueInviteUrl').select();document.execCommand('copy');toast('Invite link copied')}}};
   const wasEditing=!!ttLeagueEditingId;await loadLeagues();ttLeagueEditingId=null;
   $('leagueSetup').classList.add('hidden');$('leagueChoices').classList.add('hidden');$('leagueHome').classList.remove('hidden');
-  toast(wasEditing?'League changes saved':'Custom league created');
+  toast(wasEditing?'League changes saved':(ttLeagueFormType==='magic_mondays'?'Magic Mondays league created':'Custom league created'));
   const saved=ttLeaguesCache.find(x=>x.id===leagueId);if(saved)ttOpenLeague(saved);
  }catch(error){toast(error.message||'Could not save league');$('customSaved').textContent=error.message||'Could not save league.'}
  finally{button.disabled=false}
