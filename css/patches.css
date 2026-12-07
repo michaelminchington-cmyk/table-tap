@@ -719,3 +719,16 @@
 #leagueHome #leagueGuestGate{display:none}
 #leagueHome.guest-locked #leagueGuestGate{display:block}
 #leagueHome.guest-locked > :not(.top):not(#leagueGuestGate){display:none!important}
+
+/* ===== Scrollable left panel =====
+   On short screens the left panel is taller than the window. It now scrolls, and its pop-out menus
+   (counters, turn order, contracts) are placed with "fixed" positioning so the scrolling never clips them.
+   js/06 sets each pop-out's top and left when you point at its button. */
+@media(min-width:561px){
+ .sidebar{overflow-y:auto!important;overflow-x:hidden!important;display:flex;flex-direction:column;scrollbar-width:thin;scrollbar-color:#3a4f6d transparent;overscroll-behavior:contain}
+ .sidebar::-webkit-scrollbar{width:8px}.sidebar::-webkit-scrollbar-thumb{background:#3a4f6d;border-radius:6px}
+ .sidebar>*{flex-shrink:0}
+ .sidefoot{position:static!important;margin-top:auto;padding-top:18px}
+ .sidebar .side-popover{position:fixed!important;margin-left:0!important}
+ .sidebar .counter-popover{transform:none!important}
+}
