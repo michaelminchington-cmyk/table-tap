@@ -17,7 +17,7 @@ function ttRenderCustomLeaguePlayers(){
  host.querySelectorAll('[data-remove-player]').forEach(button=>button.addEventListener('click',()=>{ttLeaguePlayerDraft.splice(Number(button.dataset.removePlayer),1);ttRenderCustomLeaguePlayers()}));
 }
 const TT_MM_START=50;
-const TT_MM_RULES=['Everyone starts the season on 50 points.','After each game you gain +1 for every player you finish above and lose −1 for every player who finishes above you. For example, in a 4-player game: 1st +3 · 2nd +1 · 3rd −1 · 4th −3.','Missing a week costs nothing. You only gain or lose points in games you play.','Up to 5 players is one game. With 6 players, split into two games of 3.','Catch-up scry tokens: before each game you get 1 scry token, plus 1 extra for every 2 points you are behind the leader (maximum 6).','You may not use the same commander in two games in a row. Table Tap cannot enforce this, so it relies on the players keeping to it.','Ties in the table are broken by most wins first, then by average placement.'];
+const TT_MM_RULES=['Everyone starts the season on 50 points.','After each game you gain +1 for every player you finish above and lose −1 for every player who finishes above you. For example, in a 4-player game: 1st +3 · 2nd +1 · 3rd −1 · 4th −3.','Missing a week costs nothing. You only gain or lose points in games you play.','Up to 5 players is one game. With 6 players, split into two games of 3.','Catch-up scry tokens: before each game you get 1 scry token, plus 1 extra for every 2 points you are behind the leader (maximum 6).','You may not use the same commander in two games in a row. Table Tap cannot enforce this, so it relies on the players keeping to it.','Ties in the table are broken by most wins first, then by win rate (wins per game played), then by average placement.'];
 function ttMagicMondaysRulesHtml(){return '<ul class="mm-rules">'+TT_MM_RULES.map(r=>'<li>'+ttLeagueEsc(r)+'</li>').join('')+'</ul>'}
 function ttLeaguePoints(league,points,position,count){if(league&&league.league_type==='magic_mondays')return (count-position)-(position-1);return Number(points[position-1]??0)}
 function ttScryTokens(points,leaderPoints){return Math.min(6,1+Math.floor(Math.max(0,leaderPoints-points)/2))}
@@ -78,7 +78,7 @@ function ttRenderLeagueLists(){
 let ttGameResultDraft=null;
 let ttOpenLeagueId=null,ttLeagueSig='',ttGamesSig='',ttLeaguePollBusy=false;
 function ttLeagueSignature(league){return JSON.stringify([league.name,league.status,league.ended_at,league.league_type,(league.table_tap_league_players||[]).map(p=>p.display_name).sort()])}
-function ttGamesSignature(games){return (games||[]).map(g=>g.id+':'+(g.table_tap_league_game_players||[]).length).sort().join(',')}
+function ttGamesSignature(games){return (games||[]).map(g=>g.id+':'+(g.table_tap_league_game_players||[]).map(p=>p.player_name+'='+p.finish_position+'/'+(p.commander_1||'')+'/'+(p.commander_2||'')).sort().join('|')).sort().join(',')}
 let ttGameCommanderTimers={};
 async function ttLoadLeagueGames(league,players,points,owner){
  const host=$('leagueResultsArea');if(!host)return;
@@ -95,26 +95,40 @@ async function ttLoadLeagueGames(league,players,points,owner){
    const t=totals[key];t.games++;t.finishTotal+=Number(p.finish_position);t.points+=ttLeaguePoints(league,points,p.finish_position,(g.table_tap_league_game_players||[]).length);if(p.finish_position===1)t.wins++;
   }));
   const standings=Object.values(totals).map(p=>({...p,winRate:p.games?(p.wins/p.games)*100:0,avgPlace:p.games?p.finishTotal/p.games:null}))
-   .sort((a,b)=>mm?(b.points-a.points||b.wins-a.wins||(a.avgPlace??Infinity)-(b.avgPlace??Infinity)||a.name.localeCompare(b.name)):((a.avgPlace??Infinity)-(b.avgPlace??Infinity)||b.wins-a.wins||b.winRate-a.winRate||b.points-a.points||a.name.localeCompare(b.name)));
+   .sort((a,b)=>mm?(b.points-a.points||b.wins-a.wins||b.winRate-a.winRate||(a.avgPlace??Infinity)-(b.avgPlace??Infinity)||a.name.localeCompare(b.name)):((a.avgPlace??Infinity)-(b.avgPlace??Infinity)||b.wins-a.wins||b.winRate-a.winRate||b.points-a.points||a.name.localeCompare(b.name)));
   let lastAverage=null,lastRank=0;
   const leaderPts=standings.reduce((m,p)=>Math.max(m,p.points),0);
-  standings.forEach((p,i)=>{if(mm){const prev=standings[i-1];const same=prev&&prev.points===p.points&&prev.wins===p.wins&&Math.abs((prev.avgPlace??-1)-(p.avgPlace??-1))<0.000001;if(!same)lastRank=i+1;p.rank=lastRank;p.scry=ttScryTokens(p.points,leaderPts);return}if(p.avgPlace===null){p.rank='—';return}const key=p.avgPlace;if(lastAverage===null||Math.abs(key-lastAverage)>0.000001)lastRank=i+1;p.rank=lastRank;lastAverage=key});
-  host.innerHTML='<div class="league-results-heading"><div><h3>League player rankings</h3><p class="muted small">'+(mm?'Ranked by total points under the Magic Mondays scoring (everyone starts on 50). Ties are broken by most wins, then by average placement. Scry tokens show what each player gets before the next game.':'Ranked by average finishing position across all games played. A lower average finish is better; tied averages share a rank.')+'</p></div></div>'+
+  standings.forEach((p,i)=>{if(mm){const prev=standings[i-1];const same=prev&&prev.points===p.points&&prev.wins===p.wins&&Math.abs(prev.winRate-p.winRate)<0.000001&&Math.abs((prev.avgPlace??-1)-(p.avgPlace??-1))<0.000001;if(!same)lastRank=i+1;p.rank=lastRank;p.scry=ttScryTokens(p.points,leaderPts);return}if(p.avgPlace===null){p.rank='—';return}const key=p.avgPlace;if(lastAverage===null||Math.abs(key-lastAverage)>0.000001)lastRank=i+1;p.rank=lastRank;lastAverage=key});
+  host.innerHTML='<div class="league-results-heading"><div><h3>League player rankings</h3><p class="muted small">'+(mm?'Ranked by total points under the Magic Mondays scoring (everyone starts on 50). Ties are broken by most wins, then win rate, then average placement. Scry tokens show what each player gets before the next game.':'Ranked by average finishing position across all games played. A lower average finish is better; tied averages share a rank.')+'</p></div></div>'+
    '<div class="league-standings-wrap"><table class="league-standings"><thead><tr><th>Player</th><th>Points</th>'+(mm?'<th>Scry tokens</th>':'')+'<th>Rank</th><th>Wins</th><th>Win rate</th><th>Games played</th><th>Avg. place</th></tr></thead><tbody>'+standings.map(p=>'<tr><td>'+ttLeagueEsc(p.name)+'</td><td><strong>'+p.points+'</strong></td>'+(mm?'<td>'+p.scry+'</td>':'')+'<td><strong>'+p.rank+'</strong></td><td>'+p.wins+'</td><td>'+p.winRate.toFixed(1)+'%</td><td>'+p.games+'</td><td>'+(p.avgPlace===null?'—':p.avgPlace.toFixed(2))+'</td></tr>').join('')+'</tbody></table></div>'+
    '<div id="addLeagueGameForm" class="section hidden"></div><details class="league-history-disclosure"><summary><span>Game History</span><span class="league-history-count">'+games.length+' '+(games.length===1?'game':'games')+'</span></summary><div class="league-history-content">'+(games.length?games.map((g,i)=>{
     const rows=(g.table_tap_league_game_players||[]).slice().sort((a,b)=>a.finish_position-b.finish_position);
-    return '<details class="league-game-card"><summary class="league-game-title"><strong>Game '+(games.length-i)+'</strong><span class="muted small">'+new Date(g.played_at).toLocaleString()+'</span></summary><div class="league-game-players">'+rows.map(p=>'<div class="league-game-player"><span class="league-game-place">'+p.finish_position+(p.finish_position===1?'st':p.finish_position===2?'nd':p.finish_position===3?'rd':'th')+'</span><div class="league-game-player-copy"><strong>'+ttLeagueEsc(p.player_name)+'</strong><small>'+(p.commander_1||p.commander_2?'Commanders: '+[p.commander_1,p.commander_2].filter(Boolean).map(ttLeagueEsc).join(' · '):'No commanders recorded')+'</small></div><span class="league-game-points">'+ttFormatPoints(ttLeaguePoints(league,points,p.finish_position,rows.length))+' pts</span></div>').join('')+'</div></details>';
+    return '<details class="league-game-card"><summary class="league-game-title"><strong>Game '+(games.length-i)+'</strong><span class="muted small">'+new Date(g.played_at).toLocaleString()+'</span></summary><div class="league-game-players">'+rows.map(p=>'<div class="league-game-player"><span class="league-game-place">'+p.finish_position+(p.finish_position===1?'st':p.finish_position===2?'nd':p.finish_position===3?'rd':'th')+'</span><div class="league-game-player-copy"><strong>'+ttLeagueEsc(p.player_name)+'</strong><small>'+(p.commander_1||p.commander_2?'Commanders: '+[p.commander_1,p.commander_2].filter(Boolean).map(ttLeagueEsc).join(' · '):'No commanders recorded')+'</small></div><span class="league-game-points">'+ttFormatPoints(ttLeaguePoints(league,points,p.finish_position,rows.length))+' pts</span></div>').join('')+'</div>'+(owner&&league.status!=='ended'?'<div class="league-game-actions" style="display:flex;gap:10px;justify-content:flex-end;margin-top:12px"><button type="button" class="ghost" data-edit-game="'+g.id+'">Edit game</button><button type="button" class="danger" data-delete-game="'+g.id+'">Delete game</button></div>':'')+'</details>';
    }).join(''):'<p class="panel muted small">No game results recorded yet. Add the first game to start building the standings.</p>')+'</div></details>';
+ host.querySelectorAll('[data-edit-game]').forEach(b=>b.onclick=()=>{const g=games.find(x=>x.id===b.dataset.editGame);if(g){ttOpenLeagueGameForm(league,players,points,g);$('addLeagueGameForm').scrollIntoView({behavior:'smooth',block:'start'})}});
+  host.querySelectorAll('[data-delete-game]').forEach(b=>b.onclick=async()=>{
+   const g=games.find(x=>x.id===b.dataset.deleteGame);if(!g)return;
+   const n=games.length-games.indexOf(g);
+   if(!confirm('Delete Game '+n+' from the history?\n\nIts points will be removed from the standings. This cannot be undone.'))return;
+   b.disabled=true;b.textContent='Deleting…';
+   try{await ttEnsureLeagueAuth();const {error:delError}=await ttSupabase.rpc('delete_table_tap_league_game',{p_game_id:g.id});if(delError)throw delError;ttGameResultDraft=null;await ttLoadLeagueGames(league,players,points,owner);toast('Game deleted')}
+   catch(err){toast(err.message||'Could not delete game');b.disabled=false;b.textContent='Delete game'}
+  });
  }catch(error){host.innerHTML='<div class="note">Could not load league results: '+ttLeagueEsc(error.message||'Please try again')+'</div>'}
 }
-function ttOpenLeagueGameForm(league,players,points){
- ttGameResultDraft={league,players,points,selected:[]};ttRenderLeagueGameForm();
+function ttOpenLeagueGameForm(league,players,points,game){
+ ttGameResultDraft={league,players,points,selected:[],editingGameId:null};
+ if(game){
+  ttGameResultDraft.editingGameId=game.id;
+  ttGameResultDraft.selected=(game.table_tap_league_game_players||[]).slice().sort((a,b)=>a.finish_position-b.finish_position).map((p,i)=>{const match=players.find(x=>x.display_name.toLowerCase()===p.player_name.toLowerCase());return{name:match?match.display_name:p.player_name,position:i+1,commander1:p.commander_1||'',commander2:p.commander_2||''}});
+ }
+ ttRenderLeagueGameForm();
 }
 function ttRenderLeagueGameForm(){
  const draft=ttGameResultDraft,host=$('addLeagueGameForm');if(!draft||!host)return;
  const selected=new Set(draft.selected.map(p=>p.name));
  host.classList.remove('hidden');
- host.innerHTML='<div class="league-game-form panel"><div class="league-results-heading"><div><h3>Add Game Result</h3><p class="muted small">Select everyone who took part in this game.</p></div><button type="button" class="ghost" id="cancelLeagueGame">Cancel</button></div><div class="league-participant-picker">'+draft.players.map(p=>'<button type="button" class="league-participant-choice '+(selected.has(p.display_name)?'selected':'')+'" data-league-player="'+ttLeagueEsc(p.display_name)+'">'+ttLeagueEsc(p.display_name)+'</button>').join('')+'</div><div class="section"><h3>Participants and finishing positions</h3><div id="leagueGameParticipantRows">'+(draft.selected.length?draft.selected.map((p,i)=>'<div class="league-game-entry" data-game-entry="'+i+'"><div class="league-game-entry-head"><strong>'+ttLeagueEsc(p.name)+'</strong><span class="muted small">Position</span><select class="field league-position-select" data-position-index="'+i+'">'+draft.selected.map((_,j)=>'<option value="'+(j+1)+'" '+(p.position===j+1?'selected':'')+'>'+(j+1)+(j===0?'st':j===1?'nd':j===2?'rd':'th')+'</option>').join('')+'</select></div><div class="league-commander-grid">'+[1,2].map(slot=>'<div class="league-commander-field"><label class="label">Commander '+slot+' <span class="muted">(optional)</span></label><div class="league-commander-search"><input class="field league-commander-input" data-commander-index="'+i+'" data-commander-slot="'+slot+'" value="'+ttLeagueEsc(p['commander'+slot]||'')+'" placeholder="Search for a commander" autocomplete="off"><div class="league-commander-suggestions hidden" data-suggestion-index="'+i+'" data-suggestion-slot="'+slot+'"></div></div></div>').join('')+'</div></div>').join(''):'<p class="muted small">Select players above to add them here.</p>')+'</div></div><div class="actions" style="justify-content:flex-end;margin-top:14px"><button type="button" class="primary" id="saveLeagueGame" '+(draft.selected.length<2?'disabled':'')+'>Save Game Result</button></div></div>';
+ host.innerHTML='<div class="league-game-form panel"><div class="league-results-heading"><div><h3>'+(draft.editingGameId?'Edit Game Result':'Add Game Result')+'</h3><p class="muted small">'+(draft.editingGameId?'Change who played, their finishing positions or commanders, then save. The standings update straight away.':'Select everyone who took part in this game.')+'</p></div><button type="button" class="ghost" id="cancelLeagueGame">Cancel</button></div><div class="league-participant-picker">'+draft.players.map(p=>'<button type="button" class="league-participant-choice '+(selected.has(p.display_name)?'selected':'')+'" data-league-player="'+ttLeagueEsc(p.display_name)+'">'+ttLeagueEsc(p.display_name)+'</button>').join('')+'</div><div class="section"><h3>Participants and finishing positions</h3><div id="leagueGameParticipantRows">'+(draft.selected.length?draft.selected.map((p,i)=>'<div class="league-game-entry" data-game-entry="'+i+'"><div class="league-game-entry-head"><strong>'+ttLeagueEsc(p.name)+'</strong><span class="muted small">Position</span><select class="field league-position-select" data-position-index="'+i+'">'+draft.selected.map((_,j)=>'<option value="'+(j+1)+'" '+(p.position===j+1?'selected':'')+'>'+(j+1)+(j===0?'st':j===1?'nd':j===2?'rd':'th')+'</option>').join('')+'</select></div><div class="league-commander-grid">'+[1,2].map(slot=>'<div class="league-commander-field"><label class="label">Commander '+slot+' <span class="muted">(optional)</span></label><div class="league-commander-search"><input class="field league-commander-input" data-commander-index="'+i+'" data-commander-slot="'+slot+'" value="'+ttLeagueEsc(p['commander'+slot]||'')+'" placeholder="Search for a commander" autocomplete="off"><div class="league-commander-suggestions hidden" data-suggestion-index="'+i+'" data-suggestion-slot="'+slot+'"></div></div></div>').join('')+'</div></div>').join(''):'<p class="muted small">Select players above to add them here.</p>')+'</div></div><div class="actions" style="justify-content:flex-end;margin-top:14px"><button type="button" class="primary" id="saveLeagueGame" '+(draft.selected.length<2?'disabled':'')+'>'+(draft.editingGameId?'Save changes':'Save Game Result')+'</button></div></div>';
  $('cancelLeagueGame').onclick=()=>{ttGameResultDraft=null;host.classList.add('hidden');host.innerHTML=''};
  host.querySelectorAll('[data-league-player]').forEach(button=>button.onclick=()=>{
   const name=button.dataset.leaguePlayer,index=draft.selected.findIndex(p=>p.name===name);
@@ -168,11 +182,12 @@ async function ttSaveLeagueGame(){
  try{
   await ttEnsureLeagueAuth();
   const participants=draft.selected.map(p=>({player_name:p.name,finish_position:Number(p.position),commander_1:p.commander1||'',commander_2:p.commander2||''}));
-  const {error}=await ttSupabase.rpc('record_table_tap_league_game',{p_league_id:draft.league.id,p_participants:participants});
+  const editing=draft.editingGameId;
+  const {error}=editing?await ttSupabase.rpc('update_table_tap_league_game',{p_game_id:editing,p_participants:participants}):await ttSupabase.rpc('record_table_tap_league_game',{p_league_id:draft.league.id,p_participants:participants});
   if(error)throw error;
   const league=draft.league,players=draft.players,points=draft.points;ttGameResultDraft=null;
-  await ttLoadLeagueGames(league,players,points,true);toast('Game result saved');
- }catch(error){toast(error.message||'Could not save game result');button.disabled=false;button.textContent='Save Game Result'}
+  await ttLoadLeagueGames(league,players,points,true);toast(editing?'Game changes saved':'Game result saved');
+ }catch(error){toast(error.message||'Could not save game result');button.disabled=false;button.textContent=draft.editingGameId?'Save changes':'Save Game Result'}
 }
 function ttOpenLeague(leagueId){
  const league=ttLeaguesCache.find(x=>x.id===leagueId);if(!league)return;
@@ -285,7 +300,7 @@ setInterval(async()=>{
   const league=ttLeaguesCache.find(x=>x.id===id);
   if(!league){detail.classList.add('hidden');detail.innerHTML='';ttOpenLeagueId=null;return}
   if(ttGameResultDraft)return;
-  const {data}=await ttSupabase.from('table_tap_league_games').select('id,table_tap_league_game_players(id)').eq('league_id',id);
+  const {data}=await ttSupabase.from('table_tap_league_games').select('id,table_tap_league_game_players(id,player_name,finish_position,commander_1,commander_2)').eq('league_id',id);
   if(ttLeagueSignature(league)!==ttLeagueSig||ttGamesSignature(data)!==ttGamesSig)ttOpenLeague(id);
  }catch(e){}finally{ttLeaguePollBusy=false}
 },10000);
