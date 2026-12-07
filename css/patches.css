@@ -734,3 +734,8 @@
  .sidebar .side-tool>.side-popover{display:none!important}
  .sidebar .side-tool.tt-open>.side-popover{display:block!important}
 }
+
+/* ===== Scale battlefield counters down on lower-resolution screens =====
+   --tt-token-scale is set from the window size in js/13-startup.js (1 on 1080p and larger, smaller below that).
+   The counter shrinks around the centre of its artwork, so it stays exactly where it was placed on the video. */
+.feed-token{transform:translateY(-24px) scale(var(--tt-token-scale,1))!important;transform-origin:38px 60px!important}
