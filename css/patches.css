@@ -731,4 +731,6 @@
  .sidefoot{position:static!important;margin-top:auto;padding-top:18px}
  .sidebar .side-popover{position:fixed!important;margin-left:0!important}
  .sidebar .counter-popover{transform:none!important}
+ .sidebar .side-tool>.side-popover{display:none!important}
+ .sidebar .side-tool.tt-open>.side-popover{display:block!important}
 }
