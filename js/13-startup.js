@@ -66,3 +66,12 @@ async function ttRestoreRoomSession(){
 function ttInitialiseDashboardAccount(){ttEnsureLeagueAuth().then(()=>ttRestoreRoomSession()).catch(error=>{console.warn('Could not initialise account status:',error)});}
 ttInitialiseDashboardAccount();
 window.addEventListener('pageshow',()=>ttInitialiseDashboardAccount());
+
+/* Scale battlefield counters to the screen: full size at 1920x1080 and above, proportionally smaller below that (never under 55%).
+   Only the on-screen size changes; counter positions are stored as a share of the video, so they stay in the same place for every player. */
+function ttUpdateTokenScale(){
+ const s=Math.max(.55,Math.min(1,innerWidth/1920,innerHeight/1080));
+ document.documentElement.style.setProperty('--tt-token-scale',s.toFixed(3));
+}
+ttUpdateTokenScale();
+window.addEventListener('resize',ttUpdateTokenScale);
