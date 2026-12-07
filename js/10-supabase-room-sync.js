@@ -162,7 +162,25 @@ async function ttAcceptOpenSeat(){
  }catch(e){toast('Could not join the open seat: '+(e.message||e))}
  finally{if(button){button.disabled=false;button.textContent='Ask to join table'}}
 }
-function ttSnapshot(){return {tableName,dealSignedNotices:dealSignedNotices.slice(-30),seatCount:ttSeatCount||4,players:players.filter(p=>p&&p.ownerId).map(p=>({...p,seatIndex:players.indexOf(p),id:p.id||crypto.randomUUID(),feed:'remote'})),spectators:ttSpectators,active,cards,contracts:typeof contracts!=='undefined'?contracts:[],phase,layout};}
+/* Battlefield cards are stored with all of Scryfall's image links, which made every sync message several times bigger than needed and
+   eventually pushed it over the database's 32 KB limit (new cards and "?" markers then stopped syncing). Only the small thumbnail is used on screen
+   (the hover preview looks the card up by name), so only that is sent. */
+function ttSlimCard(c,withText=true){
+ if(!c||typeof c!=='object')return c;
+ const {image_uris,card_faces,text,...rest}=c;
+ const small=image_uris?.small||card_faces?.[0]?.image_uris?.small||image_uris?.normal||card_faces?.[0]?.image_uris?.normal||'';
+ const slim={...rest,image_uris:small?{small}:null};
+ if(withText)slim.text=String(text||'').slice(0,240);
+ return slim;
+}
+function ttSnapshotSize(snap){try{return new TextEncoder().encode(JSON.stringify(snap)).length}catch(e){return 0}}
+function ttSnapshot(){
+ const snap=ttBuildSnapshot();
+ /* Safety net: if the table is still close to the 32 KB limit, drop card rules text (only used for display) before sending. */
+ if(ttSnapshotSize(snap)>31000)snap.cards=(cards||[]).map(c=>ttSlimCard(c,false));
+ return snap;
+}
+function ttBuildSnapshot(){return {tableName,dealSignedNotices:dealSignedNotices.slice(-30),seatCount:ttSeatCount||4,players:players.filter(p=>p&&p.ownerId).map(p=>({...p,seatIndex:players.indexOf(p),id:p.id||crypto.randomUUID(),feed:'remote'})),spectators:ttSpectators,active,cards:(cards||[]).map(c=>ttSlimCard(c)),contracts:typeof contracts!=='undefined'?contracts:[],phase,layout};}
 const ttSeenLifeEffects=new Set();
 async function ttPublish(){
  if(!ttRoomId||ttApplying||!ttSupabase||ttIsSpectator)return;
