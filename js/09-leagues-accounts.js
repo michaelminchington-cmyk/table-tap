@@ -80,6 +80,51 @@ let ttOpenLeagueId=null,ttLeagueSig='',ttGamesSig='',ttLeaguePollBusy=false;
 function ttLeagueSignature(league){return JSON.stringify([league.name,league.status,league.ended_at,league.league_type,(league.table_tap_league_players||[]).map(p=>p.display_name).sort()])}
 function ttGamesSignature(games){return (games||[]).map(g=>g.id+':'+(g.table_tap_league_game_players||[]).map(p=>p.player_name+'='+p.finish_position+'/'+(p.commander_1||'')+'/'+(p.commander_2||'')).sort().join('|')).sort().join(',')}
 let ttGameCommanderTimers={};
+/* ===== Player game-history chart (click a player in the rankings) =====
+   x = game number in the league, y = points. "Total points" shows the running total (starting from the league's start value);
+   "Points per game" shows the points earned in each game the player took part in. Works for owners and invited viewers alike,
+   because it only uses the game results already loaded for the standings. */
+let ttChartOpen=new Set(),ttChartMode='total',ttChartLeague=null;
+function ttLeagueHistory(league,points,games,name){
+ const start=league&&league.league_type==='magic_mondays'?TT_MM_START:0;let total=start;const out=[];
+ for(let i=games.length-1;i>=0;i--){
+  const rows=games[i].table_tap_league_game_players||[];
+  const me=rows.find(p=>String(p.player_name).toLowerCase()===String(name).toLowerCase());if(!me)continue;
+  const pts=ttLeaguePoints(league,points,me.finish_position,rows.length);total+=pts;
+  out.push({n:games.length-i,pts,total,pos:me.finish_position,of:rows.length});
+ }
+ return {start,games:out};
+}
+function ttOrdinal(n){n=Number(n);const v=n%100;return n+((v>=11&&v<=13)?'th':n%10===1?'st':n%10===2?'nd':n%10===3?'rd':'th')}
+function ttLeagueChartHtml(name,h,mode,totalGames){
+ const head='<div class="league-chart-head"><strong>'+ttLeagueEsc(name)+' · game history</strong><div class="league-chart-toggle" role="group" aria-label="Chart type"><button type="button" data-chart-mode="total" class="'+(mode==='total'?'selected':'')+'">Total points</button><button type="button" data-chart-mode="game" class="'+(mode==='game'?'selected':'')+'">Points per game</button></div></div>';
+ if(!h.games.length)return head+'<p class="muted small league-chart-empty">'+ttLeagueEsc(name)+' hasn’t played a game yet, so there’s nothing to chart.</p>';
+ const pts=h.games.map(g=>({x:g.n,y:mode==='total'?g.total:g.pts,g}));
+ if(mode==='total')pts.unshift({x:0,y:h.start,g:null});
+ const W=640,H=270,L=46,R=18,T=30,B=44;
+ const xmin=mode==='total'?0:1,xmax=Math.max(totalGames,xmin+1);
+ const ys=pts.map(p=>p.y);let lo=Math.min(...ys,mode==='total'?h.start:0),hi=Math.max(...ys,mode==='total'?h.start:0);
+ if(lo===hi){lo-=1;hi+=1}
+ const raw=(hi-lo)/4,mag=Math.pow(10,Math.floor(Math.log10(raw))),step=[1,2,5,10].map(m=>m*mag).find(v=>v>=raw);
+ const yMin=Math.floor(lo/step)*step,yMax=Math.ceil(hi/step)*step;
+ const X=x=>L+(x-xmin)/(xmax-xmin)*(W-L-R),Y=y=>T+(1-(y-yMin)/(yMax-yMin))*(H-T-B);
+ let grid='';for(let v=yMin;v<=yMax+step/2;v+=step){const yy=Y(v);grid+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+yy+'" y2="'+yy+'" class="'+(Math.abs(v)<1e-9&&mode==='game'?'zero':'')+'"/><text x="'+(L-8)+'" y="'+(yy+4)+'" text-anchor="end">'+(Math.round(v*100)/100)+'</text>'}
+ const every=Math.max(1,Math.ceil((xmax-xmin+1)/14));let xt='';for(let x=xmin;x<=xmax;x++){if((x-xmin)%every)continue;xt+='<text x="'+X(x)+'" y="'+(H-B+18)+'" text-anchor="middle">'+x+'</text>'}
+ const line=pts.map((p,i)=>(i?'L':'M')+X(p.x).toFixed(1)+' '+Y(p.y).toFixed(1)).join(' ');
+ const dots=pts.map(p=>{const g=p.g;const tip=g?'Game '+g.n+': '+ttOrdinal(g.pos)+' of '+g.of+' · '+(g.pts>0?'+':'')+g.pts+' pts · total '+g.total:'Start: '+h.start;return '<circle cx="'+X(p.x).toFixed(1)+'" cy="'+Y(p.y).toFixed(1)+'" r="'+(g?4.5:3.5)+'" class="'+(g?'':'start')+'"><title>'+ttLeagueEsc(tip)+'</title></circle>'}).join('');
+ const svg='<svg class="league-chart-svg" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+ttLeagueEsc(name)+' '+(mode==='total'?'total points':'points per game')+' by game number"><g class="grid">'+grid+'</g><g class="xt">'+xt+'</g><text class="axis-title" x="'+((L+W-R)/2)+'" y="'+(H-6)+'" text-anchor="middle">Game number</text><text class="axis-title" x="12" y="'+(T-16)+'" text-anchor="start">'+(mode==='total'?'Total points':'Points earned')+'</text><path d="'+line+'" class="line"/>'+dots+'</svg>';
+ return head+svg+'<p class="muted small league-chart-note">Hover or tap a dot for that game’s finish and points. Game numbers match the Game History list below.</p>';
+}
+function ttLeagueBindCharts(host,league,points,games,standings){
+ if(ttChartLeague!==league.id){ttChartOpen=new Set();ttChartLeague=league.id}
+ const render=idx=>{const row=host.querySelector('[data-chart-for="'+idx+'"]');const p=standings[idx];if(!row||!p)return;const cell=row.firstElementChild;cell.innerHTML=ttLeagueChartHtml(p.name,ttLeagueHistory(league,points,games,p.name),ttChartMode,games.length);cell.querySelectorAll('[data-chart-mode]').forEach(b=>b.onclick=e=>{e.stopPropagation();ttChartMode=b.dataset.chartMode;host.querySelectorAll('.league-chart-toggle-row[aria-expanded="true"]').forEach(r=>render(r.dataset.chartIdx))})};
+ const setOpen=(tr,open)=>{const idx=tr.dataset.chartIdx,row=host.querySelector('[data-chart-for="'+idx+'"]');if(!row)return;tr.setAttribute('aria-expanded',String(open));tr.classList.toggle('open',open);row.classList.toggle('hidden',!open);const name=standings[idx].name;if(open){ttChartOpen.add(name);render(idx)}else ttChartOpen.delete(name)};
+ host.querySelectorAll('.league-chart-toggle-row').forEach(tr=>{
+  tr.onclick=()=>setOpen(tr,tr.getAttribute('aria-expanded')!=='true');
+  tr.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tr.click()}};
+  if(ttChartOpen.has(standings[tr.dataset.chartIdx].name))setOpen(tr,true);
+ });
+}
 async function ttLoadLeagueGames(league,players,points,owner){
  const host=$('leagueResultsArea');if(!host)return;
  host.innerHTML='<p class="muted small">Loading league results…</p>';
@@ -100,11 +145,12 @@ async function ttLoadLeagueGames(league,players,points,owner){
   const leaderPts=standings.reduce((m,p)=>Math.max(m,p.points),0);
   standings.forEach((p,i)=>{if(mm){const prev=standings[i-1];const same=prev&&prev.points===p.points&&prev.wins===p.wins&&Math.abs(prev.winRate-p.winRate)<0.000001&&Math.abs((prev.avgPlace??-1)-(p.avgPlace??-1))<0.000001;if(!same)lastRank=i+1;p.rank=lastRank;p.scry=ttScryTokens(p.points,leaderPts);return}if(p.avgPlace===null){p.rank='—';return}const key=p.avgPlace;if(lastAverage===null||Math.abs(key-lastAverage)>0.000001)lastRank=i+1;p.rank=lastRank;lastAverage=key});
   host.innerHTML='<div class="league-results-heading"><div><h3>League player rankings</h3><p class="muted small">'+(mm?'Ranked by total points under the Magic Mondays scoring (everyone starts on 50). Ties are broken by most wins, then win rate, then average placement. Scry tokens show what each player gets before the next game.':'Ranked by average finishing position across all games played. A lower average finish is better; tied averages share a rank.')+'</p></div></div>'+
-   '<div class="league-standings-wrap"><table class="league-standings"><thead><tr><th>Player</th><th>Points</th>'+(mm?'<th>Scry tokens</th>':'')+'<th>Rank</th><th>Wins</th><th>Win rate</th><th>Games played</th><th>Avg. place</th></tr></thead><tbody>'+standings.map(p=>'<tr><td>'+ttLeagueEsc(p.name)+'</td><td><strong>'+p.points+'</strong></td>'+(mm?'<td>'+p.scry+'</td>':'')+'<td><strong>'+p.rank+'</strong></td><td>'+p.wins+'</td><td>'+p.winRate.toFixed(1)+'%</td><td>'+p.games+'</td><td>'+(p.avgPlace===null?'—':p.avgPlace.toFixed(2))+'</td></tr>').join('')+'</tbody></table></div>'+
+   '<div class="league-standings-wrap"><table class="league-standings"><thead><tr><th>Player</th><th>Points</th>'+(mm?'<th>Scry tokens</th>':'')+'<th>Rank</th><th>Wins</th><th>Win rate</th><th>Games played</th><th>Avg. place</th></tr></thead><tbody>'+standings.map((p,i)=>'<tr class="league-chart-toggle-row" data-chart-idx="'+i+'" tabindex="0" role="button" aria-expanded="false" title="Show game history chart"><td><span class="league-chart-caret" aria-hidden="true">▸</span> '+ttLeagueEsc(p.name)+'</td><td><strong>'+p.points+'</strong></td>'+(mm?'<td>'+p.scry+'</td>':'')+'<td><strong>'+p.rank+'</strong></td><td>'+p.wins+'</td><td>'+p.winRate.toFixed(1)+'%</td><td>'+p.games+'</td><td>'+(p.avgPlace===null?'—':p.avgPlace.toFixed(2))+'</td></tr><tr class="league-chart-row hidden" data-chart-for="'+i+'"><td colspan="'+(mm?8:7)+'"></td></tr>').join('')+'</tbody></table></div>'+
    '<div id="addLeagueGameForm" class="section hidden"></div><details class="league-history-disclosure"><summary><span>Game History</span><span class="league-history-count">'+games.length+' '+(games.length===1?'game':'games')+'</span></summary><div class="league-history-content">'+(games.length?games.map((g,i)=>{
     const rows=(g.table_tap_league_game_players||[]).slice().sort((a,b)=>a.finish_position-b.finish_position);
     return '<details class="league-game-card"><summary class="league-game-title"><strong>Game '+(games.length-i)+'</strong><span class="muted small">'+new Date(g.played_at).toLocaleString()+'</span></summary><div class="league-game-players">'+rows.map(p=>'<div class="league-game-player"><span class="league-game-place">'+p.finish_position+(p.finish_position===1?'st':p.finish_position===2?'nd':p.finish_position===3?'rd':'th')+'</span><div class="league-game-player-copy"><strong>'+ttLeagueEsc(p.player_name)+'</strong><small>'+(p.commander_1||p.commander_2?'Commanders: '+[p.commander_1,p.commander_2].filter(Boolean).map(ttLeagueEsc).join(' · '):'No commanders recorded')+'</small></div><span class="league-game-points">'+ttFormatPoints(ttLeaguePoints(league,points,p.finish_position,rows.length))+' pts</span></div>').join('')+'</div>'+(owner&&league.status!=='ended'?'<div class="league-game-actions" style="display:flex;gap:10px;justify-content:flex-end;margin-top:12px"><button type="button" class="ghost" data-edit-game="'+g.id+'">Edit game</button><button type="button" class="danger" data-delete-game="'+g.id+'">Delete game</button></div>':'')+'</details>';
    }).join(''):'<p class="panel muted small">No game results recorded yet. Add the first game to start building the standings.</p>')+'</div></details>';
+ ttLeagueBindCharts(host,league,points,games,standings);
  host.querySelectorAll('[data-edit-game]').forEach(b=>b.onclick=()=>{const g=games.find(x=>x.id===b.dataset.editGame);if(g){ttOpenLeagueGameForm(league,players,points,g);$('addLeagueGameForm').scrollIntoView({behavior:'smooth',block:'start'})}});
   host.querySelectorAll('[data-delete-game]').forEach(b=>b.onclick=async()=>{
    const g=games.find(x=>x.id===b.dataset.deleteGame);if(!g)return;
