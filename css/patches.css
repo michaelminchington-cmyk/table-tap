@@ -754,3 +754,30 @@ body.tt-spectator #room .player .feed-token,
 body.tt-spectator #room .player button:not(.big-picture-player-button),
 body.tt-spectator #room .player input,
 body.tt-spectator #room .player select{pointer-events:none!important}
+
+/* ===== rules reference ===== */
+.rule-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.rule-chip{background:#1b2b40;border:1px solid #3a4c63;color:#dce6f4;border-radius:999px;padding:7px 14px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.rule-chip:hover{border-color:#8ca9d4}
+.rule-chip.selected{background:#344d6b;border-color:#8ca9d4;color:#fff}
+.rule-group-title{margin:18px 0 8px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#9fb3cf}
+#rules .rule-result{padding:11px 13px;margin-bottom:8px;border:1px solid #29384a;border-radius:9px;background:#122033}
+#rules .rule-result strong{color:#f1f6ff}
+.rule-ref{margin-left:8px;font-size:11px;color:#8ca3c2;letter-spacing:.03em}
+.rule-answer{margin-top:5px;line-height:1.45;color:#dce6f4}
+.rule-more{margin-top:7px;font-size:12.5px;color:#b9c8dd}
+.rule-more summary{cursor:pointer;color:#8ca9d4;font-weight:700}
+.rule-more ul{margin:6px 0 0;padding-left:18px;line-height:1.45}
+.rule-card{display:flex;gap:16px;align-items:flex-start;margin-top:14px;padding:12px;border:1px solid #29384a;border-radius:10px;background:#122033}
+.rule-card-img{width:146px;border-radius:8px;flex:0 0 auto}
+.rule-card-body h3{margin:0 0 6px}
+.rule-card-text{margin:5px 0;line-height:1.45}
+.rule-card-face+.rule-card-face{margin-top:10px;padding-top:10px;border-top:1px solid #29384a}
+.rule-badges{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.rule-badge{font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;border:1px solid #3a4c63;background:#1b2b40;color:#dce6f4}
+.rule-badge.ok{border-color:#2f7d57;color:#8be0b3}
+.rule-badge.bad{border-color:#8a3d3d;color:#f1a1a1}
+.rule-badge.warn{border-color:#9a7a2a;color:#f0cf7c}
+@media(max-width:560px){.rule-card{flex-direction:column}.rule-card-img{width:120px}}
+.rule-tag{margin-left:8px;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#8ca9d4;border:1px solid #3a4c63;border-radius:999px;padding:1px 7px}
+#rules a{color:#8ca9d4}#rules a:hover{color:#c9dbf5}
