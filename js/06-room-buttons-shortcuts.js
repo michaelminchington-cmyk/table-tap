@@ -15,7 +15,21 @@ const demoCommanders=[
 players.forEach((p,i)=>{p.commanders=[demoCommanders[i].name,''];p.commanderSlots=[{...demoCommanders[i],image:'',text:''},null];p.commander=p.commanderSlots[0];p.commanderIdentity=demoCommanders[i].identity;p.commanderClass=demoCommanders[i].commanderClass});
 renderPlayers();cards=[];renderCards();renderContractOptions();renderContracts();page('room');
 demoCommanders.forEach(async(c,i)=>{try{let d=await scryfallFetch('https://api.scryfall.com/cards/named?exact='+encodeURIComponent(c.name));players[i].commanderSlots[0]={name:d.name,image:d.image_uris?.art_crop||d.image_uris?.normal||d.card_faces?.[0]?.image_uris?.art_crop||'',identity:(d.color_identity||[]).join(''),text:d.oracle_text||'',type:d.type_line||''};updateCommanderIdentity(i);renderPlayers()}catch(e){}});};
-$('joinRoom').onclick=()=>{let c=$('joinCode').value.trim();if(!c){toast('Enter a room code first');return}code=c;$('sidebarTableCode').textContent=code;makePlayers([$('joinName').value||'Guest']);renderContractOptions();renderContracts();page('room');toast('Local preview joined. Multi-device rooms need hosted services.')};
+/* Dashboard "Join a table": accepts a room code (MT-123456, any case, or just the digits) or a pasted invite link, then opens the same join steps an invite link uses (sign in or guest, name, play or watch). */
+function ttParseRoomCode(raw){
+ let v=String(raw||'').trim();if(!v)return '';
+ try{const u=new URL(v);const j=u.searchParams.get('join');if(j)v=j}catch(e){}
+ v=v.toUpperCase().replace(/\s+/g,'');
+ if(/^\d{4,}$/.test(v))v='MT-'+v;
+ return /^MT-\d{4,}$/.test(v)?v:'';
+}
+$('joinRoom').onclick=()=>{
+ const raw=$('joinCode').value.trim();if(!raw){toast('Enter a room code first');$('joinCode').focus();return}
+ const roomCode=ttParseRoomCode(raw);if(!roomCode){toast('That does not look like a room code. It should look like MT-123456');$('joinCode').focus();return}
+ const name=($('joinName').value||'').trim();
+ ttBeginJoinFlow(roomCode);
+ if(name)$('joinDisplayName').value=name;
+};
 function ttInviteUrl(roomCode){return window.location.origin+'/?join='+encodeURIComponent(roomCode)}
 async function copySeatInvite(){
  const roomCode=String(code||$('sidebarTableCode')?.textContent||'').trim();
