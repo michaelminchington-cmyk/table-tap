@@ -808,3 +808,42 @@ button.primary,.primary,.layoutbuttons button.selected{color:#2b1b17;font-weight
 .primary:hover{color:#2b1b17}
 .magnify-toggle.active{color:#2b1b17!important}
 .rule-chip.selected,.league-chart-toggle button.selected,.join-role-option:has(input:checked){border-color:#5fc3c8}
+
+/* ===== 3D dice and coin (js/05b-dice-coin-3d.js) =====
+   Teal and navy bodies; the numbers, pips and H/T are the logo gold. Plain CSS 3D, no images. */
+.feed-rolls{perspective:none}
+.tt-hold{position:relative;width:0;height:0;animation:tt-hold 6.5s linear both}
+.tt-roll3d{position:absolute;left:0;top:0;width:0;height:0;perspective:760px;transform-style:preserve-3d;transform:scale(1.35)}
+.tt-toss,.tt-tilt,.tt-die,.tt-coin{position:absolute;left:0;top:0;width:0;height:0;transform-style:preserve-3d}
+.tt-toss{animation:tt-toss 1.7s linear both}
+.tt-toss.coin-toss{animation-name:tt-toss-coin}
+.roll-result-art{display:none}
+.tt-tumble{animation:tt-tumble 1.7s linear both;transform:var(--f)}
+.tt-flip{animation:tt-flip 1.7s cubic-bezier(.2,.55,.3,1) both;transform:rotateX(var(--spin))}
+.coin .tt-tilt{transform:rotateX(-18deg)}
+.tt-shadow{position:absolute;left:-46px;top:52px;width:92px;height:22px;border-radius:50%;background:radial-gradient(#000a,#0000 70%);opacity:0;animation:tt-shadow 1.7s linear both}
+.tt-roll-label{position:absolute;left:-60px;top:96px;width:120px;text-align:center;font-weight:900;font-size:15px;letter-spacing:.4px;color:var(--accent,#f7bd36);text-shadow:0 2px 6px #000d,0 0 2px #000;opacity:0;animation:tt-label 6.5s linear both}
+/* d6 */
+.tt-f6{position:absolute;left:50%;top:50%;border-radius:11px;box-sizing:border-box;backface-visibility:hidden;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:11px;
+  background:linear-gradient(145deg,#3fa6b1,#1f6a7d 70%,#1a5468);box-shadow:inset 0 0 0 2px #7fd6d6aa,inset 0 0 14px #0b2a3a99}
+.tt-f6 u{display:block;place-self:center;width:12px;height:12px;border-radius:50%}
+.tt-f6 u.on{background:radial-gradient(circle at 35% 30%,#ffe08a,#f7bd36 55%,#b9820f);box-shadow:0 1px 0 #6b4a05,0 0 5px #f7bd3688}
+/* d20 */
+.tt-f20{position:absolute;left:50%;top:50%;clip-path:polygon(50% 0,100% 100%,0 100%);backface-visibility:hidden}
+.tt-f20 b{position:absolute;left:50%;top:67%;transform:translate(-50%,-50%);font:900 17px/1 system-ui,sans-serif;color:#f7bd36;text-shadow:0 1px 0 #5c3f04,0 0 4px #0008}
+.tt-f20 b[data-u]{text-decoration:underline}
+/* coin */
+.tt-coin-face{position:absolute;left:50%;top:50%;border-radius:50%;box-sizing:border-box;backface-visibility:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:radial-gradient(circle at 35% 28%,#63c8cf,#2b8c9d 55%,#1b5870);box-shadow:inset 0 0 0 4px #1a4a63,inset 0 0 0 6px #7fd6d6aa,inset 0 0 16px #0b2a3a99}
+.tt-coin-face b{font:900 46px/1 system-ui,sans-serif;color:#f7bd36;text-shadow:0 2px 0 #5c3f04,0 0 8px #f7bd3655}
+.tt-coin-face small{margin-top:3px;font:800 9px/1 system-ui,sans-serif;letter-spacing:2px;color:#f7bd36;opacity:.9}
+.tt-edge{position:absolute;left:50%;top:50%;background:#1d5a73;backface-visibility:hidden}
+.tt-edge.alt{background:#154258}
+@keyframes tt-hold{0%,88%{opacity:1}100%{opacity:0}}
+@keyframes tt-label{0%,24%{opacity:0;transform:translateY(6px)}30%,88%{opacity:1;transform:none}100%{opacity:0}}
+@keyframes tt-toss{0%{transform:translateY(-190px) scale(1.5)}38%{transform:translateY(0) scale(1)}52%{transform:translateY(-34px) scale(1.06)}66%{transform:translateY(0) scale(1)}78%{transform:translateY(-9px) scale(1.01)}88%,100%{transform:translateY(0) scale(1)}}
+@keyframes tt-toss-coin{0%{transform:translateY(40px) scale(.55)}38%{transform:translateY(-150px) scale(1.4)}78%{transform:translateY(0) scale(1)}88%{transform:translateY(-12px) scale(1.02)}100%{transform:translateY(0) scale(1)}}
+@keyframes tt-tumble{0%{transform:var(--s0);animation-timing-function:linear}22%{transform:var(--s1);animation-timing-function:linear}44%{transform:var(--s2);animation-timing-function:linear}64%{transform:var(--s3);animation-timing-function:cubic-bezier(.15,.7,.25,1)}100%{transform:var(--f)}}
+@keyframes tt-flip{0%{transform:rotateX(0deg)}100%{transform:rotateX(var(--spin))}}
+@keyframes tt-shadow{0%,30%{opacity:0;transform:scale(.4)}45%{opacity:.55;transform:scale(1)}100%{opacity:.55;transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.tt-toss,.tt-tumble,.tt-flip,.tt-shadow{animation-duration:.01ms!important;animation-delay:0s!important}}
