@@ -781,3 +781,24 @@ body.tt-spectator #room .player select{pointer-events:none!important}
 @media(max-width:560px){.rule-card{flex-direction:column}.rule-card-img{width:120px}}
 .rule-tag{margin-left:8px;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#8ca9d4;border:1px solid #3a4c63;border-radius:999px;padding:1px 7px}
 #rules a{color:#8ca9d4}#rules a:hover{color:#c9dbf5}
+
+/* ===== league player game-history chart ===== */
+.league-chart-toggle-row{cursor:pointer}
+.league-chart-toggle-row:hover td{background:#1a2b42}
+.league-chart-toggle-row:focus-visible{outline:2px solid #8ca9d4;outline-offset:-2px}
+.league-chart-caret{display:inline-block;width:14px;color:#8ca9d4;transition:transform .15s}
+.league-chart-toggle-row.open .league-chart-caret{transform:rotate(90deg)}
+.league-chart-row>td{padding:14px 16px!important;background:#0f1b2c;border-top:0}
+.league-chart-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:8px}
+.league-chart-toggle{display:flex;gap:6px}
+.league-chart-toggle button{background:#1b2b40;border:1px solid #3a4c63;color:#dce6f4;border-radius:999px;padding:5px 12px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.league-chart-toggle button.selected{background:#344d6b;border-color:#8ca9d4;color:#fff}
+.league-chart-svg{width:100%;max-width:760px;height:auto;display:block}
+.league-chart-svg .grid line{stroke:#26374d;stroke-width:1}
+.league-chart-svg .grid line.zero{stroke:#5d7594;stroke-width:1.5}
+.league-chart-svg text{fill:#9fb3cf;font-size:11px}
+.league-chart-svg .axis-title{fill:#7f96b6;font-size:11px;font-weight:700}
+.league-chart-svg .line{fill:none;stroke:#7fb2ff;stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.league-chart-svg circle{fill:#0f1b2c;stroke:#7fb2ff;stroke-width:2.5;cursor:default}
+.league-chart-svg circle.start{stroke:#5d7594;fill:#5d7594}
+.league-chart-empty,.league-chart-note{margin:8px 0 0}
