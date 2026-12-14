@@ -95,7 +95,7 @@ function ttStopRoomHeartbeat(){if(ttHeartbeatTimer){clearInterval(ttHeartbeatTim
 function ttHandleRoomClosed(payload){
  if(!ttRoomId)return;
  ttStopRoomHeartbeat();if(ttChannel&&ttSupabase){ttSupabase.removeChannel(ttChannel);ttChannel=null}
- Object.values(ttPeers).forEach(peer=>{try{peer.close()}catch(e){}});ttPeers={};ttRemoteStreams={};ttPendingIce={};ttHelloSeen=new Set();ttClearSpectatorAudio();document.body.classList.remove('tt-spectator');
+ Object.values(ttPeers).forEach(peer=>{try{peer.close()}catch(e){}});ttPeers={};ttRemoteStreams={};ttPendingIce={};ttHelloSeen=new Set();ttClearSpectatorAudio();document.body.classList.remove('tt-spectator');ttResetTableContents();
  if(localStream){localStream.getTracks().forEach(track=>track.stop());localStream=null}
  localStorage.removeItem('tableTapRoomSession');ttRoomId=null;ttIsSpectator=false;ttIsRoomCreator=false;$('endRoom').hidden=true;ttSpectators=[];players=[];page('home');toast(payload?.message||'The room has been closed by its creator');
 }
@@ -269,8 +269,10 @@ async function ttSubscribe(roomId){
  });
  const {data:rosterData,error:rosterError}=await ttSupabase.rpc('get_table_tap_room_roster',{target_room:roomId});if(!rosterError&&rosterData)ttApplyRoster(rosterData);
 }
+/* A new or finished table must start clean: forget the battlefield reference cards, contracts and deal notices of any earlier table. */
+function ttResetTableContents(){cards=[];contracts=[];dealSignedNotices=[];seenDealSignedNoticeIds=new Set();active=0;bigPicturePlayerIndex=null;if(typeof renderCards==='function')renderCards()}
 async function ttCreateRoom(roomCode,hostName,seatCount=4,roomName='Untitled table'){
- setRoomLayout('grid');
+ setRoomLayout('grid');ttResetTableContents();
  const signedUser=ttSupabase?((await ttSupabase.auth.getUser()).data?.user):null;
  hostName=(hostName||signedUser?.user_metadata?.username||'Player 1').trim();
  const sb=await ttConnect();ttIsRoomCreator=true;$('endRoom').hidden=false;ttSeatCount=Math.max(2,Math.min(6,Number(seatCount)||4));tableName=(roomName||'').trim()||'Untitled table';
@@ -317,7 +319,7 @@ $('emptyJoinTable').addEventListener('click',()=>{
  $('joinCode').scrollIntoView({behavior:'smooth',block:'center'});
 });
 async function ttJoinRoom(roomCode,displayName,asSpectator=false){
- setRoomLayout('grid');
+ setRoomLayout('grid');ttResetTableContents();
  ttIsRoomCreator=false;$('endRoom').hidden=true;const sb=await ttConnect();const joiningName=(displayName||'Guest').trim()||'Guest';
  const {data:claim,error}=await sb.rpc('claim_table_tap_room_seat',{room_code:roomCode,requested_name:joiningName,as_spectator:!!asSpectator});if(error)throw error;
  code=roomCode;$('sidebarTableCode').textContent=code;players=[];ttSpectators=[];ttIsSpectator=!!claim.is_spectator;document.body.classList.toggle('tt-spectator',ttIsSpectator);
