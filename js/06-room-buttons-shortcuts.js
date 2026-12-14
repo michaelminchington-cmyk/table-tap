@@ -27,6 +27,17 @@ async function copySeatInvite(){
  }catch(error){console.warn('Invite link clipboard failed:',error);toast('Copy failed. Invite link: '+url)}
 }
 $('copyCode').onclick=copySeatInvite;
+/* Copies just the table code (e.g. MT-482113) so it can be pasted into the dashboard's Join a table box. */
+async function copyTableCode(){
+ const roomCode=String(code||$('sidebarTableCode')?.textContent||'').trim();
+ if(!roomCode){toast('No table code is available');return}
+ try{
+  if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(roomCode)}
+  else{const field=document.createElement('textarea');field.value=roomCode;field.style.position='fixed';field.style.opacity='0';document.body.appendChild(field);field.select();const copied=document.execCommand('copy');field.remove();if(!copied)throw new Error('Clipboard access unavailable')}
+  toast('Table code copied: '+roomCode);
+ }catch(error){console.warn('Table code clipboard failed:',error);toast('Copy failed. Table code: '+roomCode)}
+}
+$('copyTableCode').onclick=copyTableCode;
 
 $('leaveRoom').onclick=async()=>{try{if(ttRoomId&&ttSupabase)await ttSupabase.rpc('leave_table_tap_room',{target_room:ttRoomId})}catch(e){toast('Could not leave table cleanly: '+(e.message||e))}ttStopRoomHeartbeat();localStorage.removeItem('tableTapRoomSession');if(ttChannel){ttSupabase.removeChannel(ttChannel);ttChannel=null}Object.values(ttPeers).forEach(peer=>{try{peer.close()}catch(e){}});ttPeers={};ttRemoteStreams={};ttPendingIce={};ttHelloSeen=new Set();if(typeof ttClearSpectatorAudio==='function')ttClearSpectatorAudio();document.body.classList.remove('tt-spectator');ttResetTableContents();ttRoomId=null;ttIsSpectator=false;ttIsRoomCreator=false;$('endRoom').hidden=true;ttSpectators=[];players=[];page('home')};
 $('endRoom').onclick=async()=>{if(!ttIsRoomCreator||!ttRoomId||!ttSupabase)return;if(!confirm('End this session for everyone? All players and spectators will be returned to the dashboard.'))return;const button=$('endRoom');button.disabled=true;button.textContent='Ending session…';try{const {error}=await ttSupabase.rpc('end_table_tap_room',{target_room:ttRoomId});if(error)throw error;ttHandleRoomClosed({message:'You ended the session'});}catch(e){toast('Could not end session: '+(e.message||e));}finally{button.disabled=false;button.textContent='End current session'}};

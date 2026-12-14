@@ -747,6 +747,7 @@
 body.tt-spectator #tableSidebar .side-tool:not(:has([data-layout])),
 body.tt-spectator #tableSidebar .table-dice-tools,
 body.tt-spectator #tableSidebar #copyCode,
+body.tt-spectator #tableSidebar #copyTableCode,
 body.tt-spectator #tableSidebar #endRoom,
 body.tt-spectator #tableSidebar .side-section-divider{display:none!important}
 body.tt-spectator #room .player .feed-token,
