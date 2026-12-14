@@ -847,3 +847,8 @@ button.primary,.primary,.layoutbuttons button.selected{color:#2b1b17;font-weight
 @keyframes tt-flip{0%{transform:rotateX(0deg)}100%{transform:rotateX(var(--spin))}}
 @keyframes tt-shadow{0%,30%{opacity:0;transform:scale(.4)}45%{opacity:.55;transform:scale(1)}100%{opacity:.55;transform:scale(1)}}
 @media (prefers-reduced-motion:reduce){.tt-toss,.tt-tumble,.tt-flip,.tt-shadow{animation-duration:.01ms!important;animation-delay:0s!important}}
+
+/* ===== stop the browser's own video buttons (picture-in-picture / "enhance video") appearing over the feeds =====
+   Edge and some Chrome builds add these on top of any <video> you hover. Table Tap never needs to click the video itself:
+   every click, drag and hover is handled by the feed around it, so the video can safely ignore the mouse. */
+.player .feed video.feed-video,#playerGrid .feed video.feed-video{pointer-events:none!important}
