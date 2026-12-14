@@ -59,7 +59,7 @@ async function ttRestoreRoomSession(){
  let saved={};try{saved=JSON.parse(localStorage.getItem('tableTapRoomSession')||'{}')}catch{}
  if(!saved||!saved.code)return;
  ttRestoreBusy=true;
- try{await ttEnsureLeagueAuth();await ttJoinRoom(saved.code,saved.name);if(saved.host){ttIsRoomCreator=true;$('endRoom').hidden=false;localStorage.setItem('tableTapRoomSession',JSON.stringify({code:saved.code,name:saved.name,host:true}))}}
+ try{await ttEnsureLeagueAuth();await ttJoinRoom(saved.code,saved.name,!!saved.spectator);if(saved.host){ttIsRoomCreator=true;$('endRoom').hidden=false;localStorage.setItem('tableTapRoomSession',JSON.stringify({code:saved.code,name:saved.name,host:true}))}}
  catch(error){console.warn('Could not rejoin previous table:',error);localStorage.removeItem('tableTapRoomSession');ttRoomId=null;page('home')}
  finally{ttRestoreBusy=false}
 }

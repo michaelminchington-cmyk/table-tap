@@ -95,7 +95,7 @@ function ttStopRoomHeartbeat(){if(ttHeartbeatTimer){clearInterval(ttHeartbeatTim
 function ttHandleRoomClosed(payload){
  if(!ttRoomId)return;
  ttStopRoomHeartbeat();if(ttChannel&&ttSupabase){ttSupabase.removeChannel(ttChannel);ttChannel=null}
- Object.values(ttPeers).forEach(peer=>{try{peer.close()}catch(e){}});ttPeers={};ttRemoteStreams={};ttPendingIce={};
+ Object.values(ttPeers).forEach(peer=>{try{peer.close()}catch(e){}});ttPeers={};ttRemoteStreams={};ttPendingIce={};ttHelloSeen=new Set();ttClearSpectatorAudio();document.body.classList.remove('tt-spectator');
  if(localStream){localStream.getTracks().forEach(track=>track.stop());localStream=null}
  localStorage.removeItem('tableTapRoomSession');ttRoomId=null;ttIsSpectator=false;ttIsRoomCreator=false;$('endRoom').hidden=true;ttSpectators=[];players=[];page('home');toast(payload?.message||'The room has been closed by its creator');
 }
@@ -124,7 +124,7 @@ function renderSpectatorRoster(){
  const panel=$('spectatorPanel'),names=$('spectatorNames'),count=$('spectatorCount');if(!panel||!names||!count)return;
  count.textContent=String(ttSpectators.length);panel.classList.toggle('hidden',!ttSpectators.length);
  names.innerHTML=ttSpectators.map(p=>'<div class="spectator-name">'+esc(p.name||'Spectator')+(p.ownerId===ttUserId?' <span class="pill">YOU</span>':'')+'</div>').join('');
- const prompt=$('spectatorJoinPrompt');if(prompt)prompt.classList.toggle('hidden',!(ttIsSpectator&&ttOpenSeatAvailable));
+ const prompt=$('spectatorJoinPrompt');if(prompt)prompt.classList.add('hidden');
 }
 function ttApplyRoster(roster){
  if(!roster||!Array.isArray(roster.seats))return;
@@ -145,11 +145,22 @@ function ttApplyRoster(roster){
  ttOpenSeatAvailable=seats.length<ttSeatCount;
  if(oldActiveOwner){const idx=players.findIndex(p=>p.ownerId===oldActiveOwner);if(idx>=0)active=idx}
  active=Math.min(active,Math.max(0,players.length-1));
- $('liveTableContent')?.classList.toggle('spectator-mode',ttIsSpectator);
+ $('liveTableContent')?.classList.toggle('spectator-mode',ttIsSpectator);document.body.classList.toggle('tt-spectator',ttIsSpectator);
  renderPlayers();renderCards();renderTurn();renderSpectatorRoster();ttRequestPeerVideos();
 }
+/* Spectators cannot move into an open seat from inside the table: to play they leave and rejoin from an invite. */
+/* Spectator lock-down: a spectator can only leave the table and change the view (grid / big picture / focus, and picking who to show).
+   Anything else inside the table screen is switched off here, so it cannot be used even by accident. */
+const TT_SPECTATOR_ALLOWED='#leaveRoom,[data-layout],.big-picture-player-button,#spectatorPanel';
+['click','dblclick','mousedown','pointerdown','contextmenu','dragstart','keydown','input','change','paste','drop'].forEach(type=>document.addEventListener(type,e=>{
+ if(!ttIsSpectator||!ttRoomId)return;
+ const t=e.target;if(!(t instanceof Element)||!t.closest('#room,#tableSidebar'))return;
+ if(type==='keydown'&&e.key==='Tab')return;
+ if(t.closest(TT_SPECTATOR_ALLOWED))return;
+ e.stopImmediatePropagation();e.preventDefault();
+},true));
 async function ttAcceptOpenSeat(){
- if(!ttIsSpectator||!ttOpenSeatAvailable||!ttSupabase||!ttRoomId)return;
+ return;
  const button=$('spectatorJoinButton');if(button){button.disabled=true;button.textContent='Requesting seat…'}
  try{
   let saved={};try{saved=JSON.parse(localStorage.getItem('tableTapRoomSession')||'{}')}catch{}
@@ -267,7 +278,7 @@ async function ttCreateRoom(roomCode,hostName,seatCount=4,roomName='Untitled tab
  const {data:roomId,error}=await sb.rpc('create_table_tap_room_with_seats',{room_code:roomCode,requested_seats:ttSeatCount,host_display_name:hostName});if(error)throw error;
  code=roomCode;$('sidebarTableCode').textContent=code;makePlayers([hostName]);players[0].feed='local';players[0].ownerId=ttUserId;players[0].seatIndex=0;
  players=[players[0],...Array.from({length:ttSeatCount-1},(_,i)=>({emptySeat:true,name:'Open seat',seatIndex:i+1,life:40,poison:0,feedTokens:[],commander:{}}))];
- ttSpectators=[];ttIsSpectator=false;localStorage.setItem('tableTapRoomSession',JSON.stringify({code:roomCode,name:hostName,host:true}));
+ ttSpectators=[];ttIsSpectator=false;document.body.classList.remove('tt-spectator');localStorage.setItem('tableTapRoomSession',JSON.stringify({code:roomCode,name:hostName,host:true}));
  await ttSubscribe(roomId);
  const {error:publishError}=await sb.rpc('append_table_tap_event',{target_room:roomId,event_key:crypto.randomUUID(),kind:'game.snapshot',event_payload:ttSnapshot()});if(publishError)throw publishError;
  renderPlayers();renderTurn();renderContractOptions();renderContracts();page('room');
@@ -305,17 +316,17 @@ $('emptyJoinTable').addEventListener('click',()=>{
  $('joinCode').focus();
  $('joinCode').scrollIntoView({behavior:'smooth',block:'center'});
 });
-async function ttJoinRoom(roomCode,displayName){
+async function ttJoinRoom(roomCode,displayName,asSpectator=false){
  setRoomLayout('grid');
  ttIsRoomCreator=false;$('endRoom').hidden=true;const sb=await ttConnect();const joiningName=(displayName||'Guest').trim()||'Guest';
- const {data:claim,error}=await sb.rpc('claim_table_tap_room_seat',{room_code:roomCode,requested_name:joiningName});if(error)throw error;
- code=roomCode;$('sidebarTableCode').textContent=code;players=[];ttSpectators=[];ttIsSpectator=false;
+ const {data:claim,error}=await sb.rpc('claim_table_tap_room_seat',{room_code:roomCode,requested_name:joiningName,as_spectator:!!asSpectator});if(error)throw error;
+ code=roomCode;$('sidebarTableCode').textContent=code;players=[];ttSpectators=[];ttIsSpectator=!!claim.is_spectator;document.body.classList.toggle('tt-spectator',ttIsSpectator);
  await ttSubscribe(claim.room_id);if(claim.roster)ttApplyRoster(claim.roster);
- localStorage.setItem('tableTapRoomSession',JSON.stringify({code:roomCode,name:joiningName}));
+ localStorage.setItem('tableTapRoomSession',JSON.stringify({code:roomCode,name:joiningName,spectator:!!claim.is_spectator}));
  renderPlayers();renderTurn();renderContractOptions();renderContracts();renderSpectatorRoster();page('room');
- toast(claim.is_spectator?'Table is full — you joined as a spectator':'Joined table in seat '+(Number(claim.seat_index)+1));
+toast(claim.is_spectator?(asSpectator?'You are watching as a spectator':'Table is full — you joined as a spectator'):'Joined table in seat '+(Number(claim.seat_index)+1));
 }
 let ttPendingInviteCode=null;
 function ttBeginJoinFlow(roomCode){ttPendingInviteCode=roomCode.toUpperCase();$('joinCode').value=ttPendingInviteCode;$('joinChoiceModal').classList.remove('hidden');$('joinChoiceActions').classList.remove('hidden');$('joinNameStep').classList.add('hidden');$('joinChoiceIntro').textContent='Choose whether to sign in or continue with a guest name.';ttEnsureLeagueAuth().then(async()=>{const {data}=await ttSupabase.auth.getUser();const signed=!!data?.user&&!data.user.is_anonymous;$('joinChoiceSignIn').classList.toggle('hidden',signed);$('joinChoiceGuest').textContent=signed?'Continue to table':'Continue as guest';}).catch(e=>toast(e.message||'Could not check sign-in status'))}
 function ttShowJoinNameStep(afterSignIn=false){$('joinChoiceActions').classList.add('hidden');$('joinNameStep').classList.remove('hidden');$('joinChoiceIntro').textContent=afterSignIn?'You are signed in. Choose the name other players will see at the table.':'Enter the player name you want displayed during the game.';ttEnsureLeagueAuth().then(async()=>{const {data}=await ttSupabase.auth.getUser();const username=data?.user?.user_metadata?.username||data?.user?.email?.split('@')[0]||'';if(!$('joinDisplayName').value)$('joinDisplayName').value=username;$('joinDisplayName').focus()}).catch(()=>$('joinDisplayName').focus())}
-$('joinChoiceSignIn').onclick=()=>ttOpenAccountModal('signin');$('joinChoiceGuest').onclick=()=>ttShowJoinNameStep(false);$('joinChoiceClose').onclick=()=>{$('joinChoiceModal').classList.add('hidden');ttPendingInviteCode=null};$('joinChoiceModal').addEventListener('click',e=>{if(e.target===$('joinChoiceModal')){$('joinChoiceModal').classList.add('hidden');ttPendingInviteCode=null}});$('joinConfirmName').onclick=async()=>{const name=$('joinDisplayName').value.trim();if(!name){toast('Enter a player name');$('joinDisplayName').focus();return}const room=ttPendingInviteCode;if(!room)return;const button=$('joinConfirmName');button.disabled=true;button.textContent='Joining…';try{await ttJoinRoom(room,name);$('joinChoiceModal').classList.add('hidden');ttPendingInviteCode=null}catch(e){toast('Could not join table: '+(e.message||e))}finally{button.disabled=false;button.textContent='Join table'}};
+$('joinChoiceSignIn').onclick=()=>ttOpenAccountModal('signin');$('joinChoiceGuest').onclick=()=>ttShowJoinNameStep(false);$('joinChoiceClose').onclick=()=>{$('joinChoiceModal').classList.add('hidden');ttPendingInviteCode=null};$('joinChoiceModal').addEventListener('click',e=>{if(e.target===$('joinChoiceModal')){$('joinChoiceModal').classList.add('hidden');ttPendingInviteCode=null}});$('joinConfirmName').onclick=async()=>{const name=$('joinDisplayName').value.trim();if(!name){toast('Enter a player name');$('joinDisplayName').focus();return}const room=ttPendingInviteCode;if(!room)return;const button=$('joinConfirmName');button.disabled=true;button.textContent='Joining…';try{const spectate=document.querySelector('input[name="joinRole"]:checked')?.value==='spectator';await ttJoinRoom(room,name,spectate);$('joinChoiceModal').classList.add('hidden');ttPendingInviteCode=null}catch(e){toast('Could not join table: '+(e.message||e))}finally{button.disabled=false;button.textContent='Join table'}};

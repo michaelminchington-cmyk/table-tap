@@ -734,3 +734,22 @@
  .sidebar .side-tool>.side-popover{display:none!important}
  .sidebar .side-tool.tt-open>.side-popover{display:block!important}
 }
+
+/* ===== spectator mode ===== */
+.join-role{display:grid;gap:8px;margin:12px 0 14px}
+.join-role-option{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid #3a4c63;border-radius:9px;background:#142033;cursor:pointer}
+.join-role-option:has(input:checked){border-color:#8ca9d4;background:#1b2b40}
+.join-role-option input{margin-top:3px}
+.join-role-option span{display:grid;gap:2px}
+.join-role-option strong{font-size:13px;color:#e8eef8}
+.join-role-option small{font-size:12px;line-height:1.35;color:#aebcd1}
+/* a spectator only sees the view buttons, the spectator list and Leave table */
+body.tt-spectator #tableSidebar .side-tool:not(:has([data-layout])),
+body.tt-spectator #tableSidebar .table-dice-tools,
+body.tt-spectator #tableSidebar #copyCode,
+body.tt-spectator #tableSidebar #endRoom,
+body.tt-spectator #tableSidebar .side-section-divider{display:none!important}
+body.tt-spectator #room .player .feed-token,
+body.tt-spectator #room .player button:not(.big-picture-player-button),
+body.tt-spectator #room .player input,
+body.tt-spectator #room .player select{pointer-events:none!important}
