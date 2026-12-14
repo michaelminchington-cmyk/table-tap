@@ -176,11 +176,15 @@ function ttSlimCard(c,withText=true){
 function ttSnapshotSize(snap){try{return new TextEncoder().encode(JSON.stringify(snap)).length}catch(e){return 0}}
 function ttSnapshot(){
  const snap=ttBuildSnapshot();
- /* Safety net: if the table is still close to the 32 KB limit, drop card rules text (only used for display) before sending. */
- if(ttSnapshotSize(snap)>31000)snap.cards=(cards||[]).map(c=>ttSlimCard(c,false));
+ /* Safety net: if the table is still close to the database's 96 KB limit, drop card rules text (only used for display) before sending. */
+ if(ttSnapshotSize(snap)>90000)snap.cards=(cards||[]).map(c=>ttSlimCard(c,false));
  return snap;
 }
-function ttBuildSnapshot(){return {tableName,dealSignedNotices:dealSignedNotices.slice(-30),seatCount:ttSeatCount||4,players:players.filter(p=>p&&p.ownerId).map(p=>({...p,seatIndex:players.indexOf(p),id:p.id||crypto.randomUUID(),feed:'remote'})),spectators:ttSpectators,active,cards:(cards||[]).map(c=>ttSlimCard(c)),contracts:typeof contracts!=='undefined'?contracts:[],phase,layout};}
+function ttSlimPlayer(p){
+ if(p&&p.commander&&p.commanderSlots&&p.commanderSlots[0]&&JSON.stringify(p.commander)===JSON.stringify(p.commanderSlots[0])){const {commander,...rest}=p;return rest}
+ return p;
+}
+function ttBuildSnapshot(){return {tableName,dealSignedNotices:dealSignedNotices.slice(-30),seatCount:ttSeatCount||4,players:players.filter(p=>p&&p.ownerId).map(p=>ttSlimPlayer({...p,seatIndex:players.indexOf(p),id:p.id||crypto.randomUUID(),feed:'remote'})),spectators:ttSpectators,active,cards:(cards||[]).map(c=>ttSlimCard(c)),contracts:typeof contracts!=='undefined'?contracts:[],phase,layout};}
 const ttSeenLifeEffects=new Set();
 async function ttPublish(){
  if(!ttRoomId||ttApplying||!ttSupabase||ttIsSpectator)return;
@@ -202,6 +206,7 @@ function ttApply(payload,replayEffects=true){
    const source=roomPlayers.find(x=>(Number.isInteger(x.seatIndex)?x.seatIndex:roomPlayers.indexOf(x))===i);
    if(!source)return {emptySeat:true,name:'Open seat',seatIndex:i,life:40,poison:0,feedTokens:[],commander:{}};
    const incoming={...source,seatIndex:i,id:source.id||crypto.randomUUID(),feed:source.ownerId===ttUserId?'local':'remote'};
+   if(!incoming.commander&&incoming.commanderSlots&&incoming.commanderSlots[0])incoming.commander=incoming.commanderSlots[0];
    const current=currentByOwner.get(source.ownerId);
    if(current){
     if((current.lifeUpdatedAt||0)>(incoming.lifeUpdatedAt||0)){incoming.life=current.life;incoming.lifeEffect=current.lifeEffect;incoming.lifeUpdatedAt=current.lifeUpdatedAt;needsMergePublish=true}
