@@ -868,3 +868,18 @@ body.tt-spectator .feed-cog-button,body.tt-spectator #ttCogMenu{display:none!imp
 .tt-cog-zoom output{min-width:34px;text-align:right;font-variant-numeric:tabular-nums;color:var(--accent,#f7bd36);font-weight:800}
 .tt-cog-refresh{width:100%;margin-top:6px;padding:8px 10px;border-radius:9px;border:1px solid var(--line,#273d4a);background:var(--panel,#121f28);color:inherit;font:inherit;font-weight:800;cursor:pointer}
 .tt-cog-refresh:hover{border-color:var(--accent,#f7bd36)}
+
+/* ===== 2-player tables: same panel shape as 3- and 4-player tables =====
+   The table area is 100vh-112px tall. 3 and 4 player tables split it into two rows. A 2-player table used one tall row,
+   which made two tall, narrow panels with a portrait-shaped camera. Now it is one row the height of a single row in the
+   bigger tables, so each panel (and its 16:9 camera) matches the other games. Big Picture and Focus view are untouched. */
+@media (min-width:761px){
+  #playerGrid.players.online-room.seats-2.grid-view{
+    height:calc((100vh - 122px)/2)!important;min-height:0!important;max-height:none!important;
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:minmax(0,1fr)!important;grid-auto-rows:minmax(0,1fr)!important;
+  }
+  /* An open seat used to demand a tall panel (up to 620px); let it match the row instead. */
+  html body #playerGrid.players.online-room.seats-2.grid-view>.player.empty-seat{
+    min-height:0!important;height:100%!important;overflow:hidden;
+  }
+}
