@@ -201,7 +201,8 @@ function ttRenderCogMenu(){
    +(mine&&localStream&&ttCanChooseCamera()?'<label class="tt-cog-row"><span class="tt-cog-label">Camera</span><select id="ttCogFacing" aria-label="Front or back camera"><option value="user"'+(ttCameraFacing()==='user'?' selected':'')+'>Front camera</option><option value="environment"'+(ttCameraFacing()==='environment'?' selected':'')+'>Back camera</option></select></label>':'')
    +'<div class="tt-cog-row"><span class="tt-cog-label">Flip camera</span><span class="tt-cog-flips"><button type="button" class="tt-cog-flip'+(p.feedFlipX?' active':'')+'" data-axis="x" aria-pressed="'+!!p.feedFlipX+'" title="Flip left to right">↔ Left/right</button><button type="button" class="tt-cog-flip'+(p.feedFlipY?' active':'')+'" data-axis="y" aria-pressed="'+!!p.feedFlipY+'" title="Flip top to bottom">↕ Up/down</button></span></div>'
    +'<label class="tt-cog-row"><span class="tt-cog-label">Zoom</span><span class="tt-cog-zoom"><input id="ttCogZoom" type="range" min="1" max="2.5" step="0.1" value="'+zoom+'" aria-label="Video feed zoom"><output id="ttCogZoomValue">'+Number(zoom).toFixed(1)+'×</output></span></label>'
-   +'<button type="button" class="tt-cog-refresh" id="ttCogRefresh">↻ Refresh feed</button>';
+   +'<button type="button" class="tt-cog-refresh" id="ttCogRefresh">↻ Refresh feed</button>'
+   +(!mine&&ttIsRoomCreator&&p.ownerId?'<button type="button" class="tt-cog-kick" id="ttCogKick">Kick player</button>':'');
   const sel=menu.querySelector('#ttCogQuality');
   sel.onchange=()=>{
     const v=TT_QUALITY_CHOICES.includes(sel.value)?sel.value:'auto';
@@ -212,6 +213,7 @@ function ttRenderCogMenu(){
   menu.querySelectorAll('.tt-cog-flip').forEach(b=>b.onclick=()=>{toggleFeedFlip(i,b.dataset.axis);ttRenderCogMenu()});
   const z=menu.querySelector('#ttCogZoom'),zv=menu.querySelector('#ttCogZoomValue');
   z.oninput=()=>{setFeedZoom(i,z.value);zv.textContent=Number(z.value).toFixed(1)+'×'};
+  const kick=menu.querySelector('#ttCogKick');if(kick)kick.onclick=()=>ttArmKickButton(kick,p.name,()=>{ttKickPlayer(p.ownerId,p.name);ttCloseCogMenu()});
   menu.querySelector('#ttCogRefresh').onclick=()=>{ttReconnectVideo(i);ttCloseCogMenu()};
   menu.classList.remove('hidden');
   ttPositionCogMenu();

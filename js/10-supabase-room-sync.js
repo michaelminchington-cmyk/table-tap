@@ -102,13 +102,14 @@ function ttHandleRoomClosed(payload){
 async function ttPollRoomEvents(roomId){
  if(!ttSupabase||!roomId||ttPollingBusy)return;ttPollingBusy=true;
  try{
-  const {data,error}=await ttSupabase.from('room_events').select('id,event_type,payload').eq('room_id',roomId).gt('id',ttLastEventId).order('id',{ascending:true}).limit(50);
+  const {data,error}=await ttSupabase.from('room_events').select('id,event_type,payload,actor_id').eq('room_id',roomId).gt('id',ttLastEventId).order('id',{ascending:true}).limit(50);
   if(error)throw error;
   for(const event of data||[]){
    ttLastEventId=Math.max(ttLastEventId,Number(event.id)||0);
    if(event.event_type==='game.snapshot')ttApply(event.payload);
    else if(event.event_type==='game.roster')ttApplyRoster(event.payload);
    else if(event.event_type==='game.room_closed')ttHandleRoomClosed(event.payload);
+   else if(event.event_type==='game.kick')ttHandleKick(event.payload,event.actor_id);
    else if(event.event_type==='rtc.signal')ttHandleRtc(event.payload);
   }
  }catch(e){console.warn('Table Tap backup room sync:',e.message||e)}
@@ -123,12 +124,13 @@ function ttStartRoomPolling(roomId){
 function renderSpectatorRoster(){
  const panel=$('spectatorPanel'),names=$('spectatorNames'),count=$('spectatorCount');if(!panel||!names||!count)return;
  count.textContent=String(ttSpectators.length);panel.classList.toggle('hidden',!ttSpectators.length);
- names.innerHTML=ttSpectators.map(p=>'<div class="spectator-name">'+esc(p.name||'Spectator')+(p.ownerId===ttUserId?' <span class="pill">YOU</span>':'')+'</div>').join('');
+ names.innerHTML=ttSpectators.map(p=>'<div class="spectator-name">'+esc(p.name||'Spectator')+(p.ownerId===ttUserId?' <span class="pill">YOU</span>':'')+(ttIsRoomCreator&&p.ownerId&&p.ownerId!==ttUserId?' <button type="button" class="spectator-kick" data-kick="'+esc(p.ownerId)+'" data-name="'+esc(p.name||'Spectator')+'">Kick</button>':'')+'</div>').join('');
  const prompt=$('spectatorJoinPrompt');if(prompt)prompt.classList.add('hidden');
 }
 function ttApplyRoster(roster){
  if(!roster||!Array.isArray(roster.seats))return;
- if(typeof roster.createdBy==='string')ttIsRoomCreator=roster.createdBy===ttUserId;
+ if(typeof roster.createdBy==='string'){ttIsRoomCreator=roster.createdBy===ttUserId;ttRoomCreatorId=roster.createdBy}
+ if(typeof ttHostEnforceKicks==='function')ttHostEnforceKicks(roster);
  $('endRoom').hidden=!ttIsRoomCreator;
  const oldActiveOwner=players[active]?.ownerId;
  ttSeatCount=Math.max(2,Math.min(6,Number(roster.seatCount)||ttSeatCount||4));
@@ -260,7 +262,7 @@ async function ttSubscribe(roomId){
   ttChannel=ttSupabase.channel('table-tap-room-'+roomId)
    .on('postgres_changes',{event:'INSERT',schema:'public',table:'room_events',filter:'room_id=eq.'+roomId},evt=>{
     ttLastEventId=Math.max(ttLastEventId,Number(evt.new?.id)||0);
-    if(evt.new?.event_type==='game.snapshot')ttApply(evt.new.payload);else if(evt.new?.event_type==='game.roster')ttApplyRoster(evt.new.payload);else if(evt.new?.event_type==='game.room_closed')ttHandleRoomClosed(evt.new.payload);else if(evt.new?.event_type==='rtc.signal')ttHandleRtc(evt.new.payload);
+    if(evt.new?.event_type==='game.snapshot')ttApply(evt.new.payload);else if(evt.new?.event_type==='game.roster')ttApplyRoster(evt.new.payload);else if(evt.new?.event_type==='game.room_closed')ttHandleRoomClosed(evt.new.payload);else if(evt.new?.event_type==='game.kick')ttHandleKick(evt.new.payload,evt.new.actor_id);else if(evt.new?.event_type==='rtc.signal')ttHandleRtc(evt.new.payload);
    })
    .subscribe(status=>{
     if(status==='SUBSCRIBED'){if(ttPollingTimer){clearInterval(ttPollingTimer);ttPollingTimer=null}toast('Live multiplayer connected');ttSendRtc('*',{type:'hello'});if(localStream)ttSendRtc('*',{type:'camera-ready'});finish()}
@@ -319,6 +321,7 @@ $('emptyJoinTable').addEventListener('click',()=>{
  $('joinCode').scrollIntoView({behavior:'smooth',block:'center'});
 });
 async function ttJoinRoom(roomCode,displayName,asSpectator=false){
+ if(typeof ttKickBlocked==='function'&&ttKickBlocked(roomCode))throw new Error('The host removed you from this table');
  setRoomLayout('grid');ttResetTableContents();
  ttIsRoomCreator=false;$('endRoom').hidden=true;const sb=await ttConnect();const joiningName=(displayName||'Guest').trim()||'Guest';
  const {data:claim,error}=await sb.rpc('claim_table_tap_room_seat',{room_code:roomCode,requested_name:joiningName,as_spectator:!!asSpectator});if(error)throw error;
