@@ -102,7 +102,7 @@ function requestCardScan(e,i){
  const feed=$('feed'+i);if(!feed||!players[i]||players[i].emptySeat)return;
  const rect=feed.getBoundingClientRect();
  const point={x:e.clientX-rect.left,y:e.clientY-rect.top};
- showCardSearchDropdown(i,point);
+ if(typeof ttOpenTapMenu==='function')ttOpenTapMenu(e,i,point);else showCardSearchDropdown(i,point);
 }
 
 /* "?" marker left on the feed where the player clicked; hover shows the card, drag to move, × or drag off the feed removes it */
