@@ -20,13 +20,14 @@ function playLifeAnimation(playerId,delta,showDelta=false){let index=players.fin
  if(layout==='big-picture'||layout==='focus'){
    const focusedIndex=layout==='focus'?active:(Number.isInteger(bigPicturePlayerIndex)&&players[bigPicturePlayerIndex]&&!players[bigPicturePlayerIndex].emptySeat?bigPicturePlayerIndex:active);
    if(bigPicturePlayerIndex!==null&&(!players[bigPicturePlayerIndex]||players[bigPicturePlayerIndex].emptySeat))bigPicturePlayerIndex=null;
-   el.querySelectorAll('.player').forEach(panel=>{const index=Number(panel.dataset.player??panel.dataset.seat);panel.style.setProperty('display',index===focusedIndex?'':'none','important')});
+   const ttPhoneBP=layout==='big-picture'&&typeof ttIsPhone==='function'&&ttIsPhone();
+   el.querySelectorAll('.player').forEach(panel=>{const index=Number(panel.dataset.player??panel.dataset.seat),compact=ttPhoneBP&&index!==focusedIndex&&players[index]&&!players[index].emptySeat;panel.classList.toggle('bp-focused',index===focusedIndex);panel.classList.toggle('bp-compact',!!compact);panel.style.setProperty('display',index===focusedIndex||compact?'':'none','important')});
    let picker=document.getElementById('bigPicturePlayerPicker');
    if(!picker){picker=document.createElement('div');picker.id='bigPicturePlayerPicker';picker.className='big-picture-player-picker';el.insertAdjacentElement('afterend',picker)}
    picker.innerHTML=layout==='focus'?'':players.map((p,i)=>({p,i})).filter(x=>!x.p.emptySeat&&x.i!==focusedIndex).map(({p,i})=>'<button type="button" class="big-picture-player-button" onclick="focusBigPicturePlayer('+i+')">'+esc(p.name)+'</button>').join('');
    picker.classList.toggle('hidden',!picker.children.length);
  }else{
-   el.querySelectorAll('.player').forEach(panel=>panel.style.removeProperty('display'));
+   el.querySelectorAll('.player').forEach(panel=>{panel.style.removeProperty('display');panel.classList.remove('bp-compact','bp-focused')});
    const picker=document.getElementById('bigPicturePlayerPicker');if(picker)picker.classList.add('hidden');
  }
  players.forEach((p,i)=>{const old=p.ownerId&&retainedVideos.get(p.ownerId),fresh=document.querySelector('#feed'+i+' video.feed-video');if(old&&fresh&&old!==fresh)fresh.replaceWith(old)});

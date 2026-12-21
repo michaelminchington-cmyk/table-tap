@@ -156,6 +156,29 @@ function ttCogQualityOptions(selected){
   const names={auto:'Auto',high:'High · 1080p',balanced:'Balanced · 720p',saver:'Data saver · 480p'};
   return TT_QUALITY_CHOICES.map(c=>'<option value="'+c+'"'+(c===selected?' selected':'')+'>'+names[c]+'</option>').join('');
 }
+/* Front / back camera (phones). The choice is remembered on this device. */
+function ttCameraFacing(){try{return localStorage.getItem('tableTapCameraFacing')==='environment'?'environment':'user'}catch(e){return 'user'}}
+function ttCanChooseCamera(){return !!(window.matchMedia&&matchMedia('(pointer:coarse)').matches)&&!!navigator.mediaDevices?.getUserMedia}
+async function ttSetCameraFacing(mode){
+  mode=mode==='environment'?'environment':'user';
+  try{localStorage.setItem('tableTapCameraFacing',mode)}catch(e){}
+  if(!localStream)return;
+  const old=localStream.getVideoTracks()[0];
+  const base={width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30,max:30}};
+  let fresh=null;
+  try{fresh=await navigator.mediaDevices.getUserMedia({video:{...base,facingMode:{exact:mode}},audio:false})}
+  catch(e){
+    try{if(old)old.stop();fresh=await navigator.mediaDevices.getUserMedia({video:{...base,facingMode:{ideal:mode}},audio:false})}
+    catch(e2){toast('Could not switch camera'+(e2&&e2.name==='NotReadableError'?' (another app may be using it)':''));return}
+  }
+  const track=fresh.getVideoTracks()[0];if(!track)return;
+  try{track.contentHint='detail'}catch(e){}
+  if(old){try{localStream.removeTrack(old)}catch(e){}try{old.stop()}catch(e){}}
+  localStream.addTrack(track);
+  await Promise.all(Object.values(ttPeers).map(async pc=>{for(const sd of pc.getSenders()){if(sd.track&&sd.track.kind==='video'||(!sd.track&&sd._ttWasVideo)){try{await sd.replaceTrack(track);sd._ttQ=null}catch(e){}}}}));
+  ttAttachMedia();ttApplyVideoQuality();ttRefreshCogMenu();
+  toast(mode==='environment'?'Using the back camera':'Using the front camera');
+}
 function ttRenderCogMenu(){
   let menu=document.getElementById('ttCogMenu');
   const p=ttCogIndex===null?null:players[ttCogIndex];
@@ -175,6 +198,7 @@ function ttRenderCogMenu(){
     '<div class="tt-cog-title">Camera settings · '+esc(p.name||'Player')+'</div>'
    +'<label class="tt-cog-row"><span class="tt-cog-label">Camera quality</span><select id="ttCogQuality" aria-label="Camera quality">'+ttCogQualityOptions(selected)+'</select></label>'
    +'<div class="tt-cog-note">'+note+'</div>'
+   +(mine&&localStream&&ttCanChooseCamera()?'<label class="tt-cog-row"><span class="tt-cog-label">Camera</span><select id="ttCogFacing" aria-label="Front or back camera"><option value="user"'+(ttCameraFacing()==='user'?' selected':'')+'>Front camera</option><option value="environment"'+(ttCameraFacing()==='environment'?' selected':'')+'>Back camera</option></select></label>':'')
    +'<div class="tt-cog-row"><span class="tt-cog-label">Flip camera</span><span class="tt-cog-flips"><button type="button" class="tt-cog-flip'+(p.feedFlipX?' active':'')+'" data-axis="x" aria-pressed="'+!!p.feedFlipX+'" title="Flip left to right">↔ Left/right</button><button type="button" class="tt-cog-flip'+(p.feedFlipY?' active':'')+'" data-axis="y" aria-pressed="'+!!p.feedFlipY+'" title="Flip top to bottom">↕ Up/down</button></span></div>'
    +'<label class="tt-cog-row"><span class="tt-cog-label">Zoom</span><span class="tt-cog-zoom"><input id="ttCogZoom" type="range" min="1" max="2.5" step="0.1" value="'+zoom+'" aria-label="Video feed zoom"><output id="ttCogZoomValue">'+Number(zoom).toFixed(1)+'×</output></span></label>'
    +'<button type="button" class="tt-cog-refresh" id="ttCogRefresh">↻ Refresh feed</button>';
@@ -184,6 +208,7 @@ function ttRenderCogMenu(){
     if(mine){ttQualityOut=v;try{localStorage.setItem('tableTapQualityOut',v)}catch(e){}ttQ.outBad=0;ttQ.outGood=0;ttApplyVideoQuality();toast('Camera quality: '+sel.options[sel.selectedIndex].text)}
     else{ttQualityIn[p.ownerId]=v;if(v==='auto'){delete ttAutoInTier[p.ownerId]}ttUpdateQualityHints();toast('Quality from '+(p.name||'player')+': '+sel.options[sel.selectedIndex].text)}
   };
+  const facing=menu.querySelector('#ttCogFacing');if(facing)facing.onchange=()=>ttSetCameraFacing(facing.value);
   menu.querySelectorAll('.tt-cog-flip').forEach(b=>b.onclick=()=>{toggleFeedFlip(i,b.dataset.axis);ttRenderCogMenu()});
   const z=menu.querySelector('#ttCogZoom'),zv=menu.querySelector('#ttCogZoomValue');
   z.oninput=()=>{setFeedZoom(i,z.value);zv.textContent=Number(z.value).toFixed(1)+'×'};

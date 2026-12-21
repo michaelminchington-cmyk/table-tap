@@ -23,7 +23,7 @@ function ttOpenTapMenu(e,i,point){
  const x=e.clientX,y=e.clientY;
  ttTapCtx={i,x,y,point};
  const menu=document.createElement('div');menu.id='ttTapMenu';menu.className='tt-tap-menu';menu.setAttribute('role','menu');
- menu.innerHTML='<button type="button" role="menuitem" data-act="card"><span aria-hidden="true">🃏</span> Add card</button><button type="button" role="menuitem" data-act="counter"><span aria-hidden="true">＋</span> Add counter</button>';
+ menu.innerHTML='<button type="button" role="menuitem" data-act="card">Add card</button><button type="button" role="menuitem" data-act="counter"><span aria-hidden="true">＋</span> Add counter</button>';
  document.body.appendChild(menu);ttPlaceFloating(menu,x,y);
  menu.addEventListener('click',ev=>{
   const b=ev.target.closest('button[data-act]');if(!b)return;ev.stopPropagation();
@@ -49,6 +49,12 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')ttCloseTapMenus()});
 window.addEventListener('resize',ttCloseTapMenus);
 
 /* ---- touch: tap a counter to show its buttons, tap a ? marker to see the card ---- */
+document.addEventListener('click',e=>{
+ if(Date.now()-ttLastTouchAt>1500)return;
+ const n=e.target.closest&&e.target.closest('.feed-token,.card-marker');if(!n||e.target.closest('button'))return;
+ const feed=n.closest('.feed'),i=feed?Number(String(feed.id).replace('feed','')):NaN,j=Number(n.dataset.tokenIndex);
+ if(Number.isInteger(i)&&Number.isInteger(j))ttTouchTapToken(i,j);
+},true);
 function ttTouchTapToken(i,j){
  const feed=$('feed'+i),node=feed&&feed.querySelector('[data-token-index="'+j+'"]'),t=players[i]?.feedTokens?.[j];
  if(!node||!t)return;
@@ -99,3 +105,10 @@ let ttMobileLayoutRoom=null;
   return orig.apply(this,arguments);
  };
 })();
+
+/* Phone Big Picture: tap a player's name in the strips under the main panel to bring their video up */
+document.addEventListener('click',e=>{
+ const n=e.target.closest&&e.target.closest('.player.bp-compact .player-display-name');if(!n)return;
+ const panel=n.closest('.player'),i=Number(panel.dataset.player??panel.dataset.seat);
+ if(Number.isInteger(i)&&typeof focusBigPicturePlayer==='function')focusBigPicturePlayer(i);
+});

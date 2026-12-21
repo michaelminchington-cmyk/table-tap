@@ -999,10 +999,70 @@ body.tt-card-overlay #preview img{max-height:80vh!important}
  html body #playerGrid.players.players.players.players.players .player-display-name{text-shadow:0 1px 4px #000}
  .big-picture-player-picker{position:fixed;top:6px;right:6px;z-index:60;margin:0!important;flex-wrap:nowrap}
  .big-picture-player-button{min-height:36px;min-width:44px;font-size:13px;background:#0e2230d9}
- #bigPicturePlayerPicker{pointer-events:auto}
+ html body #bigPicturePlayerPicker.big-picture-player-picker{left:auto!important;right:6px!important;width:auto!important;max-width:calc(100vw - 150px);pointer-events:none}
+ html body #bigPicturePlayerPicker .big-picture-player-button{pointer-events:auto}
 }
 
 /* Phones: Turn order / Contracts pop-overs open as a sheet at the bottom of the screen so nothing runs off the edge */
 @media(max-width:760px),(orientation:landscape) and (max-height:520px) and (pointer:coarse){
  html body .table-sidebar .side-popover{position:fixed!important;left:8px!important;right:8px!important;top:auto!important;bottom:8px!important;width:auto!important;max-width:none!important;max-height:62vh;overflow-y:auto;z-index:3600;transform:none!important}
+}
+
+/* ===== Phones, round 2 ===== */
+@media(max-width:760px),(orientation:landscape) and (max-height:520px) and (pointer:coarse){
+ /* Battlefield Reference: one column, players stacked top to bottom */
+ html body #battleCards.battle-grid{grid-template-columns:minmax(0,1fr)!important}
+ html body #battleCards.battle-grid>.battle-owner{grid-area:auto!important}
+ /* No magnifier on phones */
+ html body #playerGrid .magnify-toggle,html body #playerGrid .player-bottom-bar .magnify-toggle{display:none!important}
+ /* Counters at half size (the + / − bar underneath stays full size so it can still be tapped) */
+ html body .feed-token:not(.card-marker):not([data-name="Monarch"]) .token-symbol{left:19.05px!important;top:42.2px!important;width:38.07px!important;height:36.45px!important}
+ html body .feed-token:not(.card-marker) .token-symbol .counter-image-wrap,html body .feed-token:not(.card-marker) .token-symbol .counter-image,html body .feed-token:not(.card-marker) .token-symbol .battlefield-counter-art{width:38.07px!important;height:36.45px!important}
+ html body .feed-token:not(.card-marker) .token-symbol .counter-image-label{font-size:7px!important}
+ html body .feed-token[data-name="+1/+1"] .token-symbol .counter-image-label,html body .feed-token[data-name="−1/−1"] .token-symbol .counter-image-label{font-size:8px!important}
+ html body .feed-token[data-name="+X/+Y"] .token-symbol .counter-image-label{font-size:6.5px!important}
+ html body .feed-token.custom-number-token .token-symbol{font-size:15px!important}
+ html body .feed-token[data-name="Monarch"] .token-symbol{left:14.3px!important;top:41.7px!important;width:47.6px!important;height:45.6px!important}
+ html body .feed-token[data-name="Monarch"] .token-symbol .counter-image-wrap,html body .feed-token[data-name="Monarch"] .token-symbol .counter-image,html body .feed-token[data-name="Monarch"] .token-symbol .battlefield-counter-art{width:47.6px!important;height:45.6px!important}
+ html body .feed-token:not([data-name="Monarch"]):not(.card-marker) .counter-value-bar{bottom:auto!important;top:82px!important}
+ html body .feed-token:not(.card-marker):before{bottom:calc(100% - 42px)!important}
+}
+
+/* Phone portrait, Big Picture: the other players appear as compact strips under the main panel
+   (name, life +/−, pass turn, camera settings). Tap a name to bring that player's video up. */
+@media(max-width:760px) and (orientation:portrait){
+ html body #bigPicturePlayerPicker{display:none!important}
+ html body #playerGrid.players.players.players.players.players>.player.bp-focused{order:1}
+ html body #playerGrid.players.players.players.players.players>.player.bp-compact{order:2;padding:8px 10px!important;gap:4px;flex-direction:column}
+ html body #playerGrid.players.players.players.players.players>.player.bp-compact>.feed,
+ html body #playerGrid.players.players.players.players.players>.player.bp-compact .commander-inputs,
+ html body #playerGrid.players.players.players.players.players>.player.bp-compact .compact-media-switch,
+ html body #playerGrid.players.players.players.players.players>.player.bp-compact .player-art-backdrop{display:none!important}
+ html body #playerGrid.players.players.players.players.players>.player.bp-compact .player-display-name{flex:1 1 auto;font-size:18px!important;font-weight:900;padding:8px 0;cursor:pointer;text-decoration:underline dotted #7fc6cc;text-underline-offset:5px}
+ html body #playerGrid.players.players.players.players.players>.player.bp-compact .player-bottom-right{flex-wrap:nowrap}
+ html body #playerGrid.players.players.players.players.players>.player.bp-compact .player-pass-turn{flex:0 0 auto;width:auto;order:0;min-height:40px}
+ html body #playerGrid.players.players.players.players.players>.player.bp-compact .player-panel-tools{flex:0 0 auto;margin-left:auto}
+ html body #playerGrid.players.players.players.players.players>.player.bp-compact .player-life-actions .life{font-size:26px!important}
+ html body #playerGrid.players.players.players.players.players>.player.bp-focused .player-display-name{font-size:18px!important;font-weight:900}
+}
+@media(max-width:760px) and (orientation:portrait){
+ html body #playerGrid.players.players.players.players.players>.player.bp-compact .player-bottom-bar{flex-wrap:nowrap!important;align-items:center!important}
+ html body #playerGrid.players.players.players.players.players>.player.bp-compact .player-identity-group{flex:0 1 auto!important;min-width:54px}
+ html body #playerGrid.players.players.players.players.players>.player.bp-compact .player-bottom-right{flex:1 1 auto!important;flex-wrap:wrap!important;justify-content:flex-end!important}
+ html body #playerGrid.players.players.players.players.players>.player.bp-compact .player-life-actions{margin-right:0!important}
+ html body #playerGrid.players.players.players.players.players>.player.bp-compact .player-panel-tools{flex:0 0 auto!important;margin-left:0!important}
+ html body #playerGrid.players.players.players.players.players>.player.bp-compact{padding:6px 8px!important}
+}
+/* Phone sideways: only the one big video; switch players with the buttons at the top right */
+@media(orientation:landscape) and (max-height:520px) and (pointer:coarse){
+ html body #playerGrid.players.players.players.players.players>.player.bp-compact{display:none!important}
+}
+@media(max-width:760px) and (orientation:portrait){
+ html body #playerGrid.players.players.players.players.players>.player.bp-compact .player-bottom-right{flex-wrap:nowrap!important}
+ html body #playerGrid.players.players.players.players.players>.player.bp-compact.active-turn .player-bottom-right{flex-wrap:wrap!important}
+ html body #playerGrid.players.players.players.players.players>.player.bp-compact .player-panel-tools,html body #playerGrid.players.players.players.players.players>.player.bp-compact .player-media-controls{flex:0 0 auto!important;width:auto!important}
+}
+@media(max-width:760px) and (orientation:portrait){
+ html body #playerGrid.players.players.players.players.players>.player.bp-compact .player-bottom-right{flex-direction:row!important;align-items:center!important}
+ html body #playerGrid.players.players.players.players.players>.player.bp-compact .player-panel-tools{flex-direction:row!important}
 }
