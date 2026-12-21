@@ -1066,3 +1066,6 @@ body.tt-card-overlay #preview img{max-height:80vh!important}
  html body #playerGrid.players.players.players.players.players>.player.bp-compact .player-bottom-right{flex-direction:row!important;align-items:center!important}
  html body #playerGrid.players.players.players.players.players>.player.bp-compact .player-panel-tools{flex-direction:row!important}
 }
+
+/* Touch: dragging a counter or ? marker must not scroll the page */
+.feed-token,.card-marker{touch-action:none}

@@ -51,6 +51,7 @@ window.addEventListener('resize',ttCloseTapMenus);
 /* ---- touch: tap a counter to show its buttons, tap a ? marker to see the card ---- */
 document.addEventListener('click',e=>{
  if(Date.now()-ttLastTouchAt>1500)return;
+ if(ttTouchDown&&Math.abs(e.clientX-ttTouchDown.x)+Math.abs(e.clientY-ttTouchDown.y)>12)return;
  const n=e.target.closest&&e.target.closest('.feed-token,.card-marker');if(!n||e.target.closest('button'))return;
  const feed=n.closest('.feed'),i=feed?Number(String(feed.id).replace('feed','')):NaN,j=Number(n.dataset.tokenIndex);
  if(Number.isInteger(i)&&Number.isInteger(j))ttTouchTapToken(i,j);
@@ -71,7 +72,8 @@ function ttShowCardOverlay(name,image){
  setTimeout(()=>{const once=ev=>{document.removeEventListener('pointerdown',once,true);close()};document.addEventListener('pointerdown',once,true)},0);
 }
 let ttLastTouchAt=0;
-document.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')ttLastTouchAt=Date.now()},true);
+let ttTouchDown=null;
+document.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'){ttLastTouchAt=Date.now();ttTouchDown={x:e.clientX,y:e.clientY}}},true);
 /* A touch makes the browser fake mouse moves; without this the fake "mouse leave" right after a tap hides the counter buttons / card preview again. */
 document.addEventListener('mouseleave',e=>{if(Date.now()-ttLastTouchAt<900&&e.target&&e.target.closest&&e.target.closest('.feed-token,.card-marker'))e.stopImmediatePropagation()},true);
 document.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'&&!e.target.closest('.feed-token'))document.querySelectorAll('.feed-token.controls-visible').forEach(x=>x.classList.remove('controls-visible'))},true);
