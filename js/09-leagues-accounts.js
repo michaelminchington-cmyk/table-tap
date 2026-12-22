@@ -111,13 +111,30 @@ function ttLeagueChartHtml(name,h,mode,totalGames){
  let grid='';for(let v=yMin;v<=yMax+step/2;v+=step){const yy=Y(v);grid+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+yy+'" y2="'+yy+'" class="'+(Math.abs(v)<1e-9&&mode==='game'?'zero':'')+'"/><text x="'+(L-8)+'" y="'+(yy+4)+'" text-anchor="end">'+(Math.round(v*100)/100)+'</text>'}
  const every=Math.max(1,Math.ceil((xmax-xmin+1)/14));let xt='';for(let x=xmin;x<=xmax;x++){if((x-xmin)%every)continue;xt+='<text x="'+X(x)+'" y="'+(H-B+18)+'" text-anchor="middle">'+x+'</text>'}
  const line=pts.map((p,i)=>(i?'L':'M')+X(p.x).toFixed(1)+' '+Y(p.y).toFixed(1)).join(' ');
- const dots=pts.map(p=>{const g=p.g;const tip=g?'Game '+g.n+': '+ttOrdinal(g.pos)+' of '+g.of+' · '+(g.pts>0?'+':'')+g.pts+' pts · total '+g.total:'Start: '+h.start;return '<circle cx="'+X(p.x).toFixed(1)+'" cy="'+Y(p.y).toFixed(1)+'" r="'+(g?4.5:3.5)+'" class="'+(g?'':'start')+'"><title>'+ttLeagueEsc(tip)+'</title></circle>'}).join('');
+ const dots=pts.map(p=>{const g=p.g;const tip=g?'Game '+g.n+': '+ttOrdinal(g.pos)+' of '+g.of+' · '+(g.pts>0?'+':'')+g.pts+' pts · total '+g.total:'Start: '+h.start;const cx=X(p.x).toFixed(1),cy=Y(p.y).toFixed(1);return '<g class="chart-dot" data-tip="'+ttLeagueEsc(tip)+'" tabindex="0"><circle cx="'+cx+'" cy="'+cy+'" r="14" class="hit"/><circle cx="'+cx+'" cy="'+cy+'" r="'+(g?4.5:3.5)+'" class="dot '+(g?'':'start')+'"/></g>'}).join('');
  const svg='<svg class="league-chart-svg" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+ttLeagueEsc(name)+' '+(mode==='total'?'total points':'points per game')+' by game number"><g class="grid">'+grid+'</g><g class="xt">'+xt+'</g><text class="axis-title" x="'+((L+W-R)/2)+'" y="'+(H-6)+'" text-anchor="middle">Game number</text><text class="axis-title" x="12" y="'+(T-16)+'" text-anchor="start">'+(mode==='total'?'Total points':'Points earned')+'</text><path d="'+line+'" class="line"/>'+dots+'</svg>';
  return head+svg+'<p class="muted small league-chart-note">Hover or tap a dot for that game’s finish and points. Game numbers match the Game History list below.</p>';
 }
+/* Hover (mouse), tap (touch) or focus (keyboard) a dot to see that game's result in a tooltip. */
+function ttBindChartTips(cell){
+ const svg=cell.querySelector('.league-chart-svg');if(!svg)return;
+ cell.style.position='relative';
+ let tip=cell.querySelector('.league-chart-tip');if(!tip){tip=document.createElement('div');tip.className='league-chart-tip';tip.hidden=true;cell.appendChild(tip)}
+ const hide=()=>{tip.hidden=true;svg.querySelectorAll('.chart-dot.on').forEach(d=>d.classList.remove('on'))};
+ const show=g=>{svg.querySelectorAll('.chart-dot.on').forEach(d=>d.classList.remove('on'));g.classList.add('on');tip.textContent=g.dataset.tip;tip.hidden=false;
+  const c=g.querySelector('circle.dot').getBoundingClientRect(),h=cell.getBoundingClientRect();
+  let x=c.left+c.width/2-h.left,y=c.top-h.top;tip.style.left='0px';tip.style.top='0px';
+  const w=tip.offsetWidth,th=tip.offsetHeight;x=Math.max(4,Math.min(x-w/2,h.width-w-4));y=y-th-8;if(y<0)y=c.bottom-h.top+8;
+  tip.style.left=x+'px';tip.style.top=y+'px'};
+ let touched=false;
+ svg.addEventListener('pointerdown',e=>{touched=e.pointerType!=='mouse'});svg.addEventListener('pointermove',e=>{if(e.pointerType==='mouse')touched=false});
+ svg.querySelectorAll('.chart-dot').forEach(g=>{g.addEventListener('mouseenter',()=>{if(!touched)show(g)});g.addEventListener('mouseleave',()=>{if(!touched)hide()});g.addEventListener('focus',()=>show(g));g.addEventListener('blur',hide);
+  g.addEventListener('click',e=>{e.stopPropagation();show(g)})});
+ svg.addEventListener('click',e=>{if(!e.target.closest('.chart-dot'))hide()});
+}
 function ttLeagueBindCharts(host,league,points,games,standings){
  if(ttChartLeague!==league.id){ttChartOpen=new Set();ttChartLeague=league.id}
- const render=idx=>{const row=host.querySelector('[data-chart-for="'+idx+'"]');const p=standings[idx];if(!row||!p)return;const cell=row.firstElementChild;cell.innerHTML=ttLeagueChartHtml(p.name,ttLeagueHistory(league,points,games,p.name),ttChartMode,games.length);cell.querySelectorAll('[data-chart-mode]').forEach(b=>b.onclick=e=>{e.stopPropagation();ttChartMode=b.dataset.chartMode;host.querySelectorAll('.league-chart-toggle-row[aria-expanded="true"]').forEach(r=>render(r.dataset.chartIdx))})};
+ const render=idx=>{const row=host.querySelector('[data-chart-for="'+idx+'"]');const p=standings[idx];if(!row||!p)return;const cell=row.firstElementChild;cell.innerHTML=ttLeagueChartHtml(p.name,ttLeagueHistory(league,points,games,p.name),ttChartMode,games.length);ttBindChartTips(cell);cell.querySelectorAll('[data-chart-mode]').forEach(b=>b.onclick=e=>{e.stopPropagation();ttChartMode=b.dataset.chartMode;host.querySelectorAll('.league-chart-toggle-row[aria-expanded="true"]').forEach(r=>render(r.dataset.chartIdx))})};
  const setOpen=(tr,open)=>{const idx=tr.dataset.chartIdx,row=host.querySelector('[data-chart-for="'+idx+'"]');if(!row)return;tr.setAttribute('aria-expanded',String(open));tr.classList.toggle('open',open);row.classList.toggle('hidden',!open);const name=standings[idx].name;if(open){ttChartOpen.add(name);render(idx)}else ttChartOpen.delete(name)};
  host.querySelectorAll('.league-chart-toggle-row').forEach(tr=>{
   tr.onclick=()=>setOpen(tr,tr.getAttribute('aria-expanded')!=='true');
