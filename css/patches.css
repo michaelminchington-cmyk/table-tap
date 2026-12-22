@@ -1074,3 +1074,12 @@ body.tt-card-overlay #preview img{max-height:80vh!important}
 .tt-cog-kick{width:100%;margin-top:8px;min-height:40px;border:1px solid #a0414b!important;background:#3a161c!important;color:#ffd9dc!important;font-weight:800;border-radius:9px;cursor:pointer}
 .tt-cog-kick.armed,.spectator-kick.armed{background:#b3202f!important;border-color:#ff8a94!important;color:#fff!important}
 .spectator-kick{margin-left:8px;padding:2px 10px;min-height:26px;font-size:12px;font-weight:800;border:1px solid #a0414b!important;background:#3a161c!important;color:#ffd9dc!important;border-radius:8px;cursor:pointer}
+
+/* League chart: clickable dots + tooltip */
+.league-chart-svg .chart-dot{cursor:pointer;outline:none}
+.league-chart-svg circle.hit{fill:transparent;stroke:none}
+.league-chart-svg circle.dot{pointer-events:none}
+.league-chart-svg .chart-dot:hover circle.dot,.league-chart-svg .chart-dot.on circle.dot,.league-chart-svg .chart-dot:focus circle.dot{fill:#f7bd36;stroke:#fff}
+.league-chart-svg circle.dot.start{fill:#559094}
+.league-chart-tip{position:absolute;z-index:20;pointer-events:none;background:#071320;color:#fff3d2;border:1px solid #f7bd36;border-radius:8px;padding:6px 10px;font-size:13px;font-weight:700;white-space:nowrap;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+.league-chart-tip[hidden]{display:none}
