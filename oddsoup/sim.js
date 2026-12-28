@@ -1,17 +1,17 @@
 // Oddsoup: the falling-substance simulation and creature behaviour. No DOM in here.
 const World = (() => {
-  let W = 0, H = 0, T, S, A, M, tick = 0, crit = [], nextId = 1;
-  const found = new Uint8Array(N), seen = new Set(), species = new Set();
-  const ev = {found(){}, species(){}, note(){}, boom(){}, sing(){}, whisper(){}};
+  let W = 0, H = 0, T, S, A, M, tick = 0;
+  const found = new Uint8Array(N), seen = new Set();
+  const ev = {found(){}, learned(){}, boom(){}, sing(){}, tick(){}, birth(){}, blast(){}, erase(){}, shaken(){}}; // life.js and app.js listen here
   const R = Math.random, ri = n => (R() * n) | 0;
   const KIND = EL.map(e => e.kind), DEN = EL.map(e => e.den), OPT = EL.map(e => e.opt);
   const DEC = EL.map(e => e.opt.decay ? [ID[e.opt.decay[0]], e.opt.decay[1]] : null);
   const FLAM = EL.map(e => e.opt.flam || 0), HOT = EL.map(e => !!e.opt.hot), FOOD = EL.map(e => e.opt.food || null);
   const fluid = t => t === 0 || KIND[t] === 'L' || KIND[t] === 'G' || KIND[t] === 'E';
-  const I = ID, MAXC = 60;
+  const I = ID;
 
-  function init(w, h) { W = w; H = h; const n = w * h; T = new Uint8Array(n); S = new Uint8Array(n); A = new Uint8Array(n); M = new Uint8Array(n); for (let i = 0; i < n; i++) S[i] = ri(256); crit = []; }
-  function learn(t) { if (t && !found[t]) { found[t] = 1; ev.found(t); } }
+  function init(w, h) { W = w; H = h; const n = w * h; T = new Uint8Array(n); S = new Uint8Array(n); A = new Uint8Array(n); M = new Uint8Array(n); for (let i = 0; i < n; i++) S[i] = ri(256); }
+  function learn(t) { if (t && !found[t]) { found[t] = 1; ev.learned(t); ev.found(t); } }
   function set(i, t, aux = 0) { T[i] = t; A[i] = aux; S[i] = ri(256); M[i] = tick & 255; if (t && !found[t]) learn(t); }
   function swap(i, j) { let v = T[i]; T[i] = T[j]; T[j] = v; v = S[i]; S[i] = S[j]; S[j] = v; v = A[i]; A[i] = A[j]; A[j] = v; M[j] = M[i] = tick & 255; }
   const nb = (i, x, y) => { const d = ri(4); return d === 0 ? (x > 0 ? i - 1 : -1) : d === 1 ? (x < W - 1 ? i + 1 : -1) : d === 2 ? (y > 0 ? i - W : -1) : (y < H - 1 ? i + W : -1); };
@@ -26,7 +26,7 @@ const World = (() => {
       if (t === I.gunpowder) { if (d > 1) { set(i, I.fire); continue; } }
       set(i, R() < .35 ? I.fire : R() < .3 ? I.smoke : 0);
     }
-    for (const c of crit) if (Math.hypot(c.x - cx, c.y - cy) < r) c.en -= 40;
+    ev.blast(cx, cy, r);
   }
   function ignite(j) { const t = T[j]; if (t === I.gunpowder) { boom(j % W, (j / W) | 0, 5 + ri(3)); return; }
     const b = OPT[t].burn; if (b === 'coal') set(j, R() < .45 ? I.coal : I.fire); else if (b && R() < .3) set(j, ID[b]); else set(j, I.fire); }
@@ -94,14 +94,14 @@ const World = (() => {
         if (GROWS[t]) { grow(i, x, y, false); if (T[i] !== t) continue; }
         move(i, x, y, t);
       } }
-    for (let n = crit.length - 1; n >= 0; n--) if (!live(crit[n])) crit.splice(n, 1);
+    ev.tick();
   }
   function react(i, j, rx) {
     if (!seen.has(rx.r.i)) seen.add(rx.r.i);
     const {x, y} = rx; let born = null, at = i;
     if (typeof x === 'string') { born = x; set(i, 0); } else if (x >= 0) set(i, x);
     if (typeof y === 'string') { born = y; at = j; set(j, 0); } else if (y >= 0) set(j, y);
-    if (born) birth(born.slice(1), at % W, (at / W) | 0);
+    if (born) ev.birth(born.slice(1), at % W, (at / W) | 0);
   }
   function move(i, x, y, t) {
     const k = KIND[t], dir = R() < .5 ? -1 : 1;
@@ -120,77 +120,6 @@ const World = (() => {
       if (R() < .06) { const j = nb(i, x, y); if (j >= 0 && KIND[T[j]] === 'L') swap(i, j); } }
   }
 
-  // ---------- creatures ----------
-  const flv = c => c.sp && c.sp !== 'blip' ? SPECIAL[c.sp].fl : c.p;
-  const flies = c => c.sp ? !!SPECIAL[c.sp].fly : c.stage >= 1 && (c.p === 'star' || c.p === 'sweet');
-  function meet(c) { const k = speciesKey(c); if (!species.has(k)) { species.add(k); ev.species(k, c); } }
-  function birth(sp, x, y, parent) {
-    if (crit.length >= MAXC) return null;
-    const c = {id:nextId++, x, y, dir:R() < .5 ? -1 : 1, en:90, eat:{}, n:0, stage:0, p:null, s:null, sp, age:0, tx:-1, ty:-1, cd:300, hurt:0};
-    if (parent && !parent.sp) { c.sp = null; c.stage = 1; c.p = parent.p; c.eat[parent.p] = 4; c.n = 10; }
-    crit.push(c); meet(c); return c;
-  }
-  function eatFlavour(c, f, n = 1) {
-    c.eat[f] = (c.eat[f] || 0) + n; c.n += n; c.en = Math.max(c.en, Math.min(135, c.en + 9 * n));
-    if (c.sp && c.sp !== 'blip') return;
-    const top = Object.entries(c.eat).sort((a, b) => b[1] - a[1]);
-    if (c.stage === 0 && c.n >= 8) { c.sp = null; c.stage = 1; c.p = top[0][0]; meet(c); }
-    else if (c.stage === 1 && c.n >= 26) { c.stage = 2; c.p = top[0][0]; c.s = top[1] && top[1][1] >= c.n * .15 ? top[1][0] : c.p; meet(c); }
-    else if (c.stage === 2 && c.n >= 90) { c.stage = 3; meet(c); build(c); }
-  }
-  function build(c) {
-    const art = ['...#...','..###..','.#####.','#######','.#...#.','.#...#.','.#...#.'], m = ID[FL[c.p].hall], x0 = Math.max(0, Math.min(W - 7, (c.x | 0) - 3)); let base = c.y | 0;
-    while (base < H - 1 && fluid(T[(base + 1) * W + Math.min(W - 1, x0 + 3)])) base++;
-    art.forEach((r, ry) => [...r].forEach((ch, rx) => { const yy = base - 6 + ry, i = yy * W + x0 + rx; if (ch === '#' && yy >= 0 && fluid(T[i])) set(i, m, 1); }));
-    if (base - 5 >= 0) { const i = (base - 2) * W + x0 + 3; if (T[i] === 0) set(i, m === I.glowcap ? I.dreamdust : I.glowcap, 1); }
-    ev.note('An elder has founded ' + FL[c.p].civ + '.');
-  }
-  function die(c, burnt) {
-    const i = (c.y | 0) * W + (c.x | 0);
-    for (const o of [0, 1, -1, -W]) { const j = i + o; if (j >= 0 && j < W * H && T[j] === 0 && R() < .7) set(j, I.bone); }
-    if (burnt && c.sp !== 'boo' && R() < .35) birth('boo', c.x | 0, Math.max(0, (c.y | 0) - 3));
-    return false;
-  }
-  const at = (x, y) => x < 0 || y < 0 || x >= W || y >= H ? -1 : T[y * W + x];
-  const pass = t => t === 0 || (t > 0 && (KIND[t] === 'L' || KIND[t] === 'G' || KIND[t] === 'E' || KIND[t] === 'F' || t === I.grass || t === I.flower || t === I.leaf || t === I.kelp || t === I.vine || t === I.whisper || t === I.sprout));
-  function live(c) {
-    c.age++; c.cd--; const f = flv(c), ghost = c.sp === 'boo'; if (!ghost) c.en -= .008; if (c.hurt > 0) c.hurt--;
-    if (c.en <= 0) return die(c, c.burnt);
-    if (ghost && c.age > 9000) return false;
-    let x = c.x | 0, y = c.y | 0;
-    // hazards and lunch, sampled around the body
-    for (let n = 0; n < 3; n++) { const a = x + ri(7) - 3, b = y - ri(5) + 1, t = at(a, b); if (t <= 0) continue;
-      if (!ghost) {
-        if ((HOT[t] && f !== 'fire') || (t === I.acid && f !== 'toxic') || t === I.void || (t === I.grump && f !== 'toxic')) { if (Math.abs(a - x) < 3) { c.en -= t === I.lava || t === I.void ? 6 : 2.5; c.burnt = HOT[t]; c.hurt = 12; c.dir = a > x ? -1 : 1; c.tx = -1; } continue; }
-      }
-      if (FOOD[t] && c.age >= (c.full || 0)) { const i = b * W + a; c.full = c.age + (c.en > 125 ? 45 : 18); if (t === I.elixir) c.cd = Math.min(c.cd, 0), c.en = 140; set(i, 0); if (t === I.idea && !ghost && (!c.sp || c.sp === 'blip')) { ev.note('Somebody has had an idea.'); if (c.stage < 2) { c.eat.dream = (c.eat.dream || 0) + 6; c.n = 25; if (c.stage === 0) eatFlavour(c, 'dream'); c.n = 26; eatFlavour(c, 'dream'); } c.n = 90; eatFlavour(c, 'dream'); } else eatFlavour(c, FOOD[t]); c.tx = -1; }
-    }
-    if (f === 'meat' && c.age % 40 === 0 && c.en < 95) for (const o of crit) if (o !== c && o.sp !== 'boo' && (o.stage < c.stage || c.sp) && flv(o) !== 'meat' && Math.abs(o.x - x) < 5 && Math.abs(o.y - y) < 6) { o.en = -1; o.burnt = false; eatFlavour(c, 'meat', 3); break; }
-    // look for dinner
-    if (c.age % 24 === 0 && c.tx < 0) { let best = 1e9; for (let n = 0; n < 70; n++) { const a = x + ri(49) - 24, b = y + ri(31) - 18, t = at(a, b); if (t > 0 && FOOD[t]) { const d = Math.abs(a - x) + Math.abs(b - y) * 1.5; if (d < best) { best = d; c.tx = a; c.ty = b; } } } if (c.tx >= 0) c.tt = 160; }
-    if (c.tx >= 0 && --c.tt < 0) c.tx = -1;
-    // get about
-    const pace = c.sp === 'snail' || f === 'leaf' ? 7 : f === 'meat' ? 3 : 5, below = at(x, y + 1), wet = KIND[at(x, y)] === 'L';
-    if (flies(c)) { if (c.age % 4 === 0) { const gx = c.tx >= 0 ? Math.sign(c.tx - x) : c.dir, gy = c.tx >= 0 ? Math.sign(c.ty - y) : (R() < .5 ? 0 : (y > H * .75 || !pass(below) ? -1 : y < H * .2 ? 1 : ri(3) - 1));
-        if (R() < .7) { if (ghost ? x + gx >= 0 && x + gx < W : pass(at(x + gx, y))) c.x = x + gx; else { c.dir *= -1; c.tx = -1; } } x = c.x | 0; if (ghost ? y + gy > 6 && y + gy < H : pass(at(x, y + gy))) c.y = y + gy; if (gx) c.dir = gx; }
-      if (f === 'star' && !c.sp && R() < .0006) { const a = 4 + ri(W - 8), b = 8 + ri(H - 12); if (at(a, b) === 0) { c.x = a; c.y = b; c.tx = -1; } } }
-    else {
-      if (!pass(at(x, y))) { if (y > 0) c.y--; }
-      else if (wet && (f !== 'water' || c.tx < 0)) { if (c.age % 4 === 0) { if (KIND[at(x, y - 1)] === 'L') c.y--; } }
-      else if (wet) { if (c.age % 4 === 0) { const g = Math.sign(c.ty - y); if (pass(at(x, y + g))) c.y += g; } }
-      else if (y < H - 1 && pass(below) && KIND[below] !== 'L') c.y++;
-      else if (y < H - 1 && KIND[below] === 'L' && f === 'water') c.y++;
-      if (c.age % pace === 0 && R() < .8) { if (c.tx >= 0 && c.tx !== x) c.dir = Math.sign(c.tx - x); else if (R() < .012) c.dir *= -1; const nx = x + c.dir; y = c.y | 0;
-        if (nx < 2 || nx >= W - 2) { c.dir *= -1; c.tx = -1; } else { let h = 0; while (h <= 4 && !pass(at(nx, y - h))) h++; const ahead = at(nx, y + 1); if (h > 4 || (HOT[ahead] && f !== 'fire') || (ahead === I.acid && f !== 'toxic')) { c.dir *= -1; c.tx = -1; } else { c.x = nx; c.y = y - h; } } }
-    }
-    x = c.x = Math.max(0, Math.min(W - 1, c.x | 0)); y = c.y = Math.max(0, Math.min(H - 1, c.y | 0));
-    // leave a mark
-    if ((c.stage >= 1 || c.sp !== 'blip') && c.en > 55 && f) { const s = c.s && R() < .3 ? c.s : f; if (R() < .0011) { const j = y * W + Math.max(0, Math.min(W - 1, x - c.dir * 3)); if (T[j] === 0) set(j, ID[FL[s].make]); } }
-    if (c.stage === 3 && R() < .00025) ev.whisper(c);
-    if (crit.length < 36 && c.cd <= 0 && c.en > 118 && !ghost && (c.stage >= 2 || c.en > 139 || (c.sp && c.sp !== 'blip'))) { const kid = birth(c.sp || 'blip', x, y, c); c.cd = 1500 + ri(1200); if (kid) c.en -= 45; }
-    return true;
-  }
-
   // ---------- painting and landscapes ----------
   function paint(cx, cy, r, t, dense) {
     const k = KIND[t], p = t === 0 || k === 'S' || dense ? 1 : t === I.spark ? .12 : k === 'P' || k === 'L' ? .3 : .15;
@@ -198,9 +127,9 @@ const World = (() => {
       if ((x - cx) ** 2 + (y - cy) ** 2 > r * r + .6 || (p < 1 && R() > p)) continue; const i = y * W + x, u = T[i];
       if (t === 0) { set(i, 0); continue; } if (u === t) continue;
       if (u === 0 || KIND[u] === 'G' || KIND[u] === 'E' || (k === 'S' && KIND[u] === 'L')) set(i, t); }
-    if (t === 0) for (let n = crit.length - 1; n >= 0; n--) if (Math.hypot(crit[n].x - cx, crit[n].y - 2 - cy) <= r) crit.splice(n, 1);
+    if (t === 0) ev.erase(cx, cy, r);
   }
-  function shake() { for (let n = 0; n < W * H * .6; n++) { const i = ri(W * H), j = i - W * (1 + ri(6)) + ri(9) - 4; if (j < 0) continue; if ('PLF'.includes(KIND[T[i]] || '-') && (T[j] === 0 || 'PLF'.includes(KIND[T[j]] || '-'))) swap(i, j); } for (const c of crit) c.y = Math.max(5, c.y - 6); }
+  function shake() { for (let n = 0; n < W * H * .6; n++) { const i = ri(W * H), j = i - W * (1 + ri(6)) + ri(9) - 4; if (j < 0) continue; if ('PLF'.includes(KIND[T[i]] || '-') && (T[j] === 0 || 'PLF'.includes(KIND[T[j]] || '-'))) swap(i, j); } ev.shaken(); }
   function landscape(kind) {
     const fill = (f) => { for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) { const k = f(x / W, y / H, x, y); if (k) { T[y * W + x] = ID[k]; } } };
     const wob = (u, s) => Math.sin(u * 7 + s) * .022 + Math.sin(u * 17 + s * 2) * .01 + Math.sin(u * 41 + s) * .004;
@@ -217,17 +146,16 @@ const World = (() => {
 
   // ---------- saving ----------
   function save() { let out = '', i = 0; const n = W * H; while (i < n) { const t = T[i]; let c = 1; while (i + c < n && T[i + c] === t && c < 9999) c++; out += t.toString(36).padStart(2, '0') + c.toString(36) + ' '; i += c; }
-    return {v:1, w:W, h:H, keys:EL.map(e => e.key).join(' '), cells:out, crit:crit.map(c => ({...c}))}; }
-  function load(d) { const map = d.keys.split(' ').map(k => ID[k] ?? 0); init(d.w, d.h); let i = 0; for (const s of d.cells.split(' ')) { if (!s) continue; const t = map[parseInt(s.slice(0, 2), 36)], c = parseInt(s.slice(2), 36); T.fill(t, i, i + c); i += c; } for (i = 0; i < T.length; i++) if (T[i] === I.mushroom || T[i] === I.glowcap || GROWS[T[i]] && T[i] !== I.sprout) A[i] = 1;
-    crit = (d.crit || []).filter(c => c && Number.isFinite(c.x) && Number.isFinite(c.y) && (!c.sp || SPECIAL[c.sp])); nextId = 1 + Math.max(0, ...crit.map(c => c.id || 0)); }
+    return {v:1, w:W, h:H, keys:EL.map(e => e.key).join(' '), cells:out}; }
+  function load(d) { const map = d.keys.split(' ').map(k => ID[k] ?? 0); init(d.w, d.h); let i = 0; for (const s of d.cells.split(' ')) { if (!s) continue; const t = map[parseInt(s.slice(0, 2), 36)], c = parseInt(s.slice(2), 36); T.fill(t, i, i + c); i += c; } for (i = 0; i < T.length; i++) if (T[i] === I.mushroom || T[i] === I.glowcap || GROWS[T[i]] && T[i] !== I.sprout) A[i] = 1; }
   // Grow a smaller world: the old one stays whole, with its land mirrored outwards and new sky above.
   function expand(w, h) {
-    const o = {T, S, A, W, H, crit}; w = Math.max(w, W); h = Math.max(h, H); if (w === W && h === H) return;
+    const o = {T, S, A, W, H}; w = Math.max(w, W); h = Math.max(h, H); if (w === W && h === H) return [0, 0];
     init(w, h); const ox = (w - o.W) >> 1, oy = h - o.H, p = o.W * 2;
     for (let x = 0; x < w; x++) { let m = (((x - ox) % p) + p) % p; if (m >= o.W) m = p - 1 - m; for (let y = 0; y < o.H; y++) { const a = y * o.W + m, b = (y + oy) * w + x; T[b] = o.T[a]; S[b] = o.S[a]; A[b] = o.A[a]; } }
-    crit = o.crit; for (const c of crit) { c.x += ox; c.y += oy; c.tx = -1; }
+    return [ox, oy];
   }
-  const snap = () => ({T:T.slice(), S:S.slice(), A:A.slice(), crit:JSON.stringify(crit)});
-  const restore = s => { T.set(s.T); S.set(s.S); A.set(s.A); crit = JSON.parse(s.crit); };
-  return {init, step, paint, shake, landscape, save, load, expand, snap, restore, birth, eatFlavour, learn, set, boom, found, seen, species, ev, flies, get W(){return W}, get H(){return H}, get T(){return T}, get S(){return S}, get tick(){return tick}, get crit(){return crit}};
+  const snap = () => ({T:T.slice(), S:S.slice(), A:A.slice()});
+  const restore = s => { T.set(s.T); S.set(s.S); A.set(s.A); };
+  return {init, step, paint, shake, landscape, save, load, expand, snap, restore, learn, set, boom, found, seen, ev, get W(){return W}, get H(){return H}, get T(){return T}, get S(){return S}, get tick(){return tick}};
 })();

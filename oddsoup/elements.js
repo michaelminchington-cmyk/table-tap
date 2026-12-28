@@ -41,7 +41,7 @@ const RAW = [
 ['mercury','Quicksilver','liquid','L',40,'#d5dbe2 #aeb8c4 #f2f6fa',{shim:1},'A metal that refuses to sit still.','Metal loses its nerve in acid.'],
 ['tea','Tea','liquid','L',10,'#b8692a #a95d22 #c77a38',{a:.88,food:'dream'},'Civilisation begins here.','Leaves, politely steamed.'],
 ['honey','Honey','liquid','L',15,'#f7a81c #ffbd3d #e8960c',{visc:.93,food:'sweet'},'Flowers, the director\'s cut.','Coax a flower with warm steam.'],
-['elixir','Sweet elixir','liquid','L',11,'#ff6f91 #ff8fab #ffb3c6',{glow:[40,10,18],shim:1,food:'sweet'},'Creatures who drink this feel like starting a family.','How do you take your tea?'],
+['elixir','Sweet elixir','liquid','L',11,'#ff6f91 #ff8fab #ffb3c6',{glow:[40,10,18],shim:1,food:'sweet'},'Small pleasures, in bulk.','How do you take your tea?'],
 ['soup','Soup','liquid','L',11,'#e0702f #d2601f #f08a45 #f4c45c',{food:'meat',visc:.3},'Nobody knows what is in it. Second helpings, please.','Meat or kelp, gently steamed.'],
 ['slime','Slime','liquid','L',14,'#7bd13b #69bf2b #93e354',{visc:.88,food:'toxic'},'Pond life that chose violence.','Algae and acid are bad influences on each other.'],
 ['ooze','Primordial ooze','liquid','L',13,'#4fc4a0 #3db18e #6bdab7',{visc:.8,glow:[5,25,18],shim:1},'It is almost thinking. Give it water, air or company.','Mud, struck by lightning.'],
@@ -58,7 +58,7 @@ const RAW = [
 ['plasma','Plasma','air','E',1,'#ff9cf5 #a7f3ff #ffffff #c08bff',{hot:1,glow:[210,130,255],shim:1,decay:['_',.045]},'The fourth state of matter, and the rudest.','Spark the very air that burns best.'],
 ['rainbow','Rainbow','air','G',1,'#ff5d5d #ffb13d #fff06a #6be07b #5bb8ff #b98cff',{a:.75,glow:[25,25,25],shim:1,decay:['_',.0012]},'Legend says there is gold wherever it touches metal.','Shine a cloud through crystal, or steam through diamond.'],
 ['aurora','Aurora','air','G',1,'#5dffb0 #6fe8ff #b58bff #3df0c0',{a:.6,glow:[35,95,75],shim:1,decay:['_',.0004]},'The sky, showing off.','A storm that swallowed stardust.'],
-['idea','Idea','air','G',1,'#fff27a #ffffff #ffe23d',{glow:[190,170,60],shim:1,decay:['_',.0009],food:'dream'},'Bright and slippery. A creature that catches one is changed for ever.','A dream needs a spark.'],
+['idea','Idea','air','G',1,'#fff27a #ffffff #ffe23d',{glow:[190,170,60],shim:1,decay:['_',.0009],food:'dream'},'Bright and slippery. A creature that catches one grows up in a hurry.','A dream needs a spark.'],
 
 ['algae','Algae','life','F',9,'#3f9b4b #4fae58 #338a41',{food:'leaf'},'The first thing to look at the sun and think: lunch.','Ooze goes swimming.'],
 ['plankton','Plankton','life','F',10,'#ffd0b0 #ff9f8a #8af0dc',{glow:[8,22,20],shim:1,food:'water'},'Tiny drifters. Everybody\'s favourite snack.','Ooze goes swimming, in the sea.'],
@@ -77,7 +77,7 @@ const RAW = [
 ['spore','Spores','life','G',1,'#e6cfa0 #d3b783',{a:.7,flam:.1,decay:['_',.003]},'Mushroom gossip.','Wait near a mushroom.'],
 ['glowcap','Glowcap','life','S',99,'#5ff5e0 #35d6c8 #b8fff4 #3a6fd0',{glow:[50,180,165],food:'dream'},'A mushroom that remembers being a star.','Sprinkle starlight on a mushroom.'],
 ['pepper','Fire pepper','life','P',12,'#ff3b1f #e82a12 #ff6a2f #4f9b2f',{glow:[30,6,0],food:'fire'},'Eat one and you may start breathing flames.','A seed raised in the ashes.'],
-['zapfruit','Zapfruit','life','P',12,'#ffe93d #fff9a0 #3dc7ff',{glow:[50,48,15],shim:1,food:'volt'},'Tastes like licking a battery. Creatures love it.','Shock a flower.'],
+['zapfruit','Zapfruit','life','P',12,'#ffe93d #fff9a0 #3dc7ff',{glow:[50,48,15],shim:1,food:'volt'},'Tastes like licking a battery. Creatures love it anyway.','Shock a flower.'],
 ['meat','Mystery meat','life','P',14,'#d8586a #c4465a #f0a0a6',{food:'meat'},'Do not ask.','Cook the ooze before it wakes.'],
 
 ['jelly','Jelly','odd','P',13,'#ff7fa8 #ff9dbe #ffb9d0',{a:.8,food:'sweet'},'Wobbles with quiet confidence.','Thin the honey.'],

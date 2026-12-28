@@ -1,51 +1,39 @@
-// node oddsoup/test.cjs [rules|r0|r1|r2|r3|life|time|eco]  (no argument runs everything; the parts are independent, so run them side by side) : every substance is reachable, every recipe fires, creatures evolve as designed.
+// node oddsoup/test.cjs [rules|r0|r1|r2|r3|world|grow0..grow4|final0..final4|small]  (no argument runs everything; the parts are independent, so run them side by side)
 const fs = require('fs'), vm = require('vm'), assert = require('assert');
-const src = ['elements', 'creatures', 'sim'].map(f => fs.readFileSync(__dirname + '/' + f + '.js', 'utf8')).join('\n');
-vm.runInThisContext(src + '\nObject.assign(globalThis,{World,EL,ID,RECIPES,STARTERS,NATURAL,SPECIAL,ALLSPECIES,spritePixels,speciesInfo,speciesKey,FLAVOURS,N});');
-const part = process.argv[2], want = p => !part || part === p;
-let bad = 0; const fail = m => { bad++; console.log('FAIL', m); };
+const src = ['elements', 'creatures', 'sim', 'life'].map(f => fs.readFileSync(__dirname + '/' + f + '.js', 'utf8')).join('\n');
+vm.runInThisContext(src + '\nObject.assign(globalThis,{World,Life,EL,ID,RECIPES,STARTERS,NATURAL,SPECIAL,SMALL,PARTS,FL,PLAN,STAGES,SLOTS,beastPixels,smallPixels,speciesName,fullTitle,affinity,FLAVOURS,N});');
+const part = process.argv[2], want = p => !part || part === p; let bad = 0; const fail = m => { bad++; console.log('FAIL', m); };
+const reset = (w, h, land) => { World.init(w, h); World.found.fill(0); World.seen.clear(); STARTERS.forEach(t => World.found[t] = 1); Life.load(null); if (land) World.landscape(land); };
+const run = n => { for (let i = 0; i < n; i++) World.step(); };
 if (want('rules')) {
-// 1. reachability
-const have = new Set(STARTERS), born = new Set(); let grew = true;
-while (grew) { grew = false; const add = k => { if (typeof k === 'string') born.add(k.slice(1)); else if (k > 0 && !have.has(k)) { have.add(k); grew = true; } };
-  for (const r of RECIPES) if (have.has(r.a) && have.has(r.b)) { add(r.c); add(r.d); }
-  for (const [k, from] of Object.entries(NATURAL)) if (from.every(f => have.has(ID[f]))) add(ID[k]); }
-EL.slice(1).forEach(e => have.has(e.id) || fail('unreachable ' + e.key));
-Object.keys(SPECIAL).forEach(k => k === 'boo' || born.has(k) || fail('no birth recipe ' + k));
-const foods = new Set(EL.map(e => e.opt.food)); FLAVOURS.forEach(f => foods.has(f) || fail('no food for ' + f));
+  const have = new Set(STARTERS), born = new Set(['blip']); let grew = true;
+  while (grew) { grew = false; const add = k => { if (typeof k === 'string') born.add(k.slice(1)); else if (k > 0 && !have.has(k)) { have.add(k); grew = true; } }; for (const r of RECIPES) if (have.has(r.a) && have.has(r.b)) { add(r.c); add(r.d); } for (const [k, from] of Object.entries(NATURAL)) if (from.every(f => have.has(ID[f]))) add(ID[k]); }
+  EL.slice(1).forEach(e => { have.has(e.id) || fail('unreachable ' + e.key); affinity(e.id) || fail('no affinity ' + e.key); });
+  Object.keys(SPECIAL).forEach(k => { born.has(k) || fail('no recipe for ' + k); PLAN[k] || fail('no body ' + k); SMALL[k] || fail('no small version ' + k); });
+  for (const f of FLAVOURS) { EL.some(e => e.opt.food === f) || fail('no food for ' + f); for (const s of ['limbs', 'head', 'back', 'power']) PARTS[s][f] || fail('missing part ' + s + f); ID[FL[f].make] || fail('makes nothing ' + f); }
+  // every body with every single part draws, and different diets give different animals
+  const shots = new Set(); let n = 0; for (const body of Object.keys(PLAN)) for (const f of FLAVOURS) for (let k = 0; k < 5; k++) { const g = q => FLAVOURS[(FLAVOURS.indexOf(f) + k * q) % 10], l = {body, skin:g(1), limbs:f, head:g(2), back:g(3), power:g(4), stage:5, size:21}; const p = beastPixels(l, k & 3); assert(p.rows.length > 12 && p.rows[0].length > 10); shots.add(JSON.stringify(p.rows)); n++; }
+  if (shots.size !== n) fail('some creatures look identical'); console.log(n, 'sampled final forms, all different'); for (const k of Object.keys(SMALL)) for (const f of [0, 1]) assert(smallPixels(k, f, 1).length);
 }
-// 2. every recipe fires in a sealed box
 for (const r of RECIPES) { if (!want('r' + r.i % 4)) continue; let ok = false;
-  for (let tries = 0; tries < 12 && !ok; tries++) { World.init(20, 20); World.seen.clear();
-    for (let y = 5; y < 15; y++) for (let x = 5; x < 15; x++) { const edge = x === 5 || y === 5 || x === 14 || y === 14; World.set(y * 20 + x, edge ? ID.diamond : (x + y) & 1 ? r.a : r.b); }
-    for (let t = 0; t < 4000 && !ok; t++) { World.step(); ok = World.seen.has(r.i); } }
+  for (let tries = 0; tries < 12 && !ok; tries++) { reset(20, 20); Life.g.t = -1e9; World.seen.clear(); for (let y = 5; y < 15; y++) for (let x = 5; x < 15; x++) { const edge = x === 5 || y === 5 || x === 14 || y === 14; World.set(y * 20 + x, edge ? ID.diamond : (x + y) & 1 ? r.a : r.b); } for (let t = 0; t < 4000 && !ok; t++) { World.step(); ok = World.seen.has(r.i); } }
   if (!ok) fail('never fires: ' + EL[r.a].key + '+' + EL[r.b].key); }
-// 3. evolution
-if (want('rules')) {
-for (const a of FLAVOURS) for (const b of FLAVOURS) { World.init(30, 30); const c = World.birth('blip', 10, 10); for (let i = 0; i < 17; i++) World.eatFlavour(c, a); for (let i = 0; i < 9; i++) World.eatFlavour(c, b); if (speciesKey(c) !== `a-${a}-${b}`) fail('evolved wrongly ' + a + b + ' ' + speciesKey(c)); }
-for (const k of ALLSPECIES) { assert(speciesInfo(k).name); assert(spritePixels(k, 0).length && spritePixels(k, 1).length); }
+if (want('world')) {
+  for (const land of ['valley', 'volcano', 'ocean', 'moon', 'empty']) { reset(287, 253, land); run(1200); if (Life.beast) fail('hatched with nobody playing: ' + land); }
+  reset(150, 220, 'valley'); const s = World.save(), old = World.T.slice(); World.load(JSON.parse(JSON.stringify(s))); assert.deepStrictEqual(World.T, old); World.expand(330, 330); for (let y = 0; y < 220; y++) for (let x = 0; x < 150; x++) assert.strictEqual(World.T[(y + 110) * 330 + x + 90], old[y * 150 + x]);
+  // what you use decides who hatches, and only one ever does
+  for (const [keys, body] of [[['lava', 'sand', 'rock'], 'fire'], [['water', 'soil', 'salt'], 'water'], [['spark', 'metal', 'ice'], 'volt'], [['stardust', 'ice', 'water'], 'star']]) { reset(200, 180, 'valley'); let t = 0; const got = []; Life.ev.egg = b => got.push(b.body); while (!Life.beast && t < 30000) { const k = keys[t % 100 < 60 ? 0 : t % 100 < 85 ? 1 : 2]; if (t % 3) { World.paint(60 + t % 90, 60, 3, ID[k]); Life.pour(ID[k], 60 + t % 90, 60); } World.step(); t++; }
+    console.log(keys.join('+'), '->', Life.beast && Life.beast.body + '/' + Life.beast.skin, 'after', (t / 60).toFixed(0) + 's'); if (!Life.beast) { fail('nothing hatched from ' + keys); continue; } run(1500); World.ev.birth('zorp', 50, 50); if (got.length !== 1) fail('more than one creature'); if (Life.beast.stage !== 1) fail('did not hatch'); }
+  reset(120, 120, 'valley'); World.ev.birth('rebooto', 50, 50); if (Life.beast.body !== 'rebooto') fail('rare beginning ignored'); const j = JSON.parse(JSON.stringify(Life.save())); Life.load(j); assert.strictEqual(Life.beast.body, 'rebooto');
+  reset(200, 180, 'valley'); const b = Life.adopt([{x:20, y:40, p:'fire', s:'star', stage:3, n:95}, {x:9, y:9, p:'leaf', stage:1, n:12}], 25, 0); assert(b.body === 'fire' && b.stage === 2 && b.x === 45);
 }
-// 4. landscapes hold still, natural story works, saves round-trip
-if (want('life')) {
-World.init(150, 220); World.landscape('valley'); World.found.fill(0); STARTERS.forEach(i => World.found[i] = 1);
-for (let i = 0; i < 3000; i++) World.step();
-console.log('valley untouched for 50s makes:', EL.filter(e => e.id && World.found[e.id] && !STARTERS.includes(e.id)).map(e => e.key).join(' ') || 'nothing');
-for (let i = 0; i < 500; i++) { if (i < 60) World.paint(40, 120, 5, ID.water); if (i > 200 && i < 300) World.paint(40, 145, 5, ID.spark); if (i > 300 && i < 340) World.paint(40, 120, 4, ID.water); World.step(); }
-const t0 = Date.now(); let ms = 0;
-for (let m = 1; m <= 5; m++) { for (let i = 0; i < 3600; i++) World.step(); const cnt = {}; World.T.forEach(t => cnt[EL[t].key] = (cnt[EL[t].key] || 0) + 1);
-  console.log(`+${m}min creatures ${World.crit.map(c => speciesInfo(speciesKey(c)).name).join(', ')}\n   ${Object.entries(cnt).map(e => e.join(':')).join(' ')}`); }
-console.log('ms per tick', ((Date.now() - t0) / 18000).toFixed(3));
-{ const keep = World.save(), w0 = World.W, h0 = World.H, old = World.T.slice(); World.expand(330, 330); assert.strictEqual(World.W * World.H, 330 * 330); const ox = (330 - w0) >> 1; for (let y = 0; y < h0; y++) for (let x = 0; x < w0; x++) assert.strictEqual(World.T[(y + 330 - h0) * 330 + x + ox], old[y * w0 + x]); World.load(keep); }
-const s = World.save(), before = World.T.slice(); World.load(JSON.parse(JSON.stringify(s))); assert.deepStrictEqual(World.T, before); console.log('save bytes', JSON.stringify(s).length);
-}
-// 5. a fed blip really grows up in the world
-if (want('time')) for (const [food, fl] of [['algae','leaf'],['pepper','fire'],['zapfruit','volt'],['snow','water'],['honey','sweet']]) { World.init(80, 80); for (let y = 60; y < 80; y++) for (let x = 0; x < 80; x++) World.set(y * 80 + x, ID.rock);
-  for (let k = 0; k < 3; k++) World.birth('blip', 20 + 20 * k, 58); const got = new Set(); World.ev.species = k => got.add(k); for (let i = 0; i < 5400; i++) { if (i % 90 === 0) World.paint(10 + Math.random() * 60 | 0, 50, 2, ID[food]); World.step(); }
-  console.log(food, [...got].map(k => speciesInfo(k).name).join(', ')); if (![...got].some(k => k.startsWith('a-' + fl))) fail('no adult from ' + food); }
-// 6. left alone with a meadow, creatures last a while and never swamp the world; burning one never removes a bystander
-if (want('eco')) { World.init(120, 180); World.landscape('valley'); for (let x = 8; x < 60; x += 9) World.paint(x, 100, 2, ID.seed, true); for (let i = 0; i < 1800; i++) World.step();
-  for (let k = 0; k < 5; k++) World.birth('blip', 15 + 9 * k, 100); const seenK = new Set(); World.ev.species = k => seenK.add(k); const pop = [];
-  for (let i = 0; i < 21600; i++) { World.step(); if (i % 3600 === 3599) pop.push(World.crit.length); }
-  console.log('population by minute', pop.join(' '), '| species', seenK.size, '| filled', (World.T.filter(Boolean).length / World.T.length).toFixed(2)); if (!pop[1]) fail('everyone starved within two minutes'); if (Math.max(...pop) > 60) fail('overpopulated');
-  for (let n = 0; n < 40; n++) { World.init(30, 30); const a = World.birth('blip', 5, 20), b = World.birth('blip', 22, 20); a.en = -1; a.burnt = true; World.step(); if (!World.crit.includes(b) || World.crit.includes(a)) fail('wrong creature removed'); } }
-console.log(`${part || 'all'}: ${EL.length - 1} substances, ${RECIPES.length} reactions, ${ALLSPECIES.length} creatures, ${bad} failures`); process.exit(bad ? 1 : 0);
+// a creature fed by a player grows all the way up, in proper terrain, along the branch its food suggests
+const PLANS = [['fire', ['pepper', 'pepper', 'salt', 'stardust']], ['water', ['snow', 'algae', 'jelly', 'zapfruit']], ['star', ['stardust', 'meat', 'rust', 'dreamdust']], ['volt', ['zapfruit', 'jelly', 'algae', 'snow']], ['toxic', ['dreamdust', 'stardust', 'pepper', 'meat']]];
+PLANS.forEach(([body, foods], n) => { if (!want('grow' + n)) return; reset(160, 150, 'valley'); Life.g.used = {[{fire:'lava', water:'water', star:'stardust', volt:'spark', toxic:'mud'}[body]]:400, salt:60}; Life.g.lx = 50; Life.g.ly = 70; Life.lay(); const log = [], when = []; let t = 0; Life.ev.change = (b, slot, f) => { log.push(slot + ':' + f); when.push((t / 3600).toFixed(1)); };
+  while (Life.beast.stage < 5 && t < 90000) { const b = Life.beast, i = Math.max(0, b.stage - 1); if (t % 240 === 0 && b.chg === 0) World.paint(Math.max(6, Math.min(153, b.x + (t % 480 ? 14 : -14))), Math.max(5, b.y - 12), 2, ID[foods[i]]), Life.pour(ID[foods[i]], b.x, b.y - 12); World.step(); t++; if (!Number.isFinite(b.x + b.y) || b.y >= 150 || b.y < 0) { fail('fell out of the world'); break; } }
+  const b = Life.beast; console.log(body, '->', b.name + ', the ' + speciesName(b), log.join(' '), 'at minutes', when.join(' ')); if (b.stage < 5) return fail('never finished growing: ' + body + ' stage ' + b.stage + ' growth ' + b.growth); const right = foods.filter((k, i) => log[i].split(':')[1] === EL[ID[k]].opt.food).length; if (right < 3) fail('branches ignored the diet: ' + log); });
+for (const power of FLAVOURS) { if (!want('final' + (FLAVOURS.indexOf(power) >> 1))) continue; reset(287, 253, 'valley'); Life.g.lx = 140; Life.g.ly = 120; Life.lay(); const b = Life.beast; Object.assign(b, {stage:5, chg:0, growth:200, body:power, limbs:'leaf', head:'star', back:'fire', power}); const before = World.T.slice(), known = World.found.reduce((a, c) => a + c, 0), jobs = []; Life.ev.job = (b, d) => jobs.push(b.job.kind); run(7200); let diff = 0; World.T.forEach((t, i) => { if (t !== before[i]) diff++; });
+  console.log(power, 'did', jobs.join(' '), '| cells changed', diff, '| found', World.found.reduce((a, c) => a + c, 0) - known); if (!jobs.length || diff < 200) fail('final form is idle: ' + power); Life.g.rest = true; const n = jobs.length; run(1500); if (jobs.length !== n || b.job) fail('will not rest'); }
+if (want('small')) { reset(287, 253, 'valley'); const p = (k, x, y, r = 5) => World.paint(x, y, r, ID[k], true); p('algae', 190, 184, 4); for (const x of [20, 60, 90]) { p('seed', x, 120, 1); p('grass', x, 150, 2); } p('coral', 200, 200, 3); run(9000); let peak = 0; for (let i = 0; i < 9000; i++) { World.step(); peak = Math.max(peak, Life.g.small.length); }
+  console.log('valley small life', Life.g.met.join(' '), 'peak', peak); if (Life.g.met.length < 5) fail('too little small life'); if (peak > 47) fail('too much small life'); reset(287, 253, 'ocean'); p('plankton', 100, 160, 6); p('coral', 150, 205, 4); run(9000); console.log('ocean small life', Life.g.met.join(' ')); if (!Life.g.met.includes('gull')) fail('no gulls'); }
+console.log(`${part || 'all'}: ${EL.length - 1} substances, ${RECIPES.length} reactions, ${bad} failures`); process.exit(bad ? 1 : 0);

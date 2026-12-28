@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Oddsoup</title>
-<meta name="claude:search" content="Oddsoup is a falling-sand sandbox game for phones. Players pour pixel substances such as water, soil, lava and stardust into a small world, discover what they turn into, and feed creatures that evolve according to their diet. Bright yellow toy-like housing around a pixel landscape with day and night. Pinch to zoom in and out of the world. Also known as a powder game, pixel alchemy game or evolution sandbox.">
+<meta name="claude:search" content="Oddsoup is a falling-sand sandbox game for phones. Players pour pixel substances such as water, soil, lava and stardust into a small world, discover what they turn into, and raise one creature that hatches from how they play, evolves with its diet and finally reshapes the world itself. Several games can be saved. Bright yellow toy-like housing around a pixel landscape with day and night. Pinch to zoom in and out of the world. Also known as a powder game, pixel alchemy game or evolution sandbox.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f7c52e">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -25,6 +25,7 @@
 <main id="stage">
   <canvas id="world" aria-label="The world. Touch to pour the chosen substance."></canvas>
   <div id="zoom"><button id="z-in" aria-label="Zoom in">+</button><button id="z-out" aria-label="Zoom out">&minus;</button></div>
+  <button id="who"><canvas id="whopic" width="24" height="24"></canvas><span><b id="whoname"></b><i><u id="whobar"></u></i></span></button>
   <div id="toast" role="status" hidden></div>
   <div id="card" hidden></div>
 </main>
@@ -45,27 +46,42 @@
 </section>
 
 <dialog id="journal">
-  <div class="bar"><button id="j-sub" aria-pressed="true">Substances</button><button id="j-cre" aria-pressed="false">Creatures</button><button class="x" data-close>Close</button></div>
+  <div class="bar"><button id="j-sub" aria-pressed="true">Substances</button><button id="j-one" aria-pressed="false">Creature</button><button id="j-small" aria-pressed="false">Small life</button><button id="j-hall" aria-pressed="false">Hall</button><button class="x" data-close>Close</button></div>
   <div id="jbody"></div>
 </dialog>
 <dialog id="menu">
   <div class="bar"><h2>Menu</h2><button class="x" data-close>Close</button></div>
   <div class="in">
-    <h3>Start a new world</h3>
-    <p>Your journal and unlocked substances come with you. Undo brings the old world back.</p>
-    <div class="row" id="lands"><button data-land="valley">Valley</button><button data-land="volcano">Volcano</button><button data-land="ocean">Ocean</button><button data-land="moon">Moon</button><button data-land="empty">Empty</button></div>
+    <div class="row"><button id="m-new">New game</button><button id="m-saves">Saved games</button></div>
     <h3>Settings</h3>
     <div class="row"><button id="m-sound" aria-pressed="true">Sound on</button><button id="m-all" aria-pressed="false">Unlock every substance</button><button id="m-full" aria-pressed="false" hidden>Full screen</button></div>
     <p id="allnote">Unlocking lets you pour anything. The journal still waits for you to find things yourself.</p>
     <h3>How it works</h3>
-    <p>Pour things next to other things. Whatever you make joins your palette. When something is alive, feed it: <b>its diet decides what it becomes</b>. Use Look to see what a creature has been eating.</p>
+    <p>Pour things next to other things. Whatever you make joins your palette. Play for a while and <b>one creature will hatch, shaped by what you have been using</b>. What you feed it decides how it changes, four times over. In its final form it can pour, build and mix just as you can.</p>
     <p>Pinch to zoom, and drag with two fingers to move around. With Look on, one finger moves the view too. Sideways on a phone, All opens every substance and the corner button hides the controls. On a computer, scroll to zoom and drag with the right button.</p>
-    <p>Your world saves itself on this device.</p>
+    <p>Your game saves itself as you go.</p>
+  </div>
+</dialog>
+<dialog id="games">
+  <div class="bar"><h2 id="gtitle">Saved games</h2><button class="x" data-close>Close</button></div>
+  <div class="in">
+    <div id="newgame">
+      <p>A new game starts from the ten basics, with nobody hatched yet. The game you are playing stays in your saved games.</p>
+      <h3>Choose a world</h3>
+      <div class="row" id="lands"><button data-land="valley" aria-pressed="true">Valley</button><button data-land="volcano" aria-pressed="false">Volcano</button><button data-land="ocean" aria-pressed="false">Ocean</button><button data-land="moon" aria-pressed="false">Moon</button><button data-land="empty" aria-pressed="false">Empty</button></div>
+      <label for="g-title">Name this game</label>
+      <input id="g-title" maxlength="28" autocomplete="off">
+      <div class="row"><button id="g-start" class="go">Start new game</button></div>
+    </div>
+    <div id="savelist"></div>
+    <p id="g-status"></p>
   </div>
 </dialog>
 <script src="elements.js"></script>
 <script src="creatures.js"></script>
 <script src="sim.js"></script>
+<script src="life.js"></script>
+<script src="saves.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
