@@ -38,6 +38,12 @@ const World = (() => {
         if (t === I.gunpowder || (FLAM[t] && t !== I.oxygen && R() < FLAM[t])) { ignite(j); return true; }
         if (t === I.metal || t === I.mercury || t === I.gold) { let p = j, d = [1, -1, W, -W][ri(4)]; for (let k = 0; k < 60; k++) { const q = p + d; if (q < 0 || q >= W * H || (Math.abs(d) === 1 && ((q / W) | 0) !== ((p / W) | 0))) break; if (T[q] === t) { p = q; if (R() < .15) d = [1, -1, W, -W][ri(4)]; continue; } if (T[q] !== T[i] && fluid(T[q])) { swap(i, q); return true; } d = [1, -1, W, -W][ri(4)]; } } }
       const dx = ri(3) - 1, q = i + W + dx; if (y < H - 1 && x + dx >= 0 && x + dx < W && (T[q] === 0 || KIND[T[q]] === 'G' || T[q] === I.water)) swap(i, q); return false; },
+    // Fresh from the lava (7) it is loose rubble: it sinks through water a piece at a time and sets once it lands. On lava it stays as a crust.
+    obsidian(i, x, y) { if (A[i] !== 7) return; if (y >= H - 1) { A[i] = 0; return; } const u = T[i + W];
+      if (u === 0 || (u !== I.lava && 'LGFE'.includes(KIND[u]))) { if (R() < .7) swap(i, i + W); return true; }
+      if (u === I.lava) return; const d = R() < .5 ? -1 : 1, open = j => T[j] === 0 || (T[j] !== I.lava && 'LGFE'.includes(KIND[T[j]]));
+      if (x + d >= 0 && x + d < W && open(i + d) && open(i + W + d)) { if (R() < .5) swap(i, i + W + d); return true; }
+      if (!(u === I.obsidian && A[i + W] === 7) && R() < .03) A[i] = 0; },
     fire(i, x, y) { for (let k = 0; k < 2; k++) { const j = nb(i, x, y); if (j >= 0) { const t = T[j]; if (t === I.gunpowder || (FLAM[t] && R() < FLAM[t])) { ignite(j); if (R() < .5) A[i] = 0; } } }
       if (++A[i] > 14 && R() < .14) { set(i, R() < .3 ? I.smoke : 0); return true; }
       const dx = ri(3) - 1; if (y > 0 && x + dx >= 0 && x + dx < W && T[i - W + dx] === 0 && R() < .4) swap(i, i - W + dx); return false; },
@@ -100,8 +106,8 @@ const World = (() => {
   function react(i, j, rx) {
     if (!seen.has(rx.r.i)) seen.add(rx.r.i);
     const {x, y} = rx; let born = null, at = i;
-    if (typeof x === 'string') { born = x; set(i, 0); } else if (x >= 0) set(i, x);
-    if (typeof y === 'string') { born = y; at = j; set(j, 0); } else if (y >= 0) set(j, y);
+    if (typeof x === 'string') { born = x; set(i, 0); } else if (x >= 0) set(i, x, x === I.obsidian ? 7 : 0);
+    if (typeof y === 'string') { born = y; at = j; set(j, 0); } else if (y >= 0) set(j, y, y === I.obsidian ? 7 : 0);
     if (born) ev.birth(born.slice(1), at % W, (at / W) | 0);
   }
   function move(i, x, y, t) {
@@ -148,9 +154,11 @@ const World = (() => {
   // ---------- saving ----------
   const pack = (a, pad) => { let out = '', i = 0; const n = a.length; while (i < n) { const t = a[i]; let c = 1; while (i + c < n && a[i + c] === t && c < 9999) c++; out += t.toString(36).padStart(pad, '0') + c.toString(36) + ' '; i += c; } return out; };
   function save() {
-    return {v:1, w:W, h:H, keys:EL.map(e => e.key).join(' '), cells:pack(T, 2), bodies:solids.all.size ? pack(solids.B, 4) : ''}; }
+    return {v:1, rubble:1, w:W, h:H, keys:EL.map(e => e.key).join(' '), cells:pack(T, 2), bodies:solids.all.size ? pack(solids.B, 4) : ''}; }
   function load(d) { const map = d.keys.split(' ').map(k => ID[k] ?? 0); init(d.w, d.h); let i = 0; for (const s of d.cells.split(' ')) { if (!s) continue; const t = map[parseInt(s.slice(0, 2), 36)], c = parseInt(s.slice(2), 36); T.fill(t, i, i + c); i += c; } for (i = 0; i < T.length; i++) if (T[i] === I.mushroom || T[i] === I.glowcap || GROWS[T[i]] && T[i] !== I.sprout) A[i] = 1;
-    if (d.bodies) { const b = new Uint16Array(W * H); i = 0; for (const s of d.bodies.split(' ')) if (s) { const c = parseInt(s.slice(4), 36); b.fill(parseInt(s.slice(0, 4), 36), i, i + c); i += c; } solids.regroup(b); } }
+    if (d.bodies) { const b = new Uint16Array(W * H); i = 0; for (const s of d.bodies.split(' ')) if (s) { const c = parseInt(s.slice(4), 36); b.fill(parseInt(s.slice(0, 4), 36), i, i + c); i += c; } solids.regroup(b); }
+    // worlds saved before obsidian could sink: let any that is stranded on water go
+    if (!d.rubble) for (i = W * (H - 1) - 1; i >= 0; i--) if (T[i] === I.obsidian && (T[i + W] === I.water || T[i + W] === I.brine || (T[i + W] === I.obsidian && A[i + W] === 7))) set(i, I.obsidian, 7), solids.free(i); }
   // Grow a smaller world: the old one stays whole, with its land mirrored outwards and new sky above.
   function expand(w, h) {
     const o = {T, S, A, W, H}; w = Math.max(w, W); h = Math.max(h, H); if (w === W && h === H) return [0, 0];

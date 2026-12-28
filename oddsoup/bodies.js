@@ -12,6 +12,8 @@ const makeBodies = ev => {
   const loose = i => T[i] === 0 || 'LGFE'.includes(KIND[T[i]]);
   const solid = i => { const k = KIND[T[i]]; return T[i] !== 0 && (k === 'S' || (k === 'P' && (i + W >= W * H || !loose(i + W)))); }; // grains in mid-air get brushed aside
 
+  const crust = i => T[i] === ID.obsidian && A[i] === 7; // still sinking, see SPECIALS.obsidian in sim.js
+
   // ---------- shapes ----------
   function weigh(b) { let m = 0, x = 0, y = 0, I = 0; const {w, h, t} = b; for (let i = 0; i < t.length; i++) if (t[i]) { const r = RHO[t[i]]; m += r; x += r * (i % w); y += r * (i / w | 0); } b.m = m; b.cx = x / m; b.cy = y / m;
     for (let i = 0; i < t.length; i++) if (t[i]) I += RHO[t[i]] * ((i % w - b.cx) ** 2 + ((i / w | 0) - b.cy) ** 2 + .17); b.I = I; b.r = Math.hypot(w, h) / 2; b.slip = t.some(v => v === ID.ice) ? .06 : .55; return b; }
@@ -79,7 +81,9 @@ const makeBodies = ev => {
   }
   function float(b) {
     const lo = new Map(), hi = new Map(); for (const i of b.gi) { const y = i / W | 0, x = i % W; if (!(lo.get(y) <= x)) lo.set(y, x); if (!(hi.get(y) >= x)) hi.set(y, x); }
-    const rho = new Map(); let wetRows = 0; for (const [y, x] of lo) { const l = x > 0 ? LIQ[T[y * W + x - 1]] : 0, r = hi.get(y) < W - 1 ? LIQ[T[y * W + hi.get(y) + 1]] : 0, v = Math.max(l, r); if (v) { rho.set(y, v); wetRows++; } }
+    // Mostly water underneath means it is in water, whatever lava is still clinging to its sides.
+    let hot = 0, cool = 0; for (const i of b.gi) if (i + W < W * H) { const v = LIQ[T[i + W]]; if (v > 1.5) hot++; else if (v) cool++; } const most = cool > hot ? 1.4 : 99;
+    const rho = new Map(); let wetRows = 0; for (const [y, x] of lo) { const l = x > 0 ? LIQ[T[y * W + x - 1]] : 0, r = hi.get(y) < W - 1 ? LIQ[T[y * W + hi.get(y) + 1]] : 0, v = Math.min(most, Math.max(l, r)); if (v) { rho.set(y, v); wetRows++; } }
     if (!wetRows) return 0; let n = 0, thick = 1; for (const i of b.gi) { const v = rho.get(i / W | 0); if (!v) continue; n++; thick = Math.max(thick, v); const f = G * v; b.vy -= f / b.m; b.om -= (i % W - b.x) * f / b.I; }
     const k = n / b.gi.length * .05 * Math.sqrt(thick); b.vx *= 1 - k; b.vy *= 1 - k; b.om *= 1 - k * 1.5; return n / b.gi.length;
   }
@@ -98,9 +102,9 @@ const makeBodies = ev => {
     if (old !== b.gi || b.gi.length) stamp(b, old); if (b.still > 45) rest(b);
   }
   const under = b => { let n = 0, l = W, r = -1; for (const i of b.gi) { const j = i + W; if (j >= W * H || (B[j] !== b.id && solid(j))) { n++; const x = i % W; l = Math.min(l, x); r = Math.max(r, x); } } return {n, l, r}; };
-  function rest(b) { b.awake = false; b.vx = b.vy = b.om = 0; b.sup = under(b); b.nap = b.wet ? 80 : 0; if (b.sup.n && b.t.every(t => !t || SOFT[t])) { for (const i of b.gi) if (B[i] === b.id) B[i] = 0; all.delete(b.id); } }
+  function rest(b) { b.awake = false; b.vx = b.vy = b.om = 0; b.sup = under(b); b.nap = !b.wet ? 0 : b.sup.n ? 40 : 6; if (b.sup.n && b.t.every(t => !t || SOFT[t])) { for (const i of b.gi) if (B[i] === b.id) B[i] = 0; all.delete(b.id); } }
   function check(b) { // has the ground gone, or the tide come in?
-    if (b.nap && --b.nap === 0) return wake(b); const u = under(b), s = b.sup; if (!b.wet && (u.n < s.n * .6 || u.l > s.l + 2 || u.r < s.r - 2 || !u.n)) return wake(b);
+    if (b.nap && --b.nap === 0) return wake(b); const u = under(b), s = b.sup; if ((!b.wet || s.n) && (u.n < s.n * .6 || u.l > s.l + 2 || u.r < s.r - 2 || !u.n)) return wake(b);
     if (!b.wet && b.m / b.li.length < 1.2) for (let k = 0; k < 6; k++) { const i = b.gi[Math.random() * b.gi.length | 0], x = i % W; if ((x > 0 && LIQ[T[i - 1]] >= 1) || (x < W - 1 && LIQ[T[i + 1]] >= 1)) return wake(b); }
   }
 
@@ -111,17 +115,17 @@ const makeBodies = ev => {
   function release() {
     const mine = stroke; stroke = null; if (!mine) return; mark++;
     for (const i of mine) { if (seen[i] === mark || KIND[T[i]] !== 'S' || B[i]) continue; const soft = SOFT[T[i]]; let fixed = false; const ids = new Set();
-      const list = flood(i, j => { if (KIND[T[j]] !== 'S') return false; if (mine.has(j) && !B[j]) return SOFT[T[j]] === soft; if (soft || SOFT[T[j]] && !B[j]) return false; if (B[j]) { ids.add(B[j]); return true; } fixed = true; return false; }, false);
-      if (soft && list.some(j => j + W >= W * H || (solid(j + W) && !mine.has(j + W)))) continue; if (fixed || list.length > 14000) continue;
+      const list = flood(i, j => { if (KIND[T[j]] !== 'S') return false; if (soft) return SOFT[T[j]] && !B[j]; if (mine.has(j) && !B[j]) return !SOFT[T[j]]; if (SOFT[T[j]] && !B[j] || crust(j)) return false; if (B[j]) { ids.add(B[j]); return true; } fixed = true; return false; }, false);
+      if (soft && list.some(j => j + W >= W * H || (solid(j + W) && seen[j + W] !== mark))) continue; if (fixed || list.length > 14000) continue;
       for (const id of ids) { const o = all.get(id); if (o) { for (const j of o.gi) if (B[j] === id && seen[j] !== mark) { seen[j] = mark; list.push(j); } all.delete(id); } } make(list); }
   }
   // Anything solid that nothing holds up any more comes loose: a felled tree, an undermined arch, ice on a pond.
   function scan() {
-    mark++; for (let i = 0; i < W * H; i++) { if (KIND[T[i]] !== 'S' || !T[i] || B[i] || seen[i] === mark) continue;
-      const list = flood(i, j => T[j] && KIND[T[j]] === 'S' && !B[j], true); if (list.length > 14000) continue; let held = false, on = 0;
+    mark++; for (let i = 0; i < W * H; i++) { if (KIND[T[i]] !== 'S' || !T[i] || B[i] || seen[i] === mark || crust(i)) continue;
+      const list = flood(i, j => T[j] && KIND[T[j]] === 'S' && !B[j] && !crust(j), true); if (list.length > 14000) continue; let held = false, on = 0;
       for (const j of list) { if (j + W >= W * H) { held = true; break; } const k = j + W; if (B[k]) on = B[k]; else if (KIND[T[k]] === 'P') { held = true; break; } if (!on) for (const n of [j - 1, j + 1, j - W]) if (n >= 0 && B[n]) on = B[n]; }
-      if (held || (list.length < 3 && SOFT[T[i]])) continue;
-      if (on) { const o = all.get(on); if (o && !o.awake) { all.delete(on); const b = make([...o.gi.filter(j => B[j] === on), ...list]); b.awake = false; b.wet = o.wet; b.sup = under(b); b.nap = o.nap; } } else if (all.size < 400) make(list); }
+      if (held || (list.length < 3 && T[i] === ID.leaf)) continue;
+      if (on) { const o = all.get(on); if (o) { all.delete(on); const b = make([...o.gi.filter(j => B[j] === on), ...list], {vx:o.vx, vy:o.vy, om:o.om}); if (o.awake) continue; b.awake = false; b.wet = o.wet; b.sup = under(b); b.nap = o.nap; } } else if (all.size < 400) make(list); }
   }
   function step(tick) {
     now = tick; if (tick % 24 === 0 && !stroke) scan();
@@ -133,5 +137,6 @@ const makeBodies = ev => {
   function blast(x, y, r) { for (const b of all.values()) { const d = Math.hypot(b.x - x, b.y - y); if (d > r + b.r + 4) continue; wake(b); const f = 260 / (b.m + 60) / (1 + d / (r + 4)); b.vx += (b.x - x) / (d + 1) * f; b.vy += (b.y - y) / (d + 1) * f - f * .5; b.om += (Math.random() - .5) * .06; } }
   function shake() { for (const b of all.values()) { wake(b); b.vy -= .9 + Math.random() * .6; b.vx += Math.random() * 1.2 - .6; b.om += Math.random() * .08 - .04; } }
   function regroup(b2) { B.set(b2); all.clear(); stroke = null; const by = new Map(); for (let i = 0; i < B.length; i++) if (B[i]) { if (!T[i] || KIND[T[i]] !== 'S') { B[i] = 0; continue; } (by.get(B[i]) || by.set(B[i], []).get(B[i])).push(i); } for (const l of by.values()) make(l); }
-  return {reset, step, hold, release, scan, touched, blast, shake, regroup, drawn:i => stroke && stroke.add(i), get all(){return all}, get B(){return B}, get holding(){return !!stroke}};
+  const free = i => { B[i] = 0; };
+  return {reset, free, step, hold, release, scan, touched, blast, shake, regroup, drawn:i => stroke && stroke.add(i), get all(){return all}, get B(){return B}, get holding(){return !!stroke}};
 };
