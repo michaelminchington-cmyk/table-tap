@@ -74,7 +74,8 @@ function beastPixels(look, frame = 0, shape = 'body', blink = false) {
   const poly = (pts, c) => { const ys = pts.map(p => p[1]); for (let y = Math.floor(Math.min(...ys)); y <= Math.max(...ys); y++) { const xs = []; pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length]; if ((p[1] <= y) !== (q[1] <= y)) xs.push(p[0] + (y - p[1]) / (q[1] - p[1]) * (q[0] - p[0])); }); xs.sort((a, b) => a - b); for (let k = 0; k + 1 < xs.length; k += 2) for (let x = Math.round(xs[k]); x <= xs[k + 1]; x++) put(x, y, typeof c === 'function' ? c(x, y) : c); } };
   const big = s >= 11, sw = [0, 1, 0, -1][frame], fl = [0, .5, 1, .5][frame];
   let pal = [...bodyColours(look.body)]; if (look.tint) pal = pal.map((c, i) => blend(c, FL[look.tint].c[i], .22));
-  const sk = FL[look.skin].c, A = look.skin === look.body ? [pal[2], pal[1], pal[2]] : sk;
+  const old = look.grey || 0; let A = look.skin === look.body ? [pal[2], pal[1], pal[2]] : FL[look.skin].c;
+  if (old) { pal = pal.map(c => blend(c, '#d9d5e0', old * .13)); A = A.map(c => blend(c, '#e8e5ee', old * .13)); }
   const pattern = {leaf:(u, v, x, y) => Math.sin(x * 1.1) + Math.cos(y * 1.3 + x * .4) > 1.05, stone:(u, v, x, y) => (x * 7 + y * 13) % 11 === 0, fire:(u, v) => v > .15 && Math.abs(u) < .75 && v > .35 + Math.sin(u * 14) * .18, water:(u, v) => Math.abs(v - .1 - Math.sin(u * 5) * .22) < .15, sweet:(u, v, x) => ((x + 40) % Math.max(4, Math.round(s * .34))) < Math.max(2, s * .15), meat:(u, v) => v < -.25 && Math.abs(u) < .6, star:(u, v, x, y) => (x * 5 + y * 3) % 13 === 0 || (x * 5 + y * 3 + 5) % 17 === 0, volt:(u, v) => Math.abs(((u * 2.4 + 9) % 1) * 1.2 - .6 - v * .8) < .17, toxic:(u, v, x, y) => Math.hypot(((x + 60) % 6) - 2.5, ((y + (x / 6 | 0) * 2 + 60) % 6) - 2.5) < 1.7, dream:(u, v) => Math.abs(Math.hypot(u, v) * 3 % 1 - .5) < .17}[look.skin];
   const skin = (u, v, x, y) => pattern(u, v, x, y) ? A[0] : null;
 
@@ -143,6 +144,7 @@ function beastPixels(look, frame = 0, shape = 'body', blink = false) {
     else { eye(hx + hr * .55, hy + hr * top, er); eye(hx - hr * (P.wide ? .5 : .1), hy + hr * top, er); }
     if (hd === 'star') eye(hx + hr * .2, hy - hr * .65, er * .9);
     if (big) { const mx = hx + hr * (P.snout ? .7 : .2), my = hy + hr * .5; line(mx, my, mx + hr * .55, my - .6, 1, hd === 'meat' ? '#4a1020' : ink); if (hd === 'meat') { put(mx + 1, my + 1, '#ffffff'); put(mx + hr * .5, my + 1, '#ffffff'); put(mx + 1, my + 2, '#ffffff'); } }
+    if (old > 2) for (let k = -1; k <= 2; k++) line(hx + hr * (.1 + k * .22), hy + hr * .75, hx + hr * (.1 + k * .16), hy + hr * (1.25 + (k === 0 || k === 1 ? .55 : 0) + old * .06), 1, k & 1 ? '#ffffff' : '#dedae6'); // a beard, earned
     // ---- final form: crown and orbiting motes
     if (look.power) { const Q = FL[look.power].c, cy = hy - hr * (hd === 'dream' ? 2.15 : hd && hd !== 'meat' ? 1.35 : 1.05); for (let k = -2; k <= 2; k++) { line(hx + k * hr * .32, cy, hx + k * hr * .4, cy - s * (k & 1 ? .07 : .15), 1, '#ffd23a'); } line(hx - hr * .65, cy, hx + hr * .65, cy, 1.4, '#ffb81f'); put(hx, cy, Q[0]);
       for (let k = 0; k < 7; k++) { const a = k * .9 + frame * .22, x = bx + Math.cos(a) * s * 1.02, y = by - s * .15 + Math.sin(a) * s * .72; put(x, y, Q[0], true); if (k & 1) { put(x + 1, y, Q[2], true); put(x, y + 1, Q[2], true); } } }

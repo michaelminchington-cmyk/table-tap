@@ -53,7 +53,7 @@ const RAW = [
 ['storm','Storm cloud','air','G',2,'#5f6379 #50546a #71768c',{a:.92},'Makes its own sparks. Handy near mud.','Give a cloud something dirty to brood about.'],
 ['smoke','Smoke','air','G',1,'#6b6468 #7b7378 #5b5458',{a:.55,decay:['_',.008]},'Fire\'s shadow.','Where there is fire...'],
 ['fire','Fire','air','E',1,'#ffb02e #ff7a1a #ffe066 #ff4b12',{hot:1,glow:[255,130,40],shim:1},'Always hungry, never full.','Lava near anything that burns.'],
-['oxygen','Oxygen','air','G',1,'#bfe9ff #d6f2ff',{a:.35,flam:.5,decay:['_',.0006]},'Algae breathe it out. Fire breathes it in.','Pond plants sigh. So does brine, when shocked.'],
+['oxygen','Oxygen','air','G',1,'#bfe9ff #d6f2ff',{a:.55,flam:.5,decay:['_',.0006]},'Plants breathe it out. Fire breathes it in.','Anything green sighs it out by day. So does brine, when shocked.'],
 ['grump','Grumpgas','air','G',3,'#c8dc6a #b9cf55',{a:.55,decay:['_',.0008]},'Chlorine, in a mood.','Electrocute the sea.'],
 ['plasma','Plasma','air','E',1,'#ff9cf5 #a7f3ff #ffffff #c08bff',{hot:1,glow:[210,130,255],shim:1,decay:['_',.045]},'The fourth state of matter, and the rudest.','Spark the very air that burns best.'],
 ['rainbow','Rainbow','air','G',1,'#ff5d5d #ffb13d #fff06a #6be07b #5bb8ff #b98cff',{a:.75,glow:[25,25,25],shim:1,decay:['_',.0012]},'Legend says there is gold wherever it touches metal.','Shine a cloud through crystal, or steam through diamond.'],

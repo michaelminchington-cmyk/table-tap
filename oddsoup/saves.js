@@ -39,7 +39,7 @@ const Saves = (() => {
     try { for (const m of [...idx.list]) { if (pushed[m.id] === m.saved) continue; const data = get(DATA(m.id)), saved = m.saved; if (!data) continue; const text = JSON.stringify(data); if (text.length > 700000) continue;
         await race(cloud.db.doc(cloud.base + '/' + m.id).set({meta:JSON.parse(JSON.stringify(m)), data:text, saved}), 20000); pushed[m.id] = saved; }
       for (const [id, t] of Object.entries(idx.gone)) if (pushed[id] !== t) { await race(cloud.db.doc(cloud.base + '/' + id).set({gone:true, saved:t}), 20000); pushed[id] = t; }
-      const h = hall(); if (h.length && pushed.hall !== h.length) { await race(cloud.db.doc(cloud.base + '/hall').set({list:h, saved:Date.now()}), 20000); pushed.hall = h.length; }
+      const h = hall(); if (h.length && pushed.hall !== h[h.length - 1].id) { await race(cloud.db.doc(cloud.base + '/hall').set({list:h, saved:Date.now()}), 20000); pushed.hall = h[h.length - 1].id; }
       status = 'account'; } catch { status = 'failed'; } finally { busy = false; }
   }
   return {newId, write, remove, hall, addHall, connect, push, flush, read:id => get(DATA(id)), old:() => get(OLD), get idx(){return idx}, get status(){return status}};

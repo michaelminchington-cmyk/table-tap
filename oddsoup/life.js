@@ -3,10 +3,11 @@
 const Life = (() => {
   const R = Math.random, ri = n => (R() * n) | 0, I = ID, pick = a => a[ri(a.length)];
   const KIND = EL.map(e => e.kind), FOOD = EL.map(e => e.opt.food || null), HOT = EL.map(e => !!e.opt.hot);
-  const ev = {egg(){}, hatch(){}, cocoon(){}, change(){}, small(){}, note(){}, wish(){}, treat(){}, job(){}, twitch(){}};
+  const ev = {egg(){}, hatch(){}, cocoon(){}, change(){}, small(){}, note(){}, wish(){}, treat(){}, job(){}, twitch(){}, ready(){}, passed(){}};
   const NEED = [0, 30, 85, 165, 280, Infinity], SIZE = [8, 8, 11, 14, 17, 21, 21];
-  const fresh = () => ({t:0, used:{}, pours:0, news:0, push:0, lx:null, ly:null, beast:null, small:[], met:[], rest:false});
-  let g = fresh();
+  const fresh = () => ({t:0, used:{}, pours:0, news:0, push:0, lx:null, ly:null, beast:null, small:[], met:[], rest:false, family:[]});
+  const ELDER = 18000; // five minutes in its final form before it can lay the next egg
+  let g = fresh(), ghost = null;
   const at = (x, y) => x < 0 || y < 0 || x >= World.W || y >= World.H ? -1 : World.T[y * World.W + x];
   const SCENERY = new Set(['grass','flower','leaf','kelp','vine','whisper','sprout','wood','cactus','mushroom','glowcap','spiral','coral'].map(k => I[k]));
   const pass = t => t === 0 || (t > 0 && ('LGEF'.includes(KIND[t]) || SCENERY.has(t)));
@@ -26,8 +27,11 @@ const Life = (() => {
     const s = top(scores()), body = special || (s[0] ? s[0][0] : 'water'), skin = special ? (s[0] ? s[0][0] : SPECIAL[special].fl) : s[1] ? s[1][0] : body;
     let x = Math.max(8, Math.min(World.W - 9, g.lx ?? World.W >> 1)), y = Math.max(12, Math.min(World.H - 2, g.ly ?? World.H >> 1));
     while (y > 12 && !pass(at(x, y))) y--;
-    g.beast = {name:inventName(), body, skin, limbs:null, head:null, back:null, power:null, stage:0, growth:0, total:{}, recent:{}, ate:{}, x, y, vy:0, dir:1, age:0, since:0, chg:600, hide:0, next:null, en:90, full:0, hurt:0, hits:0, asleep:false, tx:-1, ty:-1, tt:0, wish:null, wishAt:900, jobs:0, story:[{slot:'body', f:body, why:special ? [] : because(body, g.used)}, {slot:'skin', f:skin, why:because(skin, g.used)}]};
+    g.beast = egg(body, skin, x, y, [{slot:'body', f:body, why:special ? [] : because(body, g.used)}, {slot:'skin', f:skin, why:because(skin, g.used)}]);
     if (!quiet) ev.egg(g.beast);
+  }
+  function egg(body, skin, x, y, story) { let name; do name = inventName(); while (g.family.some(o => o.name === name));
+    return {name, gen:g.family.length + 1, born:g.t, old:0, body, skin, limbs:null, head:null, back:null, power:null, stage:0, growth:0, total:{}, recent:{}, ate:{}, x, y, vy:0, dir:1, age:0, since:0, chg:600, hide:0, next:null, en:90, full:0, hurt:0, hits:0, asleep:false, tx:-1, ty:-1, tt:0, wish:null, wishAt:900, jobs:0, story};
   }
   // Recipes that make life call this. Before the hatching they shape it; afterwards they make something small.
   function birth(kind, x, y) {
@@ -35,10 +39,26 @@ const Life = (() => {
     small(kind === 'blip' ? 'tadpole' : kind, x, y);
   }
 
+  // ---------- old age and the next generation ----------
+  // A final form ages but never dies by itself. Once old enough it waits for the player to say goodbye, then lays one egg.
+  const ready = b => b.stage === 5 && (b.old || 0) >= ELDER;
+  const record = b => ({gen:b.gen || 1, name:b.name, title:fullTitle(b), species:speciesName(b), look:look(b), story:b.story, born:b.born ?? Math.max(0, g.t - b.age), died:g.t, jobs:b.jobs});
+  // The child is born as what its parent became, marked with what its parent was born as. Rare bodies stay in the family.
+  function heir(p) { const base = baseFlavour(p.body), rare = !!SPECIAL[p.body], body = rare ? p.body : p.power, skin = [rare ? p.power : base, p.skin, p.head, p.limbs, p.back].find(f => f && f !== (rare ? base : body)) || p.power; return {body, skin}; }
+  function passOn() {
+    const p = g.beast; if (!p || !ready(p)) return null; const {body, skin} = heir(p), s = size(p); g.family.push(record(p)); ghost = {look:look(p), x:p.x, y:p.y, dir:p.dir, t:360};
+    const x = Math.max(8, Math.min(World.W - 9, p.x + (p.x > World.W / 2 ? -1 : 1) * (s + 2))), gy = ground(p.x);
+    for (let q = 0; q < 9; q++) for (let a = -3; a <= 3; a++) { if (q > 6 && Math.abs(a) > 10 - q) continue; const i = (gy - 1 - q) * World.W + p.x + a; if (gy - 1 - q > 2 && p.x + a >= 0 && p.x + a < World.W && pass(World.T[i])) World.set(i, I.concrete); } // a headstone
+    for (const d of [-5, 5]) { const y = ground(p.x + d) - 1; if (at(p.x + d, y) === 0) World.set(y * World.W + p.x + d, I.flower); }
+    let y = Math.max(12, Math.round(p.y)); while (y > 12 && !pass(at(x, y))) y--;
+    const rare = SPECIAL[p.body]; g.beast = egg(body, skin, x, y, [{slot:'body', f:body, why:[], kin:rare ? 'It runs in the family.' : `${p.name} grew into this.`}, {slot:'skin', f:skin, why:[], kin:`Handed down from ${p.name}.`}]); g.rest = false;
+    ev.passed(p, g.beast); return g.beast;
+  }
+
   // ---------- the one creature ----------
   function size(b) { const p = b.stage >= 5 || !b.stage ? 0 : Math.min(1, (b.growth - NEED[b.stage - 1]) / (NEED[b.stage] - NEED[b.stage - 1])); return Math.round(SIZE[b.stage] + (SIZE[b.stage + 1] - SIZE[b.stage]) * .6 * p); }
-  const progress = b => b.stage >= 5 ? 1 : b.stage < 1 ? 1 - b.chg / 600 : Math.max(0, Math.min(1, (b.growth - NEED[b.stage - 1]) / (NEED[b.stage] - NEED[b.stage - 1])));
-  const look = b => ({body:b.body, skin:b.skin, limbs:b.limbs, head:b.head, back:b.back, power:b.power, stage:b.stage, size:size(b), tint:b.stage && b.stage < 5 && b.growth - NEED[b.stage - 1] > 8 ? (top(b.recent)[0] || [null])[0] : b.power});
+  const progress = b => b.stage >= 5 ? Math.min(1, (b.old || 0) / ELDER) : b.stage < 1 ? 1 - b.chg / 600 : Math.max(0, Math.min(1, (b.growth - NEED[b.stage - 1]) / (NEED[b.stage] - NEED[b.stage - 1])));
+  const look = b => ({body:b.body, skin:b.skin, limbs:b.limbs, head:b.head, back:b.back, power:b.power, stage:b.stage, size:size(b), tint:b.stage && b.stage < 5 && b.growth - NEED[b.stage - 1] > 8 ? (top(b.recent)[0] || [null])[0] : b.power, ...(b.stage === 5 && b.old > ELDER * .2 ? {grey:Math.min(4, Math.floor(b.old / ELDER * 4 + .2))} : {})});
   const shape = b => b.stage === 0 ? 'egg' : b.chg > 0 || b.hide > 0 ? 'cocoon' : 'body';
   const mode = b => b.limbs ? PARTS.limbs[b.limbs][2] : b.body === 'star' || b.body === 'zorp' ? 'float' : b.body === 'water' ? 'swim' : 'walk';
   function gain(b, f, n) { b.recent[f] = (b.recent[f] || 0) + n; b.total[f] = (b.total[f] || 0) + n; }
@@ -69,8 +89,8 @@ const Life = (() => {
     if (b.asleep) { if (b.age % 60 === 0 && seek(b, 20)) { b.en = 12; b.asleep = false; } fallTo(b); return; }
     if (b.stage < 5 && b.age % 30 === 0 && b.tx < 0) seek(b, 44);
     if (b.tx >= 0 && --b.tt < 0) b.tx = -1;
-    if (b.stage === 5) work(b);
-    travel(b, s);
+    if (b.stage === 5) { b.old = (b.old || 0) + 1; if (b.old === ELDER) ev.ready(b); work(b); }
+    if (!(b.old > ELDER * .7 && b.age % 3 === 0)) travel(b, s); // old legs
     b.x = Math.max(3, Math.min(World.W - 4, Math.round(b.x))); b.y = Math.max(6, Math.min(World.H - 1, b.y));
     if (b.stage >= 4 && R() < .0006) { const f = pick(flavoursOf(b)), x = Math.max(0, Math.min(World.W - 1, b.x - b.dir * Math.round(s * .7))), y = Math.round(b.y) - 2; if (at(x, y) === 0) World.set(y * World.W + x, I[FL[f].make]); }
   }
@@ -162,6 +182,7 @@ const Life = (() => {
   }
 
   function step() {
+    if (ghost && --ghost.t <= 0) ghost = null;
     g.t++; if (!g.beast) { if (g.t > 2400 && g.t % 30 === 0 && stirring() >= 1) lay(); } else beastStep(g.beast);
     if (g.t % 12 === 0) for (let n = 0; n < 4; n++) arrive();
     for (let n = g.small.length - 1; n >= 0; n--) if (!smallStep(g.small[n])) g.small.splice(n, 1);
@@ -171,12 +192,12 @@ const Life = (() => {
   World.ev.erase = (x, y, r) => { g.small = g.small.filter(o => Math.hypot(o.x - x, o.y - y) > r); };
   World.ev.shaken = () => { if (g.beast) { g.beast.vy = -1; g.beast.hurt = 10; } };
   const save = () => JSON.parse(JSON.stringify(g));
-  function load(d) { g = {...fresh(), ...(d || {})}; g.small = (g.small || []).filter(o => SMALL[o.k] && Number.isFinite(o.x) && Number.isFinite(o.y)); const b = g.beast; if (b && !(PLAN[b.body] && FL[b.skin] && Number.isFinite(b.x) && Number.isFinite(b.y))) g.beast = null; if (g.beast) { g.beast.job = null; g.beast.hand = null; } }
+  function load(d) { ghost = null; g = {...fresh(), ...(d || {})}; g.small = (g.small || []).filter(o => SMALL[o.k] && Number.isFinite(o.x) && Number.isFinite(o.y)); const b = g.beast; if (b && !(PLAN[b.body] && FL[b.skin] && Number.isFinite(b.x) && Number.isFinite(b.y))) g.beast = null; if (g.beast) { g.beast.job = null; g.beast.hand = null; } }
   // Worlds from before there was one creature: the most grown of the old crowd becomes the one.
   function adopt(old, dx, dy) {
     const c = (old || []).filter(c => c && (c.p || c.sp && SPECIAL[c.sp])).sort((a, b) => (b.stage - a.stage) || (b.n - a.n))[0]; if (!c) return null;
     const body = c.sp && SPECIAL[c.sp] ? c.sp : c.p, skin = c.s && FL[c.s] ? c.s : baseFlavour(body), stage = Math.min(2, Math.max(1, c.stage || 1)); lay(SPECIAL[body] ? body : null, true);
     Object.assign(g.beast, {body, skin, x:Math.round(c.x + dx), y:Math.round(c.y + dy), stage, chg:0, growth:NEED[stage - 1] + 1, limbs:stage > 1 ? baseFlavour(body) : null}); g.beast.story = [{slot:'body', f:body, why:[]}, {slot:'skin', f:skin, why:[]}]; if (stage > 1) g.beast.story.push({slot:'limbs', f:g.beast.limbs, why:[]}); return g.beast;
   }
-  return {ev, step, pour, stirring, scores, lay, feed, small, size, progress, look, shape, mode, save, load, adopt, top, has, JOBS, NEED, get g(){return g}, get beast(){return g.beast}};
+  return {ev, step, passOn, ready, record, ELDER, get ghost(){return ghost}, pour, stirring, scores, lay, feed, small, size, progress, look, shape, mode, save, load, adopt, top, has, JOBS, NEED, get g(){return g}, get beast(){return g.beast}};
 })();

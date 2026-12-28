@@ -47,6 +47,7 @@ const beastSprite = (l, frame, sh, flip, blink) => cached(JSON.stringify([l, fra
 const smallSprite = (k, frame, seed, flip) => cached(k + frame + seed + flip, () => toCanvas(smallPixels(k, frame, seed), flip));
 function drawLife() {
   for (const o of Life.g.small) { const c = smallSprite(o.k, speed && !o.sit ? (o.age >> 3) & 1 : 0, o.seed, o.dir < 0); cx.drawImage(c, o.x - (c.width >> 1), o.y - c.height + 1); }
+  const gh = Life.ghost; if (gh) { const p = beastSprite(gh.look, 0, 'body', gh.dir < 0, true); cx.globalAlpha = Math.min(1, gh.t / 260) * .8; cx.drawImage(p.c, gh.x - p.fx, Math.round(gh.y - p.fy - (360 - gh.t) * .12)); cx.globalAlpha = 1; }
   const b = Life.beast; if (!b) return; const sh = Life.shape(b), l = Life.look(b), frame = !speed ? 0 : sh !== 'body' ? (b.chg < 200 ? b.age >> 2 : b.age >> 4) & 3 : b.asleep || !b.moving ? (b.age >> 5) & 1 ? 0 : 2 : (b.age >> (Life.mode(b) === 'run' ? 2 : 3)) & 3;
   const p = beastSprite(l, frame, sh, b.dir < 0, b.asleep || b.age % 190 < 7), x = Math.round(b.x), y = Math.round(b.y); if (b.hurt && b.hurt & 2) cx.globalAlpha = .5; cx.drawImage(p.c, x - p.fx, y - p.fy); cx.globalAlpha = 1;
   const head = y - p.fy - 2;
@@ -60,7 +61,7 @@ function draw() {
   const {W, H, T, S, tick} = World, d = img.data, day = (clock / 14400 + .06) % 1;
   let k = 0; while (SKY[k + 1][0] < day) k++; const [t0, a0, b0] = SKY[k], [t1, a1, b1] = SKY[k + 1], f = (day - t0) / (t1 - t0);
   for (let b = 0; b < BANDS; b++) for (let c = 0; c < 3; c++) { const top = a0[c] + (a1[c] - a0[c]) * f, bot = b0[c] + (b1[c] - b0[c]) * f; bandRGB[b * 3 + c] = top + (bot - top) * b / (BANDS - 1); }
-  const dark = day < .46 || day > .97 ? 0 : day < .64 ? (day - .46) / .18 : day < .88 ? 1 : (.97 - day) / .09, amb = 1 - dark * .42;
+  const dark = day < .46 || day > .97 ? 0 : day < .64 ? (day - .46) / .18 : day < .88 ? 1 : (.97 - day) / .09, amb = 1 - dark * .42; World.sun = 1 - dark;
   lr.fill(0); lg.fill(0); lb.fill(0);
   for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) { const g = GLOW[T[i]]; if (g) { const l = (y >> 2) * LW + (x >> 2); lr[l] += g[0]; lg[l] += g[1]; lb[l] += g[2]; } }
   blur(lr); blur(lg); blur(lb);
@@ -106,9 +107,11 @@ World.ev.found = t => { if (!ready) return; total(); palette(); say({pic:swatch(
 const chord = (ns, type, vol) => ns.forEach((n, i) => note(SCALE[n], .6, type, vol, i * .11)), me = b => portrait(Life.look(b), Life.shape(b)), word = k => ID[k] ? EL[ID[k]].name.toLowerCase() : k, list = a => a.map(word).join(' and ');
 Life.ev.twitch = () => ready && say({text:'The ooze twitched. Something is paying attention.'});
 Life.ev.egg = b => { if (!ready) return; const w = b.story[0].why; say({pic:me(b), tag:'Something is here', title:'An egg', text:w.length ? `All that ${list(w)} has added up to somebody.` : 'What you made has added up to somebody very unusual.', long:5000}); chord([0, 2, 4, 6], 'sine', .07); find(); save(); };
-Life.ev.hatch = b => { if (!ready) return; say({pic:me(b), tag:'It has hatched', title:b.name, text:speciesName(b) + '. There will only ever be one. What you feed it decides what it becomes.', long:6000}); chord([0, 3, 5, 7, 8], 'square', .03); save(); };
+Life.ev.hatch = b => { if (!ready) return; say({pic:me(b), tag:'It has hatched', title:b.name, text:speciesName(b) + '. There is only ever one at a time. What you feed it decides what it becomes.', long:6000}); chord([0, 3, 5, 7, 8], 'square', .03); save(); };
 Life.ev.cocoon = b => { if (!ready) return; say({pic:me(b), title:b.name + ' has spun a cocoon', text:`So much ${b.next} food. Something is changing in there.`}); note(5, 1, 'sine', .06); };
-Life.ev.change = (b, slot, f) => { if (!ready) return; const p = PARTS[slot][f]; say({pic:me(b), tag:slot === 'power' ? 'Final form' : `${b.name} has changed`, title:slot === 'power' ? fullTitle(b) : p[0], text:slot === 'power' ? `${p[1]} It can now do anything you can.` : p[1], long:slot === 'power' ? 7000 : 4500}); chord(slot === 'power' ? [0, 2, 4, 5, 7, 9] : [0, 3, 5, 7], 'square', .035); if (slot === 'power') Saves.addHall({id:game.id, name:b.name, title:fullTitle(b), species:speciesName(b), look:Life.look(b), story:b.story, game:game.title, when:Date.now()}); save(); };
+Life.ev.ready = b => { if (!ready) return; say({pic:me(b), tag:'A long life', title:b.name + ' has grown old', text:'It is ready to lay an egg and say goodbye. Tap it when you are ready too. There is no hurry.', long:7000}); chord([7, 5, 3, 0], 'sine', .06); save(); };
+Life.ev.passed = (p, c) => { if (!ready) return; closeCard(); clearTimeout(busy); queue.length = 0; busy = 1; queue.push({pic:portrait(Life.g.family[Life.g.family.length - 1].look), title:'Goodbye, ' + p.name, text:'It is in the family tree now, with a stone where it stood.', long:5000}); next(); say({pic:me(c), tag:'Generation ' + c.gen, title:'One warm egg', text:`${p.name} left something behind: a ${c.skin} streak, and ${SPECIAL[c.body] ? 'the family looks' : 'a ' + FL[c.body].noun.toLowerCase() + '’s bones'}.`, long:6000}); chord([9, 7, 5, 3, 5, 7], 'sine', .06); total(); find(); save(); Saves.push(); };
+Life.ev.change = (b, slot, f) => { if (!ready) return; const p = PARTS[slot][f]; say({pic:me(b), tag:slot === 'power' ? 'Final form' : `${b.name} has changed`, title:slot === 'power' ? fullTitle(b) : p[0], text:slot === 'power' ? `${p[1]} It can now do anything you can.` : p[1], long:slot === 'power' ? 7000 : 4500}); chord(slot === 'power' ? [0, 2, 4, 5, 7, 9] : [0, 3, 5, 7], 'square', .035); if (slot === 'power') Saves.addHall({id:(b.gen || 1) > 1 ? game.id + '-' + b.gen : game.id, gen:b.gen || 1, name:b.name, title:fullTitle(b), species:speciesName(b), look:Life.look(b), story:b.story, game:game.title, when:Date.now()}); save(); };
 Life.ev.small = k => { if (!ready) return; total(); say({pic:smallPic(k), tag:'Small life', title:SMALL[k].name, text:SMALL[k].desc}); chord([4, 6], 'triangle', .05); };
 Life.ev.note = text => { if (ready) say({text}); };
 Life.ev.wish = b => { if (ready) say({pic:me(b), text:`${b.name} is thinking about ${word(b.wish)}.`}); };
@@ -161,11 +164,11 @@ $('t-undo').onclick = () => { const s = undo.pop(); if (!s) return say({text:'No
 $('t-speed').onclick = () => { speed = {1:3, 3:0, 0:1}[speed]; tools(); };
 
 // ---------- looking ----------
-let watched = false, follow = false;
-function closeCard() { watched = follow = false; $('card').hidden = true; }
+let watched = false, follow = false, bye = false, cardKey = '';
+function closeCard() { watched = follow = bye = false; cardKey = ''; $('card').hidden = true; }
 function look(x, y) {
   const b = Life.beast; if (b) { const s = Life.size(b); if (Math.abs(b.x - x) < s * .7 + 3 && y < b.y + 4 && y > b.y - s * 1.4 - 3) return watch(); }
-  watched = false; let best = 5, who = null; for (const o of Life.g.small) { const d = Math.hypot(o.x - x, o.y - 1 - y); if (d < best) { best = d; who = o; } }
+  watched = false; cardKey = ''; let best = 5, who = null; for (const o of Life.g.small) { const d = Math.hypot(o.x - x, o.y - 1 - y); if (d < best) { best = d; who = o; } }
   if (who) return show(smallPic(who.k), SMALL[who.k].name, SMALL[who.k].desc);
   const t = x >= 0 && y >= 0 && x < World.W && y < World.H && World.T[y * World.W + x]; if (!t) return closeCard(); show(swatch(t, 8, 8), EL[t].name, EL[t].desc + (EL[t].opt.food ? ` Counts as ${EL[t].opt.food} food.` : ''));
 }
@@ -173,17 +176,21 @@ function show(pic, name, text, ...extra) { $('card').replaceChildren(el('div', {
 function bars(o, n = 4) { const l = Life.top(o).slice(0, n), max = Math.max(1, ...l.map(e => e[1])); return l.length ? el('div', {className:'diet'}, ...l.map(([k, v]) => { const i = el('i'); i.style.cssText = `width:${v / max * 100}%;background:${FL[k].c[0]};box-shadow:inset 0 0 0 2px ${FL[k].c[1]}`; return el('div', {}, k, i); })) : null; }
 function status(b) {
   if (b.stage === 0) return 'Warm to the touch, and tapping back.'; if (b.chg > 0) return 'Changing. Give it a moment.'; if (b.hide > 0) return 'Curled up in its shell, recovering.';
-  if (b.stage === 5) return Life.g.rest ? 'Resting, because you asked it to.' : b.job ? `It ${Life.JOBS[b.job.kind][0]}.` : 'Admiring its work.';
+  if (b.stage === 5) return (Life.g.rest ? 'Resting, because you asked it to.' : b.job ? `It ${Life.JOBS[b.job.kind][0]}.` : 'Admiring its work.') + ' ' + ageing(b);
   const lean = Life.top(b.recent)[0], slot = SLOTS[b.stage + 1]; return (b.asleep ? 'Asleep and hungry. Put food beside it. ' : b.en < 35 ? 'Very hungry. ' : '') + (b.wish ? `Wishing for ${word(b.wish)}. ` : '') + (lean ? `Next it will change its ${slot === 'power' ? 'whole self' : slot}: leaning towards ${PARTS[slot][lean[0]][0].toLowerCase()}.` : 'Its next meals decide what it grows next.');
 }
+function ageing(b) { const k = (b.old || 0) / Life.ELDER, left = Math.ceil((Life.ELDER - (b.old || 0)) / 3600); return k >= 1 ? 'It is very old, and ready to lay an egg whenever you are.' : `${k < .3 ? 'In its prime' : k < .7 ? 'Going grey' : 'Getting old'}: about ${left} more minute${left === 1 ? '' : 's'} until it can lay an egg.`; }
+// Two taps, because there is no undoing it.
+function farewell(b, again) { return Life.ready(b) ? el('button', {className:bye ? 'wide go' : 'wide', textContent:bye ? `Yes, goodbye ${b.name}` : 'Say goodbye and lay an egg', onclick() { if (!bye) { bye = true; return again(); } bye = false; const j = $('journal'); if (j.open) j.close(); Life.passOn(); }}) : null; }
 function watch() { const b = Life.beast; if (!b) return; watched = follow = true; cardFor(b); }
-function cardFor(b) { const more = b.stage === 5 ? el('button', {id:'c-rest', className:'wide', textContent:Life.g.rest ? 'Let it use its powers' : 'Ask it to rest', onclick() { Life.g.rest = !Life.g.rest; cardFor(b); }}) : b.stage ? bars(b.recent, 3) : null; show(me(b), fullTitle(b), `${speciesName(b)}, ${STAGES[b.stage].toLowerCase()}. ${status(b)}`, more); }
+function cardFor(b, force) { const key = JSON.stringify([b.name, Life.look(b), Life.shape(b), status(b), bye, Life.g.rest, b.stage < 5 && Life.top(b.recent).slice(0, 3)]); if (key === cardKey && !force && !$('card').hidden) return; cardKey = key; // redrawing under a finger would lose the tap
+  const more = b.stage === 5 ? el('button', {id:'c-rest', className:'wide', textContent:Life.g.rest ? 'Let it use its powers' : 'Ask it to rest', onclick() { Life.g.rest = !Life.g.rest; cardFor(b); }}) : b.stage ? bars(b.recent, 3) : null; show(me(b), fullTitle(b), `${speciesName(b)}, ${STAGES[b.stage].toLowerCase()}. ${status(b)}`, more, farewell(b, () => cardFor(b))); }
 function find() { const b = Life.beast; if (b) { cam.x = b.x; cam.y = b.y - 10; place(); } }
 // The chip in the corner: how close the first creature is, then how close its next change is.
 let whoKey = '';
 function chip() {
   const b = Life.beast, p = b ? Life.progress(b) : Life.stirring(); $('whobar').style.width = Math.round(p * 100) + '%'; $('whoname').textContent = b ? b.name : p < .25 ? 'All quiet' : p < .7 ? 'Something stirs' : 'Nearly here';
-  $('who').setAttribute('aria-label', b ? `${b.name}, ${STAGES[b.stage]}. Show it.` : 'Nothing has hatched yet. How it works.');
+  $('who').classList.toggle('ready', !!b && Life.ready(b)); $('who').setAttribute('aria-label', b ? `${b.name}, ${STAGES[b.stage]}. Show it.` : 'Nothing has hatched yet. How it works.');
   const l = b ? Life.look(b) : {body:(Life.top(Life.scores())[0] || ['water'])[0], skin:(Life.top(Life.scores())[1] || ['water'])[0], stage:0, size:8}, sh = b ? Life.shape(b) : 'egg', key = JSON.stringify([l, sh, !b]); if (key === whoKey) return; whoKey = key;
   const src = beastSprite(l, 0, sh, false, false).c, x = $('whopic').getContext('2d'), n = Math.max(src.width, src.height, 14); $('whopic').width = $('whopic').height = n; if (!b) x.globalAlpha = .35; x.drawImage(src, (n - src.width) >> 1, (n - src.height) >> 1);
 }
@@ -240,10 +247,7 @@ function journal() {
     const all = Object.keys(SMALL), met = Life.g.met; if (!all.includes(pick)) pick = met[met.length - 1] || 'minnow'; const has = met.includes(pick), s = SMALL[pick];
     out.push(el('div', {className:'detail'}, smallPic(pick, !has), el('div', {}, el('b', {className:'n', textContent:has ? s.name : 'Not met yet'}), ...(has ? [el('p', {textContent:s.desc})] : []), el('p', {textContent:(has ? 'Lives by: ' : 'Look for: ') + s.how}))));
     out.push(el('h3', {textContent:`Small life: ${met.length} of ${all.length}`}), el('p', {textContent:'These come and go with their habitat. They never evolve.'}), el('div', {className:'grid cr'}, ...all.map(k => tile(met.includes(k), smallPic(k, !met.includes(k)), SMALL[k].name, k))));
-  } else {
-    const h = Saves.hall(); out.push(el('h3', {textContent:'Final forms'}), el('p', {textContent:h.length ? 'Every creature you have raised to the end, across all your games.' : 'Raise a creature to its final form and it will be remembered here, whichever game it was in.'}));
-    out.push(el('div', {className:'hall'}, ...h.slice().reverse().map(e => el('div', {}, portrait(e.look), el('b', {textContent:e.title}), el('span', {textContent:e.species}), el('span', {textContent:(e.story || []).filter(s => PARTS[s.slot] && PARTS[s.slot][s.f]).map(s => PARTS[s.slot][s.f][0]).join(', ')})))));
-  }
+  } else familyPage(out);
   box.replaceChildren(...out); box.scrollTop = top;
 }
 function creaturePage(out) {
@@ -254,15 +258,28 @@ function creaturePage(out) {
   out.push(el('h3', {textContent:'Name'}), el('label', {htmlFor:'c-name', textContent:'Call it whatever you like'}), input);
   out.push(el('h3', {textContent:'How it got here'}));
   const steps = ['body', 'skin', 'limbs', 'head', 'back', 'power'].map(slot => { const s = b.story.find(q => q.slot === slot), next = !s && SLOTS[b.stage + 1] === slot, i = el('i'); if (s) i.style.background = bodyColours(s.f)[0];
-    const what = !s ? next ? 'Growing next' : 'Still to come' : slot === 'body' ? (SPECIAL[s.f] ? SPECIAL[s.f].name : FL[s.f].noun) : slot === 'skin' ? FL[s.f].adj : PARTS[slot][s.f][0], why = s ? (PARTS[slot] ? PARTS[slot][s.f][1] + ' ' : SPECIAL[s.f] ? SPECIAL[s.f].desc + ' ' : '') + (s.why.length ? `Because of all the ${list(s.why)}.` : '') : '';
+    const what = !s ? next ? 'Growing next' : 'Still to come' : slot === 'body' ? (SPECIAL[s.f] ? SPECIAL[s.f].name : FL[s.f].noun) : slot === 'skin' ? FL[s.f].adj : PARTS[slot][s.f][0], why = s ? (PARTS[slot] ? PARTS[slot][s.f][1] + ' ' : SPECIAL[s.f] ? SPECIAL[s.f].desc + ' ' : '') + (s.kin || (s.why.length ? `Because of all the ${list(s.why)}.` : '')) : '';
     return el('div', {className:s ? '' : 'later'}, i, el('div', {}, el('small', {textContent:SLOTNAME[slot]}), el('b', {textContent:what}), ...(why ? [el('span', {textContent:why})] : []))); });
   out.push(el('div', {className:'path'}, ...steps));
   const slot = SLOTS[b.stage + 1] || (b.stage === 0 ? 'limbs' : null);
   if (slot) { const lean = Life.top(b.recent); out.push(el('h3', {textContent:'What it could grow next'}), el('p', {textContent:'Whichever food it has had most of since its last change wins. Its surroundings count a little too.'}), el('div', {className:'food'}, ...FLAVOURS.map(k => { const i = el('i'); i.style.background = FL[k].c[0]; const l = EL.filter(e => e.opt.food === k), kn = l.filter(e => World.found[e.id]).map(e => e.name.toLowerCase()), first = lean[0] && lean[0][0] === k; return el('div', {className:first ? 'first' : ''}, i, el('b', {textContent:PARTS[slot][k][0]}), el('span', {textContent:`${k} food: ${kn.length ? kn.join(', ') : 'none found yet'}${kn.length && kn.length < l.length ? `, ${l.length - kn.length} more to find` : ''}${first ? '. Leading now.' : ''}`})); }))); }
-  if (b.stage === 5) out.push(line('Its powers.', 'It pours, builds, erases and mixes on its own, and can discover things for you. '), el('button', {className:'wide', textContent:Life.g.rest ? 'Let it use its powers' : 'Ask it to rest', onclick() { Life.g.rest = !Life.g.rest; journal(); }}));
+  if (b.stage === 5) out.push(line('Its powers.', 'It pours, builds, erases and mixes on its own, and can discover things for you. '), el('button', {className:'wide', textContent:Life.g.rest ? 'Let it use its powers' : 'Ask it to rest', onclick() { Life.g.rest = !Life.g.rest; journal(); }}), el('h3', {textContent:'Growing old'}), el('p', {textContent:ageing(b) + ' Its young are born as what it became, with its own birth colours in their markings.'}), farewell(b, journal) || '');
 }
-$('b-journal').onclick = () => { pick = null; journal(); $('jbody').scrollTop = 0; $('journal').showModal(); };
-for (const k of TABS) $('j-' + k).onclick = () => { tab = k; pick = null; journal(); $('jbody').scrollTop = 0; };
+// The family tree: the founder at the top, today at the bottom, and what each one handed down in between.
+function familyPage(out) {
+  const b = Life.beast, all = [...Life.g.family, ...(b ? [{...Life.record(b), died:null, sh:Life.shape(b)}] : [])], mins = t => Math.max(1, Math.round(t / 3600)), bodyName = l => SPECIAL[l.body] ? SPECIAL[l.body].name : FL[l.body].noun;
+  if (!all.some(e => e.gen === pick)) pick = all.length ? all[all.length - 1].gen : null; const e = all.find(e => e.gen === pick), pic = e => portrait(e.look, e.sh || 'body');
+  if (e) out.push(el('div', {className:'detail'}, pic(e), el('div', {}, el('b', {className:'n', textContent:e.title}), el('p', {textContent:`Generation ${e.gen}. ${e.species}.`}), el('p', {textContent:(e.died == null ? `Alive for ${mins(Life.g.t - e.born)} min so far` : `Lived ${mins(e.died - e.born)} min`) + (e.jobs ? `, and changed the world ${e.jobs} time${e.jobs === 1 ? '' : 's'}.` : '.')}), el('p', {textContent:e.story.filter(s => PARTS[s.slot]).map(s => PARTS[s.slot][s.f][0]).join(', ')}))));
+  out.push(el('h3', {textContent:'This family'}));
+  if (!all.length) out.push(el('p', {textContent:'Nobody has hatched yet. The first one will be the founder.'}));
+  else { const kids = []; all.forEach((e, n) => { if (n) kids.push(el('p', {className:'passed', textContent:`Handed down: ${bodyName(e.look)} body, ${FL[e.look.skin].adj.toLowerCase()} markings`}));
+      const t = el('button', {className:'kin', onclick() { pick = e.gen; journal(); }}, pic(e), el('span', {}, el('small', {textContent:n ? `Generation ${e.gen}` : 'Founder'}), el('b', {textContent:e.name}), el('span', {textContent:e.died == null ? (b.stage === 5 ? 'Here now' : `${STAGES[b.stage]}, here now`) : e.title.split(', ')[1] || e.species}))); t.setAttribute('aria-pressed', e.gen === pick); kids.push(t); });
+    out.push(el('div', {className:'tree'}, ...kids), el('p', {textContent:b && Life.ready(b) ? 'The next egg is waiting on you.' : 'The next one begins when this one has reached its final form and grown old.'})); }
+  const h = Saves.hall().filter(e => e.id !== game.id && !e.id.startsWith(game.id + '-')); if (!h.length) return;
+  out.push(el('h3', {textContent:'From your other games'}), el('div', {className:'hall'}, ...h.slice().reverse().map(e => el('div', {}, portrait(e.look), el('b', {textContent:e.title}), el('span', {textContent:e.species}), el('span', {textContent:(e.story || []).filter(s => PARTS[s.slot] && PARTS[s.slot][s.f]).map(s => PARTS[s.slot][s.f][0]).join(', ')})))));
+}
+$('b-journal').onclick = () => { pick = null; bye = false; journal(); $('jbody').scrollTop = 0; $('journal').showModal(); };
+for (const k of TABS) $('j-' + k).onclick = () => { tab = k; pick = null; bye = false; journal(); $('jbody').scrollTop = 0; };
 $('b-menu').onclick = () => $('menu').showModal();
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
 document.querySelectorAll('dialog').forEach(d => d.onclick = e => { if (e.target === d) d.close(); });
@@ -307,7 +324,7 @@ function fresh(kind) { World.init(...dims()); World.landscape(kind); setup(); ho
 const state = () => ({id:game.id, title:game.title, land:game.land, world:World.save(), life:Life.save(), found:EL.filter(e => e.id && World.found[e.id]).map(e => e.key), seen:RECIPES.filter(r => World.seen.has(r.i)).map(r => EL[r.a].key + '+' + EL[r.b].key), unlocked, size, sel:EL[sel].key, recent:recent.map(t => EL[t].key), clock, cam:{...cam}});
 let warned = false;
 function save() { if (!ready || !game.id) return; const b = Life.beast, d = state(); Saves.idx.sound = sound;
-  const ok = Saves.write({id:game.id, title:game.title, land:game.land, t:Life.g.t, found:d.found.length, who:b ? `${b.name}, ${STAGES[b.stage].toLowerCase()}` : '', look:b ? Life.look(b) : null, shape:b ? Life.shape(b) : null}, d);
+  const ok = Saves.write({id:game.id, title:game.title, land:game.land, t:Life.g.t, found:d.found.length, who:b ? `${b.name}, ${STAGES[b.stage].toLowerCase()}${b.gen > 1 ? `, generation ${b.gen}` : ''}` : '', look:b ? Life.look(b) : null, shape:b ? Life.shape(b) : null}, d);
   if (!ok && !warned) { warned = true; say({title:'This device would not save', text:'Storage is full or switched off. Deleting an old saved game may help.', long:7000}); } }
 function resume(d, meta) {
   ready = false; reset(); World.load(d.world); let shift = [0, 0]; const grown = World.W * World.H < 45000; if (grown) shift = World.expand(...dims());
@@ -329,7 +346,7 @@ function start(hot) {
   let last = performance.now(), acc = 0;
   requestAnimationFrame(function loop(now) { requestAnimationFrame(loop); acc = Math.min(50, acc + now - last); last = now; let any = false;
     while (acc >= 16.5) { acc -= 16.5; any = true; if (document.querySelector('dialog[open]')) continue; dab(); const t = performance.now(); for (let n = 0; n < speed; n++) { if (n && performance.now() - t > 11) break; World.step(); } if (speed) clock += speed; }
-    if (follow && Life.beast && !pts.size) { const b = Life.beast, dx = b.x - cam.x, dy = b.y - 6 + (innerWidth < innerHeight ? -view.h * .2 / cam.z : 0) - cam.y; if (Math.abs(dx) + Math.abs(dy) > .3) { cam.x += dx * .06; cam.y += dy * .06; place(); } }
+    if (follow && Life.beast && !pts.size) { const b = Life.beast, dx = b.x - cam.x, dy = b.y - 6 + (innerWidth < innerHeight ? -($('card').offsetHeight + 10) / 2 / cam.z - 4 : 0) - cam.y; if (Math.abs(dx) + Math.abs(dy) > .3) { cam.x += dx * .06; cam.y += dy * .06; place(); } }
     if (any && !$('journal').open) draw(); });
 }
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data);

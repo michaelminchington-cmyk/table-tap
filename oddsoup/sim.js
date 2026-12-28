@@ -58,9 +58,12 @@ const World = (() => {
     timesand(i) { if (R() < .0002) set(i, I.sand); },
     grump(i, x, y) { const j = nb(i, x, y); if (j >= 0 && (T[j] === I.grass || T[j] === I.leaf || T[j] === I.moss) && R() < .02) set(j, I.ash); },
   };
+  // By day every plant gives off oxygen, into the air or as bubbles in water. app.js sets sun from the time of day.
+  let sun = 1; const BREATH = EL.map(e => ({leaf:2e-4, grass:2.5e-4, moss:2.5e-4, flower:2.5e-4, vine:2.5e-4, cactus:2.5e-4, sprout:2.5e-4, whisper:2.5e-4, spiral:1.5e-4, kelp:4e-4})[e.key] || 0);
+  function breathe(i, x, y) { const j = nb(i, x, y); if (j >= 0 && (T[j] === 0 || T[j] === I.water || T[j] === I.brine) && count(x, y, 4, I.oxygen) < 3) set(j, I.oxygen); }
   // Growth is slow by design. The tiny sun calls this too, to hurry things along.
   function grow(i, x, y, boost) {
-    const t = T[i], k = boost ? 60 : 1, up = y > 0 ? i - W : -1;
+    const t = T[i], k = boost ? 60 : 1, up = y > 0 ? i - W : -1; if (BREATH[t] && R() < BREATH[t] * (boost ? 20 : sun)) breathe(i, x, y);
     switch (EL[t].key) {
       case 'algae': { const j = nb(i, x, y); if (j < 0) return; if (T[j] === I.water && R() < .004 * k && count(x, y, 2, t) < 9) set(j, t); else if (T[j] === I.water && R() < .0008) set(j, I.oxygen); else if (T[j] === 0 && y > 0 && R() < .0004) set(j, I.oxygen); break; }
       case 'plankton': { const j = nb(i, x, y); if (j >= 0 && T[j] === I.brine && R() < .002 * k && count(x, y, 3, t) < 8) set(j, t); break; }
@@ -168,5 +171,5 @@ const World = (() => {
   }
   const snap = () => ({T:T.slice(), S:S.slice(), A:A.slice(), B:solids.B.slice()});
   const restore = s => { T.set(s.T); S.set(s.S); A.set(s.A); solids.regroup(s.B); };
-  return {init, step, hold:solids.hold, release:solids.release, solids, paint, shake, landscape, save, load, expand, snap, restore, learn, set, boom, found, seen, ev, get W(){return W}, get H(){return H}, get T(){return T}, get S(){return S}, get tick(){return tick}};
+  return {init, step, hold:solids.hold, release:solids.release, solids, paint, shake, landscape, save, load, expand, snap, restore, learn, set, boom, found, seen, ev, get W(){return W}, get H(){return H}, get T(){return T}, get S(){return S}, get tick(){return tick}, get sun(){return sun}, set sun(v){sun = v}};
 })();
