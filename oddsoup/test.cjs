@@ -35,6 +35,7 @@ const t0 = Date.now(); let ms = 0;
 for (let m = 1; m <= 5; m++) { for (let i = 0; i < 3600; i++) World.step(); const cnt = {}; World.T.forEach(t => cnt[EL[t].key] = (cnt[EL[t].key] || 0) + 1);
   console.log(`+${m}min creatures ${World.crit.map(c => speciesInfo(speciesKey(c)).name).join(', ')}\n   ${Object.entries(cnt).map(e => e.join(':')).join(' ')}`); }
 console.log('ms per tick', ((Date.now() - t0) / 18000).toFixed(3));
+{ const keep = World.save(), w0 = World.W, h0 = World.H, old = World.T.slice(); World.expand(330, 330); assert.strictEqual(World.W * World.H, 330 * 330); const ox = (330 - w0) >> 1; for (let y = 0; y < h0; y++) for (let x = 0; x < w0; x++) assert.strictEqual(World.T[(y + 330 - h0) * 330 + x + ox], old[y * w0 + x]); World.load(keep); }
 const s = World.save(), before = World.T.slice(); World.load(JSON.parse(JSON.stringify(s))); assert.deepStrictEqual(World.T, before); console.log('save bytes', JSON.stringify(s).length);
 }
 // 5. a fed blip really grows up in the world
@@ -45,6 +46,6 @@ if (want('time')) for (const [food, fl] of [['algae','leaf'],['pepper','fire'],[
 if (want('eco')) { World.init(120, 180); World.landscape('valley'); for (let x = 8; x < 60; x += 9) World.paint(x, 100, 2, ID.seed, true); for (let i = 0; i < 1800; i++) World.step();
   for (let k = 0; k < 5; k++) World.birth('blip', 15 + 9 * k, 100); const seenK = new Set(); World.ev.species = k => seenK.add(k); const pop = [];
   for (let i = 0; i < 21600; i++) { World.step(); if (i % 3600 === 3599) pop.push(World.crit.length); }
-  console.log('population by minute', pop.join(' '), '| species', seenK.size, '| filled', (World.T.filter(Boolean).length / World.T.length).toFixed(2)); if (!pop[1]) fail('everyone starved within two minutes'); if (Math.max(...pop) > 34) fail('overpopulated');
+  console.log('population by minute', pop.join(' '), '| species', seenK.size, '| filled', (World.T.filter(Boolean).length / World.T.length).toFixed(2)); if (!pop[1]) fail('everyone starved within two minutes'); if (Math.max(...pop) > 60) fail('overpopulated');
   for (let n = 0; n < 40; n++) { World.init(30, 30); const a = World.birth('blip', 5, 20), b = World.birth('blip', 22, 20); a.en = -1; a.burnt = true; World.step(); if (!World.crit.includes(b) || World.crit.includes(a)) fail('wrong creature removed'); } }
 console.log(`${part || 'all'}: ${EL.length - 1} substances, ${RECIPES.length} reactions, ${ALLSPECIES.length} creatures, ${bad} failures`); process.exit(bad ? 1 : 0);

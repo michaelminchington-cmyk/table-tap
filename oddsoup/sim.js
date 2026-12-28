@@ -8,7 +8,7 @@ const World = (() => {
   const DEC = EL.map(e => e.opt.decay ? [ID[e.opt.decay[0]], e.opt.decay[1]] : null);
   const FLAM = EL.map(e => e.opt.flam || 0), HOT = EL.map(e => !!e.opt.hot), FOOD = EL.map(e => e.opt.food || null);
   const fluid = t => t === 0 || KIND[t] === 'L' || KIND[t] === 'G' || KIND[t] === 'E';
-  const I = ID, MAXC = 34;
+  const I = ID, MAXC = 60;
 
   function init(w, h) { W = w; H = h; const n = w * h; T = new Uint8Array(n); S = new Uint8Array(n); A = new Uint8Array(n); M = new Uint8Array(n); for (let i = 0; i < n; i++) S[i] = ri(256); crit = []; }
   function learn(t) { if (t && !found[t]) { found[t] = 1; ev.found(t); } }
@@ -187,7 +187,7 @@ const World = (() => {
     // leave a mark
     if ((c.stage >= 1 || c.sp !== 'blip') && c.en > 55 && f) { const s = c.s && R() < .3 ? c.s : f; if (R() < .0011) { const j = y * W + Math.max(0, Math.min(W - 1, x - c.dir * 3)); if (T[j] === 0) set(j, ID[FL[s].make]); } }
     if (c.stage === 3 && R() < .00025) ev.whisper(c);
-    if (crit.length < 20 && c.cd <= 0 && c.en > 118 && !ghost && (c.stage >= 2 || c.en > 139 || (c.sp && c.sp !== 'blip'))) { const kid = birth(c.sp || 'blip', x, y, c); c.cd = 1500 + ri(1200); if (kid) c.en -= 45; }
+    if (crit.length < 36 && c.cd <= 0 && c.en > 118 && !ghost && (c.stage >= 2 || c.en > 139 || (c.sp && c.sp !== 'blip'))) { const kid = birth(c.sp || 'blip', x, y, c); c.cd = 1500 + ri(1200); if (kid) c.en -= 45; }
     return true;
   }
 
@@ -220,7 +220,14 @@ const World = (() => {
     return {v:1, w:W, h:H, keys:EL.map(e => e.key).join(' '), cells:out, crit:crit.map(c => ({...c}))}; }
   function load(d) { const map = d.keys.split(' ').map(k => ID[k] ?? 0); init(d.w, d.h); let i = 0; for (const s of d.cells.split(' ')) { if (!s) continue; const t = map[parseInt(s.slice(0, 2), 36)], c = parseInt(s.slice(2), 36); T.fill(t, i, i + c); i += c; } for (i = 0; i < T.length; i++) if (T[i] === I.mushroom || T[i] === I.glowcap || GROWS[T[i]] && T[i] !== I.sprout) A[i] = 1;
     crit = (d.crit || []).filter(c => c && Number.isFinite(c.x) && Number.isFinite(c.y) && (!c.sp || SPECIAL[c.sp])); nextId = 1 + Math.max(0, ...crit.map(c => c.id || 0)); }
+  // Grow a smaller world: the old one stays whole, with its land mirrored outwards and new sky above.
+  function expand(w, h) {
+    const o = {T, S, A, W, H, crit}; w = Math.max(w, W); h = Math.max(h, H); if (w === W && h === H) return;
+    init(w, h); const ox = (w - o.W) >> 1, oy = h - o.H, p = o.W * 2;
+    for (let x = 0; x < w; x++) { let m = (((x - ox) % p) + p) % p; if (m >= o.W) m = p - 1 - m; for (let y = 0; y < o.H; y++) { const a = y * o.W + m, b = (y + oy) * w + x; T[b] = o.T[a]; S[b] = o.S[a]; A[b] = o.A[a]; } }
+    crit = o.crit; for (const c of crit) { c.x += ox; c.y += oy; c.tx = -1; }
+  }
   const snap = () => ({T:T.slice(), S:S.slice(), A:A.slice(), crit:JSON.stringify(crit)});
   const restore = s => { T.set(s.T); S.set(s.S); A.set(s.A); crit = JSON.parse(s.crit); };
-  return {init, step, paint, shake, landscape, save, load, snap, restore, birth, eatFlavour, learn, set, boom, found, seen, species, ev, flies, get W(){return W}, get H(){return H}, get T(){return T}, get S(){return S}, get tick(){return tick}, get crit(){return crit}};
+  return {init, step, paint, shake, landscape, save, load, expand, snap, restore, birth, eatFlavour, learn, set, boom, found, seen, species, ev, flies, get W(){return W}, get H(){return H}, get T(){return T}, get S(){return S}, get tick(){return tick}, get crit(){return crit}};
 })();

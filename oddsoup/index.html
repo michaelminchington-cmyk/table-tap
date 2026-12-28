@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Oddsoup</title>
-<meta name="claude:search" content="Oddsoup is a falling-sand sandbox game for phones. Players pour pixel substances such as water, soil, lava and stardust into a small world, discover what they turn into, and feed creatures that evolve according to their diet. Bright yellow toy-like housing around a pixel landscape with day and night. Also known as a powder game, pixel alchemy game or evolution sandbox.">
+<meta name="claude:search" content="Oddsoup is a falling-sand sandbox game for phones. Players pour pixel substances such as water, soil, lava and stardust into a small world, discover what they turn into, and feed creatures that evolve according to their diet. Bright yellow toy-like housing around a pixel landscape with day and night. Pinch to zoom in and out of the world. Also known as a powder game, pixel alchemy game or evolution sandbox.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <meta name="theme-color" content="#f7c52e">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -23,6 +23,7 @@
 </header>
 <main id="stage">
   <canvas id="world" aria-label="The world. Touch to pour the chosen substance."></canvas>
+  <div id="zoom"><button id="z-in" aria-label="Zoom in">+</button><button id="z-out" aria-label="Zoom out">&minus;</button></div>
   <div id="toast" role="status" hidden></div>
   <div id="card" hidden></div>
 </main>
@@ -54,6 +55,7 @@
     <p id="allnote">Unlocking lets you pour anything. The journal still waits for you to find things yourself.</p>
     <h3>How it works</h3>
     <p>Pour things next to other things. Whatever you make joins your palette. When something is alive, feed it: <b>its diet decides what it becomes</b>. Use Look to see what a creature has been eating.</p>
+    <p>Pinch to zoom, and drag with two fingers to move around. With Look on, one finger moves the view too. On a computer, scroll to zoom and drag with the right button.</p>
     <p>Your world saves itself on this device.</p>
   </div>
 </dialog>

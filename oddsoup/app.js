@@ -18,7 +18,22 @@ function setup() {
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { band[y * W + x] = Math.max(0, Math.min(BANDS - 1, Math.floor(y / H * (BANDS - 1) + BAYER[(y & 3) * 4 + (x & 3)] / 16))); star[y * W + x] = y < H * .7 && Math.random() < .006 ? 1 + Math.random() * 200 : 0; }
   LW = Math.ceil(W / 4); LH = Math.ceil(H / 4); [lr, lg, lb, tmp] = [0, 0, 0, 0].map(() => new Float32Array(LW * LH)); fit();
 }
-function fit() { const r = $('stage').getBoundingClientRect(), k = Math.min(r.width / World.W, r.height / World.H); cv.style.width = World.W * k + 'px'; cv.style.height = World.H * k + 'px'; }
+// The camera: x, y is the world cell in the middle of the stage, z is screen pixels per cell.
+const cam = {x:0, y:0, z:0}, view = {w:1, h:1, l:0, t:0};
+const homeZoom = () => Math.sqrt(view.w * view.h / 22000), minZoom = () => Math.min(view.w / World.W, view.h / World.H);
+function fit() { const r = $('stage').getBoundingClientRect(); view.w = r.width || 1; view.h = r.height || 1; place(); }
+function place() {
+  const {W, H} = World; cam.z = Math.max(minZoom(), Math.min(homeZoom() * 5, cam.z || homeZoom()));
+  const hw = view.w / cam.z / 2, hh = view.h / cam.z / 2;
+  cam.x = hw * 2 >= W ? W / 2 : Math.max(hw, Math.min(W - hw, cam.x)); cam.y = hh * 2 >= H ? H / 2 : Math.max(hh, Math.min(H - hh, cam.y));
+  view.l = view.w / 2 - cam.x * cam.z; view.t = view.h / 2 - cam.y * cam.z;
+  Object.assign(cv.style, {left:view.l + 'px', top:view.t + 'px', width:W * cam.z + 'px', height:H * cam.z + 'px'});
+  $('z-in').disabled = cam.z >= homeZoom() * 4.99; $('z-out').disabled = cam.z <= minZoom() * 1.001;
+}
+// Zoom to z while the world cell (wx, wy) stays under the stage point (sx, sy).
+function zoomTo(z, sx, sy, wx, wy) { cam.z = Math.max(minZoom(), Math.min(homeZoom() * 5, z)); cam.x = wx - (sx - view.w / 2) / cam.z; cam.y = wy - (sy - view.h / 2) / cam.z; place(); }
+const zoomBy = (k, sx = view.w / 2, sy = view.h / 2) => zoomTo(cam.z * k, sx, sy, (sx - view.l) / cam.z, (sy - view.t) / cam.z);
+function home() { cam.z = homeZoom(); cam.x = World.W * .5; cam.y = World.H * .72; place(); }
 function blur(b) { for (let p = 0; p < 2; p++) { for (let y = 0; y < LH; y++) for (let x = 0; x < LW; x++) { const i = y * LW + x; tmp[i] = (b[i] * 2 + b[x ? i - 1 : i] + b[x < LW - 1 ? i + 1 : i]) / 4; } for (let y = 0; y < LH; y++) for (let x = 0; x < LW; x++) { const i = y * LW + x; b[i] = (tmp[i] * 2 + tmp[y ? i - LW : i] + tmp[y < LH - 1 ? i + LW : i]) / 4; } } }
 const sprites = {};
 function sprite(k, frame, flip) { const id = k + frame + flip; if (sprites[id]) return sprites[id]; const g = spritePixels(k, frame), c = document.createElement('canvas'); c.height = g.length; c.width = g[0].length; const x = c.getContext('2d'); g.forEach((r, y) => r.forEach((col, i) => { if (col) { x.fillStyle = col; x.fillRect(flip ? r.length - 1 - i : i, y, 1, 1); } })); return sprites[id] = c; }
@@ -31,7 +46,9 @@ function draw() {
   for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) { const g = GLOW[T[i]]; if (g) { const l = (y >> 2) * LW + (x >> 2); lr[l] += g[0]; lg[l] += g[1]; lb[l] += g[2]; } }
   blur(lr); blur(lg); blur(lb);
   const lk = .035 + dark * .045, sh = cal ? 0 : tick >> 3;
-  for (let y = 0, i = 0, p = 0; y < H; y++) for (let x = 0; x < W; x++, i++, p += 4) {
+  // only the part on screen needs painting
+  const vx0 = Math.max(0, Math.floor(-view.l / cam.z)), vy0 = Math.max(0, Math.floor(-view.t / cam.z)), vx1 = Math.min(W, Math.ceil((view.w - view.l) / cam.z)), vy1 = Math.min(H, Math.ceil((view.h - view.t) / cam.z));
+  for (let y = vy0; y < vy1; y++) for (let x = vx0, i = y * W + x, p = i * 4; x < vx1; x++, i++, p += 4) {
     const t = T[i], b = band[i] * 3; let r, g, q;
     if (t === 0) { r = bandRGB[b]; g = bandRGB[b + 1]; q = bandRGB[b + 2]; if (star[i] && dark > .4) { const s = (cal || (star[i] + (tick >> 4)) % 23) ? 150 * dark : 30; r += s; g += s; q += s; } }
     else { const n = (t * 8 + ((S[i] + (SHIM[t] ? sh * (1 + (S[i] >> 5)) : 0)) & 7)) * 3, al = ALPHA[t], m = GLOW[t] && GLOW[t][0] + GLOW[t][1] > 100 ? 1 : amb;
@@ -44,7 +61,7 @@ function draw() {
     const e = Math.min(1, 95 / (Math.max(gr, gg, gb) * lk + 1e-6)) * lk;
     d[p] = r + gr * e; d[p + 1] = g + gg * e; d[p + 2] = q + gb * e; d[p + 3] = 255;
   }
-  octx.putImageData(img, 0, 0); cx.drawImage(off, 0, 0);
+  octx.putImageData(img, 0, 0, vx0, vy0, vx1 - vx0, vy1 - vy0); cx.drawImage(off, 0, 0);
   for (const c of World.crit) { const key = speciesKey(c), s = sprite(key, speed && (c.age >> 3) & 1, c.dir < 0), x = c.x - (s.width >> 1), y = c.y - s.height + 1 - (World.flies(c) && (c.age >> 4) & 1);
     cx.globalAlpha = c.sp === 'boo' ? .7 : 1; if (c.hurt && c.hurt & 2) cx.globalAlpha = .4; cx.drawImage(s, x, y); cx.globalAlpha = 1;
     if (c === watched) { cx.fillStyle = '#e5316b'; cx.fillRect(c.x - 1, y - 4, 3, 1); cx.fillRect(c.x, y - 3, 1, 1); } }
@@ -96,13 +113,13 @@ function palette() {
   $('palette').scrollLeft = at; mark();
 }
 function mark() { for (const b of $('palette').querySelectorAll('button')) b.setAttribute('aria-pressed', tool === 'pour' && +b.dataset.t === sel); }
-function tools() { $('t-look').setAttribute('aria-pressed', tool === 'look'); $('t-erase').setAttribute('aria-pressed', tool === 'erase'); $('dot').style.setProperty('--d', [0, 4, 0, 8, 0, 0, 13, 0, 0, 0, 18][size] + 'px'); $('speedname').textContent = ['Paused', 'Playing', '', 'Fast'][speed];
+function tools() { $('t-look').setAttribute('aria-pressed', tool === 'look'); $('t-erase').setAttribute('aria-pressed', tool === 'erase'); $('dot').style.setProperty('--d', ({1:4, 3:7, 6:10, 10:14, 16:18})[size] + 'px'); $('speedname').textContent = ['Paused', 'Playing', '', 'Fast'][speed];
   $('speedicon').setAttribute('d', speed === 0 ? 'M2 1h3v10H2zM7 1h3v10H7z' : speed === 1 ? 'M3 1h2v1h2v1h2v1h1v4H9v1H7v1H5v1H3z' : 'M0 1h2v2h2v2h2V1h2v2h2v2h2v2h-2v2H8v2H6V7H4v2H2v2H0z'); if (tool !== 'look') closeCard(); }
 const undo = []; const keep = () => { undo.push(World.snap()); if (undo.length > 10) undo.shift(); };
 for (const k of ['look', 'erase']) $('t-' + k).onclick = () => { tool = tool === k ? 'pour' : k; tools(); mark(); };
-$('t-size').onclick = () => { size = {1:3, 3:6, 6:10, 10:1}[size]; tools(); };
+$('t-size').onclick = () => { size = {1:3, 3:6, 6:10, 10:16, 16:1}[size]; tools(); };
 $('t-shake').onclick = () => { keep(); World.shake(); note(-12, .2, 'sawtooth', .04); };
-$('t-undo').onclick = () => { const s = undo.pop(); if (!s) return say({text:'Nothing to undo.'}); if (s.w) { World.load(s.w); setup(); } else World.restore(s); closeCard(); };
+$('t-undo').onclick = () => { const s = undo.pop(); if (!s) return say({text:'Nothing to undo.'}); if (s.w) { World.load(s.w); setup(); home(); } else World.restore(s); closeCard(); };
 $('t-speed').onclick = () => { speed = {1:3, 3:0, 0:1}[speed]; tools(); };
 
 // ---------- looking ----------
@@ -110,7 +127,7 @@ let watched = null;
 function closeCard() { watched = null; $('card').hidden = true; }
 function look(x, y) {
   let best = 9, who = null; for (const c of World.crit) { const d = Math.hypot(c.x - x, c.y - 3 - y); if (d < best) { best = d; who = c; } }
-  watched = who; if (who) return cardFor(who); const t = World.T[y * World.W + x]; if (!t) return closeCard(); show(swatch(t, 8, 8), EL[t].name, EL[t].desc + (EL[t].opt.food ? ` Counts as ${EL[t].opt.food} food.` : ''));
+  watched = who; if (who) return cardFor(who); const t = x >= 0 && y >= 0 && x < World.W && y < World.H && World.T[y * World.W + x]; if (!t) return closeCard(); show(swatch(t, 8, 8), EL[t].name, EL[t].desc + (EL[t].opt.food ? ` Counts as ${EL[t].opt.food} food.` : ''));
 }
 function show(pic, name, text, extra) { $('card').replaceChildren(el('div', {className:'top'}, pic, el('div', {}, el('b', {textContent:name}), el('p', {textContent:text})), el('button', {className:'x', textContent:'Close', onclick:closeCard})), ...(extra ? [extra] : [])); $('card').hidden = false; }
 const bars = eat => { const list = Object.entries(eat).sort((a, b) => b[1] - a[1]).slice(0, 4), max = Math.max(1, ...list.map(e => e[1])); return el('div', {className:'diet'}, ...list.map(([k, v]) => { const i = el('i'); i.style.cssText = `width:${v / max * 100}%;background:${FL[k].c[0]};box-shadow:inset 0 0 0 2px ${FL[k].c[1]}`; return el('div', {}, k, i); })); };
@@ -120,13 +137,34 @@ function cardFor(c) { const k = speciesKey(c), s = speciesInfo(k), mood = c.en <
 setInterval(() => { if (watched) World.crit.includes(watched) ? cardFor(watched) : closeCard(); }, 700);
 
 // ---------- touch ----------
-const pts = new Map(); const cell = e => { const r = cv.getBoundingClientRect(); return [Math.max(0, Math.min(World.W - 1, (e.clientX - r.left) / r.width * World.W | 0)), Math.max(0, Math.min(World.H - 1, (e.clientY - r.top) / r.height * World.H | 0))]; };
-cv.onpointerdown = e => { e.preventDefault(); const p = cell(e); try { cv.setPointerCapture(e.pointerId); } catch {} if (tool === 'look') return look(...p); if (!pts.size) keep(); pts.set(e.pointerId, {p, q:p}); dab(true); };
-cv.onpointermove = e => { const s = pts.get(e.pointerId); if (s) { const q = cell(e); stroke(s.q, q); s.q = q; } };
-const lift = e => pts.delete(e.pointerId); cv.onpointerup = lift; cv.onpointercancel = lift; cv.oncontextmenu = e => e.preventDefault();
+// One finger pours. Two fingers pinch and move the view, and take back whatever the first one just spilled.
+const pts = new Map(), stage = $('stage'); let pinch = null, busyHands = false, began = 0;
+const spot = e => { const r = stage.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+const cell = p => [Math.floor((p[0] - view.l) / cam.z), Math.floor((p[1] - view.t) / cam.z)];
+const grip = () => { const [a, b] = [...pts.values()].map(s => s.at); return {x:(a[0] + b[0]) / 2, y:(a[1] + b[1]) / 2, d:Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1]))}; };
+function startPinch() { const g = grip(); pinch = {d:g.d, z:cam.z, wx:(g.x - view.l) / cam.z, wy:(g.y - view.t) / cam.z}; }
+stage.onpointerdown = e => {
+  if (e.target.closest('#card, #zoom') || pts.size >= 2) return; e.preventDefault(); const at = spot(e); try { stage.setPointerCapture(e.pointerId); } catch {}
+  const pan = tool === 'look' || e.button > 0; pts.set(e.pointerId, {at, from:at, q:cell(at), pan, moved:false});
+  if (pts.size === 2) { const first = [...pts.values()][0]; if (!busyHands && !first.pan && performance.now() - began < 350) { const s = undo.pop(); if (s) World.restore(s); } busyHands = true; startPinch(); return; }
+  busyHands = pan; if (!pan) { keep(); began = performance.now(); dab(); }
+};
+stage.onpointermove = e => {
+  const s = pts.get(e.pointerId); if (!s) return; const was = s.at; s.at = spot(e);
+  if (pinch) { const g = grip(); zoomTo(pinch.z * g.d / pinch.d, g.x, g.y, pinch.wx, pinch.wy); return; }
+  if (s.pan) { if (!s.moved && Math.hypot(s.at[0] - s.from[0], s.at[1] - s.from[1]) < 8) { s.at = was; return; } s.moved = true; cam.x -= (s.at[0] - was[0]) / cam.z; cam.y -= (s.at[1] - was[1]) / cam.z; place(); return; }
+  if (!busyHands) { const q = cell(s.at); stroke(s.q, q); s.q = q; }
+};
+function lift(e) { const s = pts.get(e.pointerId); if (!s) return; pts.delete(e.pointerId);
+  if (pinch) { pinch = null; for (const o of pts.values()) { o.pan = tool === 'look'; o.moved = true; } } // the finger left behind must not start pouring
+  else if (tool === 'look' && s.pan && !s.moved && e.type === 'pointerup' && e.button === 0) look(...cell(s.at));
+  if (!pts.size) busyHands = false; }
+stage.onpointerup = stage.onpointercancel = lift; stage.oncontextmenu = e => e.preventDefault();
+stage.addEventListener('wheel', e => { e.preventDefault(); zoomBy(Math.exp(-Math.max(-60, Math.min(60, e.deltaY * (e.deltaMode ? 20 : 1))) * (e.ctrlKey ? .01 : .004)), ...spot(e)); }, {passive:false});
+$('z-in').onclick = () => zoomBy(1.5); $('z-out').onclick = () => zoomBy(1 / 1.5);
 const put = (x, y) => World.paint(x, y, size - (size > 1 ? 1 : 0), tool === 'erase' ? 0 : sel);
 function stroke(a, b) { const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / Math.max(1, size * .7))); for (let i = 1; i <= n; i++) put(Math.round(a[0] + (b[0] - a[0]) * i / n), Math.round(a[1] + (b[1] - a[1]) * i / n)); }
-function dab() { for (const s of pts.values()) put(...s.q); }
+function dab() { if (busyHands) return; for (const s of pts.values()) put(...s.q); }
 
 // ---------- journal ----------
 let tab = 'sub', pick = null;
@@ -162,13 +200,15 @@ const settings = () => { $('m-sound').textContent = sound ? 'Sound on' : 'Sound 
 $('m-sound').onclick = () => { sound = !sound; settings(); note(12); }; $('m-all').onclick = () => { unlocked = !unlocked; settings(); palette(); };
 
 // ---------- world, saving, main loop ----------
-function fresh(kind) { const r = $('stage').getBoundingClientRect(), ar = Math.max(.5, Math.min(1.7, r.width / r.height || .66)), h = Math.round(Math.sqrt(22000 / ar)); World.init(Math.round(h * ar), h); World.landscape(kind); setup(); }
-const state = () => ({world:World.save(), found:EL.filter(e => e.id && World.found[e.id]).map(e => e.key), seen:RECIPES.filter(r => World.seen.has(r.i)).map(r => EL[r.a].key + '+' + EL[r.b].key), species:[...World.species], unlocked, sound, size, sel:EL[sel].key, clock});
+// The world is 2.2 screens wide and 1.5 tall at the starting zoom.
+function dims() { const r = $('stage').getBoundingClientRect(), ar = Math.max(.5, Math.min(1.7, r.width / r.height || .66)), h = Math.sqrt(22000 / ar); return [Math.round(h * ar * 2.2), Math.round(h * 1.5)]; }
+function fresh(kind) { World.init(...dims()); World.landscape(kind); setup(); home(); }
+const state = () => ({world:World.save(), found:EL.filter(e => e.id && World.found[e.id]).map(e => e.key), seen:RECIPES.filter(r => World.seen.has(r.i)).map(r => EL[r.a].key + '+' + EL[r.b].key), species:[...World.species], unlocked, sound, size, sel:EL[sel].key, clock, cam:{...cam}});
 function save() { if (ready) try { localStorage.setItem(KEY, JSON.stringify(state())); } catch {} }
 function start(d) {
   if (!d || !d.world) try { d = JSON.parse(localStorage.getItem(KEY)); } catch { d = null; }
   STARTERS.forEach(t => World.found[t] = 1); let ok = false;
-  if (d && d.world) try { World.load(d.world); d.found.forEach(k => { if (ID[k]) World.found[ID[k]] = 1; }); const names = new Set(d.seen); RECIPES.forEach(r => { if (names.has(EL[r.a].key + '+' + EL[r.b].key)) World.seen.add(r.i); }); d.species.forEach(k => ALLSPECIES.includes(k) && World.species.add(k)); unlocked = !!d.unlocked; sound = d.sound !== false; size = [1, 3, 6, 10].includes(d.size) ? d.size : 3; sel = ID[d.sel] || ID.water; clock = d.clock || 0; setup(); ok = true; } catch (e) { console.warn('Could not load the saved world', e); }
+  if (d && d.world) try { World.load(d.world); const grown = World.W * World.H < 45000; if (grown) World.expand(...dims()); d.found.forEach(k => { if (ID[k]) World.found[ID[k]] = 1; }); const names = new Set(d.seen); RECIPES.forEach(r => { if (names.has(EL[r.a].key + '+' + EL[r.b].key)) World.seen.add(r.i); }); d.species.forEach(k => ALLSPECIES.includes(k) && World.species.add(k)); unlocked = !!d.unlocked; sound = d.sound !== false; size = [1, 3, 6, 10, 16].includes(d.size) ? d.size : 3; sel = ID[d.sel] || ID.water; clock = d.clock || 0; setup(); home(); if (!grown && d.cam && [d.cam.x, d.cam.y, d.cam.z].every(Number.isFinite)) { Object.assign(cam, d.cam); place(); } ok = true; } catch (e) { console.warn('Could not load the saved world', e); }
   if (!ok) fresh('valley');
   ready = true; palette(); tools(); settings(); total(); new ResizeObserver(fit).observe($('stage'));
   if (!ok) say({title:'Start with mud', text:'Pour water on the soil. Then put a spark in the mud, and see who wakes up.', long:7000});
