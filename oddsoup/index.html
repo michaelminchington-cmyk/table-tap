@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Oddsoup</title>
+<meta name="claude:search" content="Oddsoup is a falling-sand sandbox game for phones. Players pour pixel substances such as water, soil, lava and stardust into a small world, discover what they turn into, and feed creatures that evolve according to their diet. Bright yellow toy-like housing around a pixel landscape with day and night. Also known as a powder game, pixel alchemy game or evolution sandbox.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="theme-color" content="#f7c52e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Oddsoup">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Jersey+10&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Oddsoup</h1>
+  <button id="b-journal" class="big">Journal <b id="count">0</b></button>
+  <button id="b-hint">Hint</button>
+  <button id="b-menu" aria-label="Menu"><svg viewBox="0 0 12 12"><path d="M1 2h10v2H1zM1 5h10v2H1zM1 8h10v2H1z"/></svg></button>
+</header>
+<main id="stage">
+  <canvas id="world" aria-label="The world. Touch to pour the chosen substance."></canvas>
+  <div id="toast" role="status" hidden></div>
+  <div id="card" hidden></div>
+</main>
+<section id="panel">
+  <div id="tools">
+    <button id="t-look" aria-pressed="false"><svg viewBox="0 0 12 12"><path d="M3 1h4v1h1v1h1v4H8v1h1v1h1v1h1v1h-1v-1H9v-1H8V8H7v1H3V8H2V7H1V3h1V2h1zM3 3v4h4V3z" fill-rule="evenodd"/></svg>Look</button>
+    <button id="t-erase" aria-pressed="false"><svg viewBox="0 0 12 12"><path d="M7 1h2v1h1v1h1v2h-1v1H9v1H8v1H7v1H6v1H3V9H2V8H1V6h1V5h1V4h1V3h1V2h2zM4 6v1h1v1h1V7H5V6z" fill-rule="evenodd"/></svg>Erase</button>
+    <button id="t-size"><i id="dot"></i>Size</button>
+    <button id="t-shake"><svg viewBox="0 0 12 12"><path d="M1 3h1v6H1zM10 3h1v6h-1zM4 1h4v10H4z"/></svg>Shake</button>
+    <button id="t-undo"><svg viewBox="0 0 12 12"><path d="M4 1v2h5v1h1v1h1v4h-1v1H9v1H4V9h4V8h1V6H8V5H4v2H3V6H2V5H1V3h1V2h1V1z"/></svg>Undo</button>
+    <button id="t-speed"><svg viewBox="0 0 12 12"><path id="speedicon" d="M3 1h2v1h2v1h2v1h1v4H9v1H7v1H5v1H3z"/></svg><span id="speedname">Play</span></button>
+  </div>
+  <nav id="groups"></nav>
+  <div id="palette"></div>
+</section>
+
+<dialog id="journal">
+  <div class="bar"><button id="j-sub" aria-pressed="true">Substances</button><button id="j-cre" aria-pressed="false">Creatures</button><button class="x" data-close>Close</button></div>
+  <div id="jbody"></div>
+</dialog>
+<dialog id="menu">
+  <div class="bar"><h2>Menu</h2><button class="x" data-close>Close</button></div>
+  <div class="in">
+    <h3>Start a new world</h3>
+    <p>Your journal and unlocked substances come with you. Undo brings the old world back.</p>
+    <div class="row" id="lands"><button data-land="valley">Valley</button><button data-land="volcano">Volcano</button><button data-land="ocean">Ocean</button><button data-land="moon">Moon</button><button data-land="empty">Empty</button></div>
+    <h3>Settings</h3>
+    <div class="row"><button id="m-sound" aria-pressed="true">Sound on</button><button id="m-all" aria-pressed="false">Unlock every substance</button></div>
+    <p id="allnote">Unlocking lets you pour anything. The journal still waits for you to find things yourself.</p>
+    <h3>How it works</h3>
+    <p>Pour things next to other things. Whatever you make joins your palette. When something is alive, feed it: <b>its diet decides what it becomes</b>. Use Look to see what a creature has been eating.</p>
+    <p>Your world saves itself on this device.</p>
+  </div>
+</dialog>
+<script src="elements.js"></script>
+<script src="creatures.js"></script>
+<script src="sim.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
