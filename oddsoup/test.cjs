@@ -1,6 +1,6 @@
-// node oddsoup/test.cjs [rules|r0|r1|r2|r3|world|grow0..grow4|final0..final4|small]  (no argument runs everything; the parts are independent, so run them side by side)
+// node oddsoup/test.cjs [rules|r0|r1|r2|r3|world|grow0..grow4|final0..final4|small|solid]  (no argument runs everything; the parts are independent, so run them side by side)
 const fs = require('fs'), vm = require('vm'), assert = require('assert');
-const src = ['elements', 'creatures', 'sim', 'life'].map(f => fs.readFileSync(__dirname + '/' + f + '.js', 'utf8')).join('\n');
+const src = ['elements', 'creatures', 'bodies', 'sim', 'life'].map(f => fs.readFileSync(__dirname + '/' + f + '.js', 'utf8')).join('\n');
 vm.runInThisContext(src + '\nObject.assign(globalThis,{World,Life,EL,ID,RECIPES,STARTERS,NATURAL,SPECIAL,SMALL,PARTS,FL,PLAN,STAGES,SLOTS,beastPixels,smallPixels,speciesName,fullTitle,affinity,FLAVOURS,N});');
 const part = process.argv[2], want = p => !part || part === p; let bad = 0; const fail = m => { bad++; console.log('FAIL', m); };
 const reset = (w, h, land) => { World.init(w, h); World.found.fill(0); World.seen.clear(); STARTERS.forEach(t => World.found[t] = 1); Life.load(null); if (land) World.landscape(land); };
@@ -16,7 +16,7 @@ if (want('rules')) {
   if (shots.size !== n) fail('some creatures look identical'); console.log(n, 'sampled final forms, all different'); for (const k of Object.keys(SMALL)) for (const f of [0, 1]) assert(smallPixels(k, f, 1).length);
 }
 for (const r of RECIPES) { if (!want('r' + r.i % 4)) continue; let ok = false;
-  for (let tries = 0; tries < 12 && !ok; tries++) { reset(20, 20); Life.g.t = -1e9; World.seen.clear(); for (let y = 5; y < 15; y++) for (let x = 5; x < 15; x++) { const edge = x === 5 || y === 5 || x === 14 || y === 14; World.set(y * 20 + x, edge ? ID.diamond : (x + y) & 1 ? r.a : r.b); } for (let t = 0; t < 4000 && !ok; t++) { World.step(); ok = World.seen.has(r.i); } }
+  for (let tries = 0; tries < 12 && !ok; tries++) { reset(20, 20); Life.g.t = -1e9; World.seen.clear(); for (let y = 10; y < 20; y++) for (let x = 5; x < 15; x++) { const edge = x === 5 || y === 10 || x === 14 || y === 19; World.set(y * 20 + x, edge ? ID.diamond : (x + y) & 1 ? r.a : r.b); } for (let t = 0; t < 4000 && !ok; t++) { World.step(); ok = World.seen.has(r.i); } }
   if (!ok) fail('never fires: ' + EL[r.a].key + '+' + EL[r.b].key); }
 if (want('world')) {
   for (const land of ['valley', 'volcano', 'ocean', 'moon', 'empty']) { reset(287, 253, land); run(1200); if (Life.beast) fail('hatched with nobody playing: ' + land); }
@@ -36,4 +36,25 @@ for (const power of FLAVOURS) { if (!want('final' + (FLAVOURS.indexOf(power) >> 
   console.log(power, 'did', jobs.join(' '), '| cells changed', diff, '| found', World.found.reduce((a, c) => a + c, 0) - known); if (!jobs.length || diff < 200) fail('final form is idle: ' + power); Life.g.rest = true; const n = jobs.length; run(1500); if (jobs.length !== n || b.job) fail('will not rest'); }
 if (want('small')) { reset(287, 253, 'valley'); const p = (k, x, y, r = 5) => World.paint(x, y, r, ID[k], true); p('algae', 190, 184, 4); for (const x of [20, 60, 90]) { p('seed', x, 120, 1); p('grass', x, 150, 2); } p('coral', 200, 200, 3); run(9000); let peak = 0; for (let i = 0; i < 9000; i++) { World.step(); peak = Math.max(peak, Life.g.small.length); }
   console.log('valley small life', Life.g.met.join(' '), 'peak', peak); if (Life.g.met.length < 5) fail('too little small life'); if (peak > 47) fail('too much small life'); reset(287, 253, 'ocean'); p('plankton', 100, 160, 6); p('coral', 150, 205, 4); run(9000); console.log('ocean small life', Life.g.met.join(' ')); if (!Life.g.met.includes('gull')) fail('no gulls'); }
+if (want('solid')) {
+  const box = (k, x0, y0, w, h) => { World.hold(); for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) World.paint(x, y, 0, ID[k]); }, one = () => [...World.solids.all.values()], floor = () => { for (let x = 0; x < 120; x++) for (let y = 90; y < 100; y++) World.set(y * 120 + x, ID.rock); };
+  const start = () => { reset(120, 100); Life.g.t = -1e9; floor(); }, n = k => World.T.reduce((a, t) => a + (t === ID[k]), 0);
+  for (const e of EL.filter(e => e.kind === 'S')) { start(); box(e.key, 50, 30, 12, 8); run(60); if (World.T[30 * 120 + 50] !== e.id && !['void', 'sun', 'cactus', 'sprout', 'flower'].includes(e.key)) fail(e.key + ' fell before the finger lifted'); World.release(); run(10); if (e.key === 'sprout') continue; run(240); let top = 100; World.T.forEach((t, i) => { if (t === e.id) top = Math.min(top, i / 120 | 0); }); if (top < 70) fail(e.key + ' did not fall: top at ' + top); }
+  // an L keeps its shape
+  start(); World.hold(); for (let y = 20; y < 40; y++) for (let x = 50; x < 54; x++) World.paint(x, y, 0, ID.obsidian); for (let x = 54; x < 66; x++) for (let y = 36; y < 40; y++) World.paint(x, y, 0, ID.obsidian); World.release(); const area = 128; run(400); let b = one()[0]; console.log('L: area', n('obsidian'), 'of', area, 'angle', b.ang.toFixed(2), 'resting', !b.awake); if (Math.abs(n('obsidian') - area) > 14 || b.awake || b.t.reduce((a, t) => a + !!t, 0) !== area) fail('the L lost its shape');
+  // a tall thin post on a slope falls over; a box on the flat does not
+  start(); box('wood', 40, 30, 3, 34); World.release(); one()[0].om = .004; run(700); b = one()[0]; console.log('post angle', b.ang.toFixed(2), 'resting', !b.awake); if (Math.abs(Math.abs(b.ang) - Math.PI / 2) > .3) fail('the post balanced on its end'); if (b.awake) fail('the post never settled');
+  start(); box('rock', 40, 60, 14, 10); World.release(); run(300); b = one()[0]; if (Math.abs(b.ang) > .01 || b.awake || Math.max(...b.gi.map(i => i / 120 | 0)) !== 89) fail('a flat box did not sit flat ' + b.ang);
+  // stacking, then pulling out the bottom one
+  box('brick', 42, 40, 10, 8); World.release(); run(250); if (one().length !== 2 || one().some(b => b.awake)) fail('the stack did not settle'); const high = Math.min(...one().map(b => b.y)); World.paint(47, 85, 9, 0); World.paint(40, 85, 6, 0); run(250); const top = one().filter(b => b.t.includes(ID.brick)); if (!top.length || Math.max(...top.map(b => b.y)) < high + 3) fail('the upper block stayed in the air');
+  // wood floats, metal sinks, and the water is still there afterwards
+  for (const [k, floats] of [['wood', true], ['ice', true], ['metal', false], ['obsidian', false]]) { reset(120, 100); Life.g.t = -1e9; for (let x = 0; x < 120; x++) for (let y = 50; y < 100; y++) World.set(y * 120 + x, y > 95 ? ID.sand : ID.water); const w = n('water'); box(k, 50, 25, 16, 6); World.release(); run(700); const y = one().reduce((a, b) => a + b.y, 0) / one().length; console.log(k, 'rests at', y.toFixed(0), 'water kept', n('water') + '/' + w); if (k !== 'ice' && n('water') < w * .97) fail('water vanished'); if (floats ? y > 60 : y < 85) fail(k + (floats ? ' sank' : ' floated')); }
+  // cut in two, glued to the ground, felled tree, saved and undone
+  start(); box('rock', 30, 60, 40, 5); World.release(); run(200); for (let y = 80; y < 90; y++) for (const x of [49, 50]) World.set(y * 120 + x, 0); run(30); if (one().length !== 2) fail('cutting did not make two pieces: ' + one().length);
+  const s = JSON.parse(JSON.stringify(World.save())); World.load(s); if (one().length !== 2) fail('pieces lost on saving'); run(150); const snap = World.snap(); World.shake(); run(40); World.restore(snap); if (one().length !== 2) fail('undo lost pieces');
+  start(); box('rock', 30, 70, 5, 20); World.release(); run(100); if (one().length) fail('a pillar drawn from the rock should be part of it'); for (let x = 25; x < 40; x++) for (let y = 78; y < 81; y++) World.set(y * 120 + x, 0); run(100); if (one().length !== 1) fail('the cut pillar did not drop');
+  for (const land of ['valley', 'volcano', 'ocean', 'moon']) { reset(287, 253, land); run(400); if (one().filter(b => b.li.length > 40).length) fail('the scenery came loose in ' + land); }
+  // a crowd, timed
+  start(); reset(287, 253, 'valley'); Life.g.t = -1e9; for (let k = 0; k < 24; k++) { World.hold(); World.paint(20 + k * 10, 30 + (k % 4) * 22, 5, ID[['rock', 'wood', 'metal', 'glass'][k % 4]]); World.release(); } const t0 = Date.now(); run(300); console.log('24 falling bodies:', ((Date.now() - t0) / 300).toFixed(2), 'ms a step');  run(900); const still = one().filter(b => b.awake && !b.wet).length; console.log('still moving after 20s:', still); if (still > 3) fail('things keep jittering');
+}
 console.log(`${part || 'all'}: ${EL.length - 1} substances, ${RECIPES.length} reactions, ${bad} failures`); process.exit(bad ? 1 : 0);

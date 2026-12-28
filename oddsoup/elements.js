@@ -8,7 +8,7 @@ const RAW = [
 ['water','Water','basic','L',10,'#2f8fd6 #3a9be0 #2a84cb',{a:.82},'Wet, patient, gets everywhere.',''],
 ['sand','Sand','basic','P',20,'#ecc872 #e3bb60 #f4d688 #d9ae55',{},'Rock that gave up being one thing.',''],
 ['soil','Soil','basic','P',19,'#7a4a2c #6b3f25 #875433 #5f371f',{},'Full of promise and worms, though the worms are theoretical.',''],
-['rock','Rock','basic','S',99,'#8c8797 #7d7888 #98939f #726d7c',{},'Stays exactly where you put it.',''],
+['rock','Rock','basic','S',99,'#8c8797 #7d7888 #98939f #726d7c',{},'Stays exactly where gravity puts it.',''],
 ['lava','Lava','basic','L',30,'#ff5a1f #ff7a29 #ffa63d #f23d14',{hot:1,glow:[255,110,30],shim:1,visc:.75},'The planet, but runny.',''],
 ['ice','Ice','basic','S',99,'#c5efff #aee4fa #e2f8ff',{},'Water holding its breath.',''],
 ['salt','Salt','basic','P',18,'#fbf7f2 #ece6e2 #ffffff',{food:'stone'},'Improves soup. Ruins slugs.',''],

@@ -2,7 +2,7 @@
 const World = (() => {
   let W = 0, H = 0, T, S, A, M, tick = 0;
   const found = new Uint8Array(N), seen = new Set();
-  const ev = {found(){}, learned(){}, boom(){}, sing(){}, tick(){}, birth(){}, blast(){}, erase(){}, shaken(){}}; // life.js and app.js listen here
+  const ev = {found(){}, learned(){}, boom(){}, sing(){}, tick(){}, birth(){}, blast(){}, erase(){}, shaken(){}, thud(){}}; // life.js and app.js listen here
   const R = Math.random, ri = n => (R() * n) | 0;
   const KIND = EL.map(e => e.kind), DEN = EL.map(e => e.den), OPT = EL.map(e => e.opt);
   const DEC = EL.map(e => e.opt.decay ? [ID[e.opt.decay[0]], e.opt.decay[1]] : null);
@@ -10,9 +10,10 @@ const World = (() => {
   const fluid = t => t === 0 || KIND[t] === 'L' || KIND[t] === 'G' || KIND[t] === 'E';
   const I = ID;
 
-  function init(w, h) { W = w; H = h; const n = w * h; T = new Uint8Array(n); S = new Uint8Array(n); A = new Uint8Array(n); M = new Uint8Array(n); for (let i = 0; i < n; i++) S[i] = ri(256); }
+  const solids = makeBodies(ev);
+  function init(w, h) { W = w; H = h; const n = w * h; T = new Uint8Array(n); S = new Uint8Array(n); A = new Uint8Array(n); M = new Uint8Array(n); for (let i = 0; i < n; i++) S[i] = ri(256); solids.reset(T, S, A, M, w, h); }
   function learn(t) { if (t && !found[t]) { found[t] = 1; ev.learned(t); ev.found(t); } }
-  function set(i, t, aux = 0) { T[i] = t; A[i] = aux; S[i] = ri(256); M[i] = tick & 255; if (t && !found[t]) learn(t); }
+  function set(i, t, aux = 0) { if (solids.B[i]) solids.touched(i, t); T[i] = t; A[i] = aux; S[i] = ri(256); M[i] = tick & 255; if (t && !found[t]) learn(t); }
   function swap(i, j) { let v = T[i]; T[i] = T[j]; T[j] = v; v = S[i]; S[i] = S[j]; S[j] = v; v = A[i]; A[i] = A[j]; A[j] = v; M[j] = M[i] = tick & 255; }
   const nb = (i, x, y) => { const d = ri(4); return d === 0 ? (x > 0 ? i - 1 : -1) : d === 1 ? (x < W - 1 ? i + 1 : -1) : d === 2 ? (y > 0 ? i - W : -1) : (y < H - 1 ? i + W : -1); };
   const sinks = (t, j) => { const u = T[j]; return u === 0 || ((KIND[u] === 'L' || KIND[u] === 'G' || KIND[u] === 'F' || KIND[u] === 'E') && DEN[u] < DEN[t] && u !== t); };
@@ -26,7 +27,7 @@ const World = (() => {
       if (t === I.gunpowder) { if (d > 1) { set(i, I.fire); continue; } }
       set(i, R() < .35 ? I.fire : R() < .3 ? I.smoke : 0);
     }
-    ev.blast(cx, cy, r);
+    solids.blast(cx, cy, r); ev.blast(cx, cy, r);
   }
   function ignite(j) { const t = T[j]; if (t === I.gunpowder) { boom(j % W, (j / W) | 0, 5 + ri(3)); return; }
     const b = OPT[t].burn; if (b === 'coal') set(j, R() < .45 ? I.coal : I.fire); else if (b && R() < .3) set(j, ID[b]); else set(j, I.fire); }
@@ -91,10 +92,10 @@ const World = (() => {
         if (j >= 0 && T[j]) { const rx = REACT[t * N + T[j]]; if (rx && R() < rx.r.p) { react(i, j, rx); continue; } }
         const dc = DEC[t]; if (dc && R() < dc[1]) { set(i, dc[0]); continue; }
         if (SPEC[t] && SPEC[t](i, x, y)) continue; if (T[i] !== t || M[i] === mk) continue;
-        if (GROWS[t]) { grow(i, x, y, false); if (T[i] !== t) continue; }
+        if (GROWS[t] && !solids.B[i]) { grow(i, x, y, false); if (T[i] !== t) continue; }
         move(i, x, y, t);
       } }
-    ev.tick();
+    solids.step(tick); ev.tick();
   }
   function react(i, j, rx) {
     if (!seen.has(rx.r.i)) seen.add(rx.r.i);
@@ -126,10 +127,10 @@ const World = (() => {
     for (let y = Math.max(0, cy - r); y <= Math.min(H - 1, cy + r); y++) for (let x = Math.max(0, cx - r); x <= Math.min(W - 1, cx + r); x++) {
       if ((x - cx) ** 2 + (y - cy) ** 2 > r * r + .6 || (p < 1 && R() > p)) continue; const i = y * W + x, u = T[i];
       if (t === 0) { set(i, 0); continue; } if (u === t) continue;
-      if (u === 0 || KIND[u] === 'G' || KIND[u] === 'E' || (k === 'S' && KIND[u] === 'L')) set(i, t); }
+      if (u === 0 || KIND[u] === 'G' || KIND[u] === 'E' || (k === 'S' && KIND[u] === 'L')) { set(i, t); if (k === 'S') solids.drawn(i); } }
     if (t === 0) ev.erase(cx, cy, r);
   }
-  function shake() { for (let n = 0; n < W * H * .6; n++) { const i = ri(W * H), j = i - W * (1 + ri(6)) + ri(9) - 4; if (j < 0) continue; if ('PLF'.includes(KIND[T[i]] || '-') && (T[j] === 0 || 'PLF'.includes(KIND[T[j]] || '-'))) swap(i, j); } ev.shaken(); }
+  function shake() { for (let n = 0; n < W * H * .6; n++) { const i = ri(W * H), j = i - W * (1 + ri(6)) + ri(9) - 4; if (j < 0) continue; if ('PLF'.includes(KIND[T[i]] || '-') && (T[j] === 0 || 'PLF'.includes(KIND[T[j]] || '-'))) swap(i, j); } solids.shake(); ev.shaken(); }
   function landscape(kind) {
     const fill = (f) => { for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) { const k = f(x / W, y / H, x, y); if (k) { T[y * W + x] = ID[k]; } } };
     const wob = (u, s) => Math.sin(u * 7 + s) * .022 + Math.sin(u * 17 + s * 2) * .01 + Math.sin(u * 41 + s) * .004;
@@ -145,9 +146,11 @@ const World = (() => {
   }
 
   // ---------- saving ----------
-  function save() { let out = '', i = 0; const n = W * H; while (i < n) { const t = T[i]; let c = 1; while (i + c < n && T[i + c] === t && c < 9999) c++; out += t.toString(36).padStart(2, '0') + c.toString(36) + ' '; i += c; }
-    return {v:1, w:W, h:H, keys:EL.map(e => e.key).join(' '), cells:out}; }
-  function load(d) { const map = d.keys.split(' ').map(k => ID[k] ?? 0); init(d.w, d.h); let i = 0; for (const s of d.cells.split(' ')) { if (!s) continue; const t = map[parseInt(s.slice(0, 2), 36)], c = parseInt(s.slice(2), 36); T.fill(t, i, i + c); i += c; } for (i = 0; i < T.length; i++) if (T[i] === I.mushroom || T[i] === I.glowcap || GROWS[T[i]] && T[i] !== I.sprout) A[i] = 1; }
+  const pack = (a, pad) => { let out = '', i = 0; const n = a.length; while (i < n) { const t = a[i]; let c = 1; while (i + c < n && a[i + c] === t && c < 9999) c++; out += t.toString(36).padStart(pad, '0') + c.toString(36) + ' '; i += c; } return out; };
+  function save() {
+    return {v:1, w:W, h:H, keys:EL.map(e => e.key).join(' '), cells:pack(T, 2), bodies:solids.all.size ? pack(solids.B, 4) : ''}; }
+  function load(d) { const map = d.keys.split(' ').map(k => ID[k] ?? 0); init(d.w, d.h); let i = 0; for (const s of d.cells.split(' ')) { if (!s) continue; const t = map[parseInt(s.slice(0, 2), 36)], c = parseInt(s.slice(2), 36); T.fill(t, i, i + c); i += c; } for (i = 0; i < T.length; i++) if (T[i] === I.mushroom || T[i] === I.glowcap || GROWS[T[i]] && T[i] !== I.sprout) A[i] = 1;
+    if (d.bodies) { const b = new Uint16Array(W * H); i = 0; for (const s of d.bodies.split(' ')) if (s) { const c = parseInt(s.slice(4), 36); b.fill(parseInt(s.slice(0, 4), 36), i, i + c); i += c; } solids.regroup(b); } }
   // Grow a smaller world: the old one stays whole, with its land mirrored outwards and new sky above.
   function expand(w, h) {
     const o = {T, S, A, W, H}; w = Math.max(w, W); h = Math.max(h, H); if (w === W && h === H) return [0, 0];
@@ -155,7 +158,7 @@ const World = (() => {
     for (let x = 0; x < w; x++) { let m = (((x - ox) % p) + p) % p; if (m >= o.W) m = p - 1 - m; for (let y = 0; y < o.H; y++) { const a = y * o.W + m, b = (y + oy) * w + x; T[b] = o.T[a]; S[b] = o.S[a]; A[b] = o.A[a]; } }
     return [ox, oy];
   }
-  const snap = () => ({T:T.slice(), S:S.slice(), A:A.slice()});
-  const restore = s => { T.set(s.T); S.set(s.S); A.set(s.A); };
-  return {init, step, paint, shake, landscape, save, load, expand, snap, restore, learn, set, boom, found, seen, ev, get W(){return W}, get H(){return H}, get T(){return T}, get S(){return S}, get tick(){return tick}};
+  const snap = () => ({T:T.slice(), S:S.slice(), A:A.slice(), B:solids.B.slice()});
+  const restore = s => { T.set(s.T); S.set(s.S); A.set(s.A); solids.regroup(s.B); };
+  return {init, step, hold:solids.hold, release:solids.release, solids, paint, shake, landscape, save, load, expand, snap, restore, learn, set, boom, found, seen, ev, get W(){return W}, get H(){return H}, get T(){return T}, get S(){return S}, get tick(){return tick}};
 })();

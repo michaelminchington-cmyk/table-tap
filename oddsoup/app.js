@@ -21,18 +21,17 @@ function setup() {
 // The camera: x, y is the world cell in the middle of the stage, z is screen pixels per cell.
 // want is where the player last put it, so turning the phone and back returns to the same view.
 const cam = {x:0, y:0, z:0}, want = {x:0, y:0, z:0}, view = {w:1, h:1, l:0, t:0};
-const homeZoom = () => Math.sqrt(view.w * view.h / 22000), minZoom = () => Math.min(view.w / World.W, view.h / World.H);
+// The world always covers the stage, so there is never an edge to see past.
+const homeZoom = () => Math.sqrt(view.w * view.h / 22000), minZoom = () => Math.max(view.w / World.W, view.h / World.H);
 function fit() { const r = $('stage').getBoundingClientRect(); view.w = r.width || 1; view.h = r.height || 1; Object.assign(cam, want); place(false); }
-// When the whole world is narrower than the screen, a dimmed reflection of it fills the sides ("wings", in cells).
-let wing = 0, wings = 0;
-function frame() { Object.assign(cv.style, {left:view.l - wings * cam.z + 'px', top:view.t + 'px', width:(World.W + 2 * wings) * cam.z + 'px', height:World.H * cam.z + 'px'}); }
+function frame() { Object.assign(cv.style, {left:view.l + 'px', top:view.t + 'px', width:World.W * cam.z + 'px', height:World.H * cam.z + 'px'}); }
 function place(chosen = true) {
   const {W, H} = World; cam.z = Math.max(minZoom(), Math.min(homeZoom() * 5, cam.z || homeZoom()));
   const hw = view.w / cam.z / 2, hh = view.h / cam.z / 2;
   cam.x = hw * 2 >= W ? W / 2 : Math.max(hw, Math.min(W - hw, cam.x)); cam.y = hh * 2 >= H ? H / 2 : Math.max(hh, Math.min(H - hh, cam.y));
   if (chosen) Object.assign(want, cam);
   view.l = view.w / 2 - cam.x * cam.z; view.t = view.h / 2 - cam.y * cam.z;
-  wing = Math.min(W, Math.max(0, Math.ceil(view.l / cam.z))); frame();
+  frame();
   $('z-in').disabled = cam.z >= homeZoom() * 4.99; $('z-out').disabled = cam.z <= minZoom() * 1.001;
 }
 // Zoom to z while the world cell (wx, wy) stays under the stage point (sx, sy).
@@ -81,11 +80,9 @@ function draw() {
     const e = Math.min(1, 95 / (Math.max(gr, gg, gb) * lk + 1e-6)) * lk;
     d[p] = r + gr * e; d[p + 1] = g + gg * e; d[p + 2] = q + gb * e; d[p + 3] = 255;
   }
-  octx.putImageData(img, 0, 0, vx0, vy0, vx1 - vx0, vy1 - vy0); if (wing !== wings || cv.width !== W + 2 * wing) { wings = wing; cv.width = W + 2 * wings; frame(); }
-  cx.setTransform(1, 0, 0, 1, wings, 0); cx.drawImage(off, 0, 0);
+  octx.putImageData(img, 0, 0, vx0, vy0, vx1 - vx0, vy1 - vy0);
+  cx.drawImage(off, 0, 0);
   drawLife();
-  if (wings) { const g = wings; for (const [sx, axis] of [[0, g], [W - g, g + W]]) { cx.setTransform(-1, 0, 0, 1, 2 * axis, 0); cx.drawImage(cv, g + sx, 0, g, H, g + sx, 0, g, H); }
-    cx.setTransform(1, 0, 0, 1, 0, 0); cx.fillStyle = 'rgba(45,22,38,.45)'; cx.fillRect(0, 0, g, H); cx.fillRect(g + W, 0, g, H); }
 }
 // Small still pictures for buttons and the journal.
 function swatch(t, w = 13, h = 8, hidden) { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'), e = EL[t]; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { x.fillStyle = hidden ? ((i + j) & 1 ? '#cdbc98' : '#d8c8a4') : e.cols[(i * 7 + j * 13 + (i * j) % 5) % e.cols.length]; x.fillRect(i, j, 1, 1); } return c; }
@@ -118,6 +115,7 @@ Life.ev.wish = b => { if (ready) say({pic:me(b), text:`${b.name} is thinking abo
 Life.ev.treat = (b, k) => { if (ready) { say({pic:me(b), text:`${b.name} got the ${word(k)} it was wishing for, and is delighted.`}); chord([5, 7, 9], 'triangle', .05); } };
 Life.ev.job = (b, doing) => { if (ready && (b.jobs < 4 || b.jobs % 4 === 0)) say({pic:me(b), text:`${b.name} ${doing}.`}); };
 World.ev.boom = () => note(-24, .5, 'sawtooth', .1);
+let thudAt = 0; World.ev.thud = v => { const t = performance.now(); if (!ready || t - thudAt < 90) return; thudAt = t; note(-26, .16, 'triangle', .05 + .1 * v); };
 World.ev.sing = x => note(12 + SCALE[(x * 9.9) | 0], 1.6, 'sine', .06);
 
 // ---------- hints ----------
@@ -158,7 +156,7 @@ function tools() { $('t-look').setAttribute('aria-pressed', tool === 'look'); $(
 const undo = []; const keep = () => { undo.push(World.snap()); if (undo.length > 10) undo.shift(); };
 for (const k of ['look', 'erase']) $('t-' + k).onclick = () => { tool = tool === k ? 'pour' : k; tools(); mark(); };
 $('t-size').onclick = () => { size = {1:3, 3:6, 6:10, 10:16, 16:1}[size]; tools(); };
-$('t-shake').onclick = () => { keep(); World.shake(); note(-12, .2, 'sawtooth', .04); };
+$('m-shake').onclick = () => { $('menu').close(); keep(); World.shake(); note(-12, .2, 'sawtooth', .04); };
 $('t-undo').onclick = () => { const s = undo.pop(); if (!s) return say({text:'Nothing to undo.'}); World.restore(s); };
 $('t-speed').onclick = () => { speed = {1:3, 3:0, 0:1}[speed]; tools(); };
 
@@ -203,8 +201,8 @@ function startPinch() { const g = grip(); pinch = {d:g.d, z:cam.z, wx:(g.x - vie
 stage.onpointerdown = e => {
   if (e.target.closest('#card, #zoom, #who') || pts.size >= 2) return; e.preventDefault(); if (document.body.classList.contains('open') && getComputedStyle($('drawer')).position === 'fixed') return drawer(false); const at = spot(e); try { stage.setPointerCapture(e.pointerId); } catch {}
   const pan = tool === 'look' || e.button > 0; pts.set(e.pointerId, {at, from:at, q:cell(at), pan, moved:false});
-  if (pts.size === 2) { const first = [...pts.values()][0]; if (!busyHands && !first.pan && performance.now() - began < 350) { const s = undo.pop(); if (s) World.restore(s); } busyHands = true; follow = false; startPinch(); return; }
-  busyHands = pan; if (!pan) { keep(); began = performance.now(); dab(); }
+  if (pts.size === 2) { const first = [...pts.values()][0]; if (!busyHands && !first.pan && performance.now() - began < 350) { const s = undo.pop(); if (s) World.restore(s); } World.release(); busyHands = true; follow = false; startPinch(); return; }
+  busyHands = pan; if (!pan) { keep(); began = performance.now(); if (tool === 'pour' && EL[sel].kind === 'S') World.hold(); stage.classList.add('drawing'); dab(); }
 };
 stage.onpointermove = e => {
   const s = pts.get(e.pointerId); if (!s) return; const was = s.at; s.at = spot(e);
@@ -215,7 +213,7 @@ stage.onpointermove = e => {
 function lift(e) { const s = pts.get(e.pointerId); if (!s) return; pts.delete(e.pointerId);
   if (pinch) { pinch = null; for (const o of pts.values()) { o.pan = tool === 'look'; o.moved = true; } } // the finger left behind must not start pouring
   else if (tool === 'look' && s.pan && !s.moved && e.type === 'pointerup' && e.button === 0) look(...cell(s.at));
-  if (!pts.size) busyHands = false; }
+  if (!pts.size) { busyHands = false; stage.classList.remove('drawing'); World.release(); } } // solid drawings hang until the finger lifts, then fall
 stage.onpointerup = stage.onpointercancel = lift; stage.oncontextmenu = e => e.preventDefault();
 stage.addEventListener('wheel', e => { e.preventDefault(); zoomBy(Math.exp(-Math.max(-60, Math.min(60, e.deltaY * (e.deltaMode ? 20 : 1))) * (e.ctrlKey ? .01 : .004)), ...spot(e)); }, {passive:false});
 $('z-in').onclick = () => zoomBy(1.5); $('z-out').onclick = () => zoomBy(1 / 1.5);
@@ -303,8 +301,8 @@ $('m-full').onclick = async () => { try { if (document.fullscreenElement) await 
 document.addEventListener('fullscreenchange', () => $('m-full').setAttribute('aria-pressed', !!document.fullscreenElement));
 
 // ---------- world, saving, main loop ----------
-// The world is 2.2 screens wide and 1.5 tall at the starting zoom.
-function dims() { const r = $('stage').getBoundingClientRect(), ar = Math.max(.5, Math.min(1.7, r.width / r.height || .66)), h = Math.sqrt(22000 / ar); return [Math.round(h * ar * 2.2), Math.round(h * 1.5)]; }
+// About 2.2 screens wide and 1.5 tall at the starting zoom, and never so narrow that turning the phone leaves gaps.
+function dims() { const r = $('stage').getBoundingClientRect(), ar = Math.max(.95, Math.min(1.6, r.width / r.height || .66)), h = Math.sqrt(22000 / ar); return [Math.round(h * ar * 2.2), Math.round(h * 1.5)]; }
 function fresh(kind) { World.init(...dims()); World.landscape(kind); setup(); home(); }
 const state = () => ({id:game.id, title:game.title, land:game.land, world:World.save(), life:Life.save(), found:EL.filter(e => e.id && World.found[e.id]).map(e => e.key), seen:RECIPES.filter(r => World.seen.has(r.i)).map(r => EL[r.a].key + '+' + EL[r.b].key), unlocked, size, sel:EL[sel].key, recent:recent.map(t => EL[t].key), clock, cam:{...cam}});
 let warned = false;
