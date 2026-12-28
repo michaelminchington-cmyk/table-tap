@@ -19,13 +19,15 @@ function setup() {
   LW = Math.ceil(W / 4); LH = Math.ceil(H / 4); [lr, lg, lb, tmp] = [0, 0, 0, 0].map(() => new Float32Array(LW * LH)); fit();
 }
 // The camera: x, y is the world cell in the middle of the stage, z is screen pixels per cell.
-const cam = {x:0, y:0, z:0}, view = {w:1, h:1, l:0, t:0};
+// want is where the player last put it, so turning the phone and back returns to the same view.
+const cam = {x:0, y:0, z:0}, want = {x:0, y:0, z:0}, view = {w:1, h:1, l:0, t:0};
 const homeZoom = () => Math.sqrt(view.w * view.h / 22000), minZoom = () => Math.min(view.w / World.W, view.h / World.H);
-function fit() { const r = $('stage').getBoundingClientRect(); view.w = r.width || 1; view.h = r.height || 1; place(); }
-function place() {
+function fit() { const r = $('stage').getBoundingClientRect(); view.w = r.width || 1; view.h = r.height || 1; Object.assign(cam, want); place(false); }
+function place(chosen = true) {
   const {W, H} = World; cam.z = Math.max(minZoom(), Math.min(homeZoom() * 5, cam.z || homeZoom()));
   const hw = view.w / cam.z / 2, hh = view.h / cam.z / 2;
   cam.x = hw * 2 >= W ? W / 2 : Math.max(hw, Math.min(W - hw, cam.x)); cam.y = hh * 2 >= H ? H / 2 : Math.max(hh, Math.min(H - hh, cam.y));
+  if (chosen) Object.assign(want, cam);
   view.l = view.w / 2 - cam.x * cam.z; view.t = view.h / 2 - cam.y * cam.z;
   Object.assign(cv.style, {left:view.l + 'px', top:view.t + 'px', width:W * cam.z + 'px', height:H * cam.z + 'px'});
   $('z-in').disabled = cam.z >= homeZoom() * 4.99; $('z-out').disabled = cam.z <= minZoom() * 1.001;
@@ -198,6 +200,11 @@ document.querySelectorAll('dialog').forEach(d => d.onclick = e => { if (e.target
 $('lands').onclick = e => { const k = e.target.dataset.land; if (!k) return; undo.push({w:World.save()}); fresh(k); closeCard(); $('menu').close(); palette(); };
 const settings = () => { $('m-sound').textContent = sound ? 'Sound on' : 'Sound off'; $('m-sound').setAttribute('aria-pressed', sound); $('m-all').setAttribute('aria-pressed', unlocked); };
 $('m-sound').onclick = () => { sound = !sound; settings(); note(12); }; $('m-all').onclick = () => { unlocked = !unlocked; settings(); palette(); };
+
+// Full screen helps most on a phone turned sideways. iPhones do not offer it, so the button hides there.
+$('m-full').hidden = !document.fullscreenEnabled;
+$('m-full').onclick = async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen(); $('menu').close(); } catch { $('m-full').hidden = true; } };
+document.addEventListener('fullscreenchange', () => $('m-full').setAttribute('aria-pressed', !!document.fullscreenElement));
 
 // ---------- world, saving, main loop ----------
 // The world is 2.2 screens wide and 1.5 tall at the starting zoom.
