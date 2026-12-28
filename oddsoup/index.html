@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Oddsoup</title>
 <meta name="claude:search" content="Oddsoup is a falling-sand sandbox game for phones. Players pour pixel substances such as water, soil, lava and stardust into a small world, discover what they turn into, and feed creatures that evolve according to their diet. Bright yellow toy-like housing around a pixel landscape with day and night. Pinch to zoom in and out of the world. Also known as a powder game, pixel alchemy game or evolution sandbox.">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f7c52e">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Oddsoup">
@@ -20,6 +20,7 @@
   <button id="b-journal" class="big">Journal <b id="count">0</b></button>
   <button id="b-hint">Hint</button>
   <button id="b-menu" aria-label="Menu"><svg viewBox="0 0 12 12"><path d="M1 2h10v2H1zM1 5h10v2H1zM1 8h10v2H1z"/></svg></button>
+  <button id="b-hide" aria-label="Hide controls" aria-pressed="false"><svg viewBox="0 0 12 12"><path d="M1 1h4v2H3v2H1zM7 1h4v4H9V3H7zM1 7h2v2h2v2H1zM9 7h2v4H7V9h2z"/></svg></button>
 </header>
 <main id="stage">
   <canvas id="world" aria-label="The world. Touch to pour the chosen substance."></canvas>
@@ -36,8 +37,11 @@
     <button id="t-undo"><svg viewBox="0 0 12 12"><path d="M4 1v2h5v1h1v1h1v4h-1v1H9v1H4V9h4V8h1V6H8V5H4v2H3V6H2V5H1V3h1V2h1V1z"/></svg>Undo</button>
     <button id="t-speed"><svg viewBox="0 0 12 12"><path id="speedicon" d="M3 1h2v1h2v1h2v1h1v4H9v1H7v1H5v1H3z"/></svg><span id="speedname">Play</span></button>
   </div>
-  <nav id="groups"></nav>
-  <div id="palette"></div>
+  <div id="quick"><div id="recent"></div><button id="b-all" aria-expanded="false" aria-controls="drawer">All</button></div>
+  <div id="drawer">
+    <nav id="groups"></nav>
+    <div id="palette"></div>
+  </div>
 </section>
 
 <dialog id="journal">
@@ -55,7 +59,7 @@
     <p id="allnote">Unlocking lets you pour anything. The journal still waits for you to find things yourself.</p>
     <h3>How it works</h3>
     <p>Pour things next to other things. Whatever you make joins your palette. When something is alive, feed it: <b>its diet decides what it becomes</b>. Use Look to see what a creature has been eating.</p>
-    <p>Pinch to zoom, and drag with two fingers to move around. With Look on, one finger moves the view too. On a computer, scroll to zoom and drag with the right button.</p>
+    <p>Pinch to zoom, and drag with two fingers to move around. With Look on, one finger moves the view too. Sideways on a phone, All opens every substance and the corner button hides the controls. On a computer, scroll to zoom and drag with the right button.</p>
     <p>Your world saves itself on this device.</p>
   </div>
 </dialog>

@@ -23,13 +23,16 @@ function setup() {
 const cam = {x:0, y:0, z:0}, want = {x:0, y:0, z:0}, view = {w:1, h:1, l:0, t:0};
 const homeZoom = () => Math.sqrt(view.w * view.h / 22000), minZoom = () => Math.min(view.w / World.W, view.h / World.H);
 function fit() { const r = $('stage').getBoundingClientRect(); view.w = r.width || 1; view.h = r.height || 1; Object.assign(cam, want); place(false); }
+// When the whole world is narrower than the screen, a dimmed reflection of it fills the sides ("wings", in cells).
+let wing = 0, wings = 0;
+function frame() { Object.assign(cv.style, {left:view.l - wings * cam.z + 'px', top:view.t + 'px', width:(World.W + 2 * wings) * cam.z + 'px', height:World.H * cam.z + 'px'}); }
 function place(chosen = true) {
   const {W, H} = World; cam.z = Math.max(minZoom(), Math.min(homeZoom() * 5, cam.z || homeZoom()));
   const hw = view.w / cam.z / 2, hh = view.h / cam.z / 2;
   cam.x = hw * 2 >= W ? W / 2 : Math.max(hw, Math.min(W - hw, cam.x)); cam.y = hh * 2 >= H ? H / 2 : Math.max(hh, Math.min(H - hh, cam.y));
   if (chosen) Object.assign(want, cam);
   view.l = view.w / 2 - cam.x * cam.z; view.t = view.h / 2 - cam.y * cam.z;
-  Object.assign(cv.style, {left:view.l + 'px', top:view.t + 'px', width:W * cam.z + 'px', height:H * cam.z + 'px'});
+  wing = Math.min(W, Math.max(0, Math.ceil(view.l / cam.z))); frame();
   $('z-in').disabled = cam.z >= homeZoom() * 4.99; $('z-out').disabled = cam.z <= minZoom() * 1.001;
 }
 // Zoom to z while the world cell (wx, wy) stays under the stage point (sx, sy).
@@ -63,10 +66,13 @@ function draw() {
     const e = Math.min(1, 95 / (Math.max(gr, gg, gb) * lk + 1e-6)) * lk;
     d[p] = r + gr * e; d[p + 1] = g + gg * e; d[p + 2] = q + gb * e; d[p + 3] = 255;
   }
-  octx.putImageData(img, 0, 0, vx0, vy0, vx1 - vx0, vy1 - vy0); cx.drawImage(off, 0, 0);
+  octx.putImageData(img, 0, 0, vx0, vy0, vx1 - vx0, vy1 - vy0); if (wing !== wings || cv.width !== W + 2 * wing) { wings = wing; cv.width = W + 2 * wings; frame(); }
+  cx.setTransform(1, 0, 0, 1, wings, 0); cx.drawImage(off, 0, 0);
   for (const c of World.crit) { const key = speciesKey(c), s = sprite(key, speed && (c.age >> 3) & 1, c.dir < 0), x = c.x - (s.width >> 1), y = c.y - s.height + 1 - (World.flies(c) && (c.age >> 4) & 1);
     cx.globalAlpha = c.sp === 'boo' ? .7 : 1; if (c.hurt && c.hurt & 2) cx.globalAlpha = .4; cx.drawImage(s, x, y); cx.globalAlpha = 1;
     if (c === watched) { cx.fillStyle = '#e5316b'; cx.fillRect(c.x - 1, y - 4, 3, 1); cx.fillRect(c.x, y - 3, 1, 1); } }
+  if (wings) { const g = wings; for (const [sx, axis] of [[0, g], [W - g, g + W]]) { cx.setTransform(-1, 0, 0, 1, 2 * axis, 0); cx.drawImage(cv, g + sx, 0, g, H, g + sx, 0, g, H); }
+    cx.setTransform(1, 0, 0, 1, 0, 0); cx.fillStyle = 'rgba(45,22,38,.45)'; cx.fillRect(0, 0, g, H); cx.fillRect(g + W, 0, g, H); }
 }
 // Small still pictures for buttons and the journal.
 function swatch(t, w = 13, h = 8, hidden) { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'), e = EL[t]; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { x.fillStyle = hidden ? ((i + j) & 1 ? '#cdbc98' : '#d8c8a4') : e.cols[(i * 7 + j * 13 + (i * j) % 5) % e.cols.length]; x.fillRect(i, j, 1, 1); } return c; }
@@ -111,10 +117,17 @@ const can = t => unlocked || World.found[t];
 function palette() {
   $('groups').replaceChildren(...Object.entries(NAMES).map(([k, n]) => { const b = el('button', {textContent:n, onclick() { group = k; palette(); $('palette').scrollLeft = 0; }}); b.setAttribute('aria-pressed', k === group); return b; }));
   const at = $('palette').scrollLeft, list = EL.filter(e => e.group === group && can(e.id));
-  $('palette').replaceChildren(...(list.length ? list.map(e => { const b = el('button', {title:e.name, onclick() { sel = e.id; tool = 'pour'; tools(); mark(); note(SCALE[e.id % 10], .15, 'triangle', .04); }}, swatch(e.id), el('span', {textContent:e.name})); b.dataset.t = e.id; return b; }) : [el('p', {className:'none', textContent:'Nothing here yet. Mix some basics and see what turns up.'})]));
+  $('palette').replaceChildren(...(list.length ? list.map(e => { const b = el('button', {title:e.name, onclick() { choose(e.id); drawer(false); }}, swatch(e.id), el('span', {textContent:e.name})); b.dataset.t = e.id; return b; }) : [el('p', {className:'none', textContent:'Nothing here yet. Mix some basics and see what turns up.'})]));
   $('palette').scrollLeft = at; mark();
 }
-function mark() { for (const b of $('palette').querySelectorAll('button')) b.setAttribute('aria-pressed', tool === 'pour' && +b.dataset.t === sel); }
+// Sideways, the last four substances stay on screen; everything else is in the drawer behind All.
+let recent = ['water', 'soil', 'spark', 'lava'].map(k => ID[k]);
+function choose(t) { sel = t; tool = 'pour'; if (!recent.includes(t)) recent = [t, ...recent.slice(0, 3)]; tools(); mark(); note(SCALE[t % 10], .15, 'triangle', .04); }
+function drawer(open) { document.body.classList.toggle('open', open); $('b-all').setAttribute('aria-expanded', open); $('b-all').textContent = open ? 'Close' : 'All'; }
+$('b-all').onclick = () => drawer(!document.body.classList.contains('open'));
+$('b-hide').onclick = () => { const on = document.body.classList.toggle('bare'); $('b-hide').setAttribute('aria-pressed', on); $('b-hide').setAttribute('aria-label', on ? 'Show controls' : 'Hide controls'); drawer(false); };
+function mark() { $('recent').replaceChildren(...recent.map(t => { const b = el('button', {title:EL[t].name, onclick() { choose(t); }}, swatch(t, 9, 7)); b.setAttribute('aria-label', EL[t].name); b.setAttribute('aria-pressed', tool === 'pour' && t === sel); return b; }));
+  for (const b of $('palette').querySelectorAll('button')) b.setAttribute('aria-pressed', tool === 'pour' && +b.dataset.t === sel); }
 function tools() { $('t-look').setAttribute('aria-pressed', tool === 'look'); $('t-erase').setAttribute('aria-pressed', tool === 'erase'); $('dot').style.setProperty('--d', ({1:4, 3:7, 6:10, 10:14, 16:18})[size] + 'px'); $('speedname').textContent = ['Paused', 'Playing', '', 'Fast'][speed];
   $('speedicon').setAttribute('d', speed === 0 ? 'M2 1h3v10H2zM7 1h3v10H7z' : speed === 1 ? 'M3 1h2v1h2v1h2v1h1v4H9v1H7v1H5v1H3z' : 'M0 1h2v2h2v2h2V1h2v2h2v2h2v2h-2v2H8v2H6V7H4v2H2v2H0z'); if (tool !== 'look') closeCard(); }
 const undo = []; const keep = () => { undo.push(World.snap()); if (undo.length > 10) undo.shift(); };
@@ -146,7 +159,7 @@ const cell = p => [Math.floor((p[0] - view.l) / cam.z), Math.floor((p[1] - view.
 const grip = () => { const [a, b] = [...pts.values()].map(s => s.at); return {x:(a[0] + b[0]) / 2, y:(a[1] + b[1]) / 2, d:Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1]))}; };
 function startPinch() { const g = grip(); pinch = {d:g.d, z:cam.z, wx:(g.x - view.l) / cam.z, wy:(g.y - view.t) / cam.z}; }
 stage.onpointerdown = e => {
-  if (e.target.closest('#card, #zoom') || pts.size >= 2) return; e.preventDefault(); const at = spot(e); try { stage.setPointerCapture(e.pointerId); } catch {}
+  if (e.target.closest('#card, #zoom') || pts.size >= 2) return; e.preventDefault(); if (document.body.classList.contains('open') && getComputedStyle($('drawer')).position === 'fixed') return drawer(false); const at = spot(e); try { stage.setPointerCapture(e.pointerId); } catch {}
   const pan = tool === 'look' || e.button > 0; pts.set(e.pointerId, {at, from:at, q:cell(at), pan, moved:false});
   if (pts.size === 2) { const first = [...pts.values()][0]; if (!busyHands && !first.pan && performance.now() - began < 350) { const s = undo.pop(); if (s) World.restore(s); } busyHands = true; startPinch(); return; }
   busyHands = pan; if (!pan) { keep(); began = performance.now(); dab(); }
@@ -210,12 +223,12 @@ document.addEventListener('fullscreenchange', () => $('m-full').setAttribute('ar
 // The world is 2.2 screens wide and 1.5 tall at the starting zoom.
 function dims() { const r = $('stage').getBoundingClientRect(), ar = Math.max(.5, Math.min(1.7, r.width / r.height || .66)), h = Math.sqrt(22000 / ar); return [Math.round(h * ar * 2.2), Math.round(h * 1.5)]; }
 function fresh(kind) { World.init(...dims()); World.landscape(kind); setup(); home(); }
-const state = () => ({world:World.save(), found:EL.filter(e => e.id && World.found[e.id]).map(e => e.key), seen:RECIPES.filter(r => World.seen.has(r.i)).map(r => EL[r.a].key + '+' + EL[r.b].key), species:[...World.species], unlocked, sound, size, sel:EL[sel].key, clock, cam:{...cam}});
+const state = () => ({world:World.save(), found:EL.filter(e => e.id && World.found[e.id]).map(e => e.key), seen:RECIPES.filter(r => World.seen.has(r.i)).map(r => EL[r.a].key + '+' + EL[r.b].key), species:[...World.species], unlocked, sound, size, sel:EL[sel].key, recent:recent.map(t => EL[t].key), clock, cam:{...cam}});
 function save() { if (ready) try { localStorage.setItem(KEY, JSON.stringify(state())); } catch {} }
 function start(d) {
   if (!d || !d.world) try { d = JSON.parse(localStorage.getItem(KEY)); } catch { d = null; }
   STARTERS.forEach(t => World.found[t] = 1); let ok = false;
-  if (d && d.world) try { World.load(d.world); const grown = World.W * World.H < 45000; if (grown) World.expand(...dims()); d.found.forEach(k => { if (ID[k]) World.found[ID[k]] = 1; }); const names = new Set(d.seen); RECIPES.forEach(r => { if (names.has(EL[r.a].key + '+' + EL[r.b].key)) World.seen.add(r.i); }); d.species.forEach(k => ALLSPECIES.includes(k) && World.species.add(k)); unlocked = !!d.unlocked; sound = d.sound !== false; size = [1, 3, 6, 10, 16].includes(d.size) ? d.size : 3; sel = ID[d.sel] || ID.water; clock = d.clock || 0; setup(); home(); if (!grown && d.cam && [d.cam.x, d.cam.y, d.cam.z].every(Number.isFinite)) { Object.assign(cam, d.cam); place(); } ok = true; } catch (e) { console.warn('Could not load the saved world', e); }
+  if (d && d.world) try { World.load(d.world); const grown = World.W * World.H < 45000; if (grown) World.expand(...dims()); d.found.forEach(k => { if (ID[k]) World.found[ID[k]] = 1; }); const names = new Set(d.seen); RECIPES.forEach(r => { if (names.has(EL[r.a].key + '+' + EL[r.b].key)) World.seen.add(r.i); }); d.species.forEach(k => ALLSPECIES.includes(k) && World.species.add(k)); unlocked = !!d.unlocked; sound = d.sound !== false; size = [1, 3, 6, 10, 16].includes(d.size) ? d.size : 3; sel = ID[d.sel] || ID.water; if (Array.isArray(d.recent) && d.recent.length === 4 && d.recent.every(k => ID[k])) recent = d.recent.map(k => ID[k]); if (!recent.includes(sel)) recent = [sel, ...recent.slice(0, 3)]; clock = d.clock || 0; setup(); home(); if (!grown && d.cam && [d.cam.x, d.cam.y, d.cam.z].every(Number.isFinite)) { Object.assign(cam, d.cam); place(); } ok = true; } catch (e) { console.warn('Could not load the saved world', e); }
   if (!ok) fresh('valley');
   ready = true; palette(); tools(); settings(); total(); new ResizeObserver(fit).observe($('stage'));
   if (!ok) say({title:'Start with mud', text:'Pour water on the soil. Then put a spark in the mud, and see who wakes up.', long:7000});
